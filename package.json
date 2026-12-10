@@ -7,7 +7,10 @@
     "build": "pnpm --filter web build",
     "build:local": "pnpm --filter web build:local",
     "lint": "pnpm --filter web lint",
-    "build:sdk": "pnpm --filter @claus/js build"
+    "build:sdk": "pnpm --filter @claus/js build",
+    "contracts:test": "cargo test --manifest-path contracts/Cargo.toml",
+    "contracts:build": "cd contracts && stellar contract build",
+    "contracts:deploy": "scripts/stellar/deploy.sh"
   },
   "workspaces": [
     "web",

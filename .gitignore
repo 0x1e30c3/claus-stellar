@@ -18,3 +18,8 @@ coverage/
 
 backups/
 design-ref/
+
+# Soroban
+contracts/target/
+.stellar/
+contracts/**/test_snapshots/

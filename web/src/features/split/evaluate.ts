@@ -27,7 +27,7 @@ export type Allocation = {
 export const BASIS_POINTS = 10_000n;
 
 /** The order rules are applied in, and the order ties are broken in. */
-const byPriority = (a: SplitRule, b: SplitRule) =>
+export const byPriority = (a: SplitRule, b: SplitRule) =>
   a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**

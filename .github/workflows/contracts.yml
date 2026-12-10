@@ -1,0 +1,25 @@
+# The Soroban contract's tests, including the split vectors it shares with
+# web/src/features/split/evaluate.ts. The web side checks the same file in
+# test/stellarSplitVectors.test.ts, so neither can change alone.
+name: contracts
+
+on:
+  push:
+    paths: ["contracts/**", "web/src/features/split/**", "web/test/helpers/splitVectors.ts", ".github/workflows/contracts.yml"]
+  pull_request:
+    paths: ["contracts/**", "web/src/features/split/**", "web/test/helpers/splitVectors.ts", ".github/workflows/contracts.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts
+      - name: Test
+        run: cargo test --manifest-path contracts/Cargo.toml
