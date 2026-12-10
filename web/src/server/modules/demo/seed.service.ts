@@ -206,6 +206,7 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
             quantity: true,
             limit: 6,
             soldOut: false,
+            escrow: false,
           },
           {
             name: "Flat white",
@@ -216,6 +217,7 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
             quantity: true,
             limit: 4,
             soldOut: false,
+            escrow: false,
           },
           {
             name: "Saturday cupping, 2 seats left",
@@ -226,6 +228,7 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
             quantity: false,
             limit: 1,
             soldOut: true,
+            escrow: false,
           },
           {
             name: "Tip the roaster",
@@ -236,6 +239,7 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
             quantity: false,
             limit: 1,
             soldOut: false,
+            escrow: false,
           },
         ],
       },

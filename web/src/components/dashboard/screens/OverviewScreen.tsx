@@ -21,6 +21,7 @@ import {
 import { ReleaseDialog } from "./ReleaseDialog";
 import { ReportPanel } from "./ReportPanel";
 import { SplitRulesPanel } from "./SplitRules";
+import { StellarPanel } from "./StellarPanel";
 
 // Everything on this screen is read from the ledger and the invoices
 // themselves. Nothing is cached, averaged or estimated.
@@ -155,6 +156,8 @@ export function OverviewScreen({ username }: { username: string }) {
       <ApprovalsPanel />
 
       <SplitRulesPanel rules={data?.rules ?? []} />
+
+      <StellarPanel />
 
       <Panel
         title="Latest invoices"

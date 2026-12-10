@@ -107,6 +107,11 @@ export const productInput = z
     /** The most of this item one order may carry. */
     limit: z.number().int().min(1).max(MAX_QUANTITY).default(10),
     soldOut: z.boolean().default(false),
+    /**
+     * Sell through a Trustless Work escrow on Stellar: the buyer's USDC is
+     * held until they confirm the order arrived. No split applies.
+     */
+    escrow: z.boolean().default(false),
   })
   .strict()
   .refine(
@@ -185,6 +190,7 @@ export type StorefrontView = {
     quantity: boolean;
     limit: number;
     soldOut: boolean;
+    escrow?: boolean;
   }[];
   updatedAt: string;
 };

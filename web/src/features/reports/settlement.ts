@@ -45,7 +45,7 @@ export type SettlementReport = {
   days: DayRow[];
   totals: DayTotals;
   reconciliation: {
-    /** Debits less credits on `paypal_cash` across the period. */
+    /** Debits less credits on the cash accounts (`CASH`) across the period. */
     cashMovementMinor: bigint;
     /** What the categories above say that movement should have been. */
     expectedMinor: bigint;
@@ -79,6 +79,13 @@ const add = (into: DayTotals, from: DayTotals): DayTotals => ({
 
 const kindOf = (account: string) => account.split(":")[0];
 
+/**
+ * Accounts that hold real money somewhere a statement can be read from:
+ * the PayPal balance, the USDC the router contract holds, and the escrow
+ * pass-through. The reconciliation compares their movement as one.
+ */
+const CASH = new Set(["paypal_cash", "stellar_usdc", "stellar_escrow"]);
+
 /** Groups the entries by day and reconciles the period as a whole. */
 export function settlementReport(
   entries: Entry[],
@@ -100,7 +107,7 @@ export function settlementReport(
     const account = kindOf(entry.account);
     const net = entry.debitMinor - entry.creditMinor;
 
-    if (account === "paypal_cash") cashMovement += net;
+    if (CASH.has(account)) cashMovement += net;
     if (account === "psp_fee") totals.feesMinor += net;
     if (account === "platform_fee") totals.platformMinor -= net;
     if (account === "tax_reserve" || account === "pos")
@@ -112,15 +119,11 @@ export function settlementReport(
     // side so a refund of an unsettled capture is counted the same way.
     if (entry.kind === "payment.captured" && account === "in_flight")
       totals.takenMinor += entry.creditMinor;
-    if (
-      entry.kind === "refund" &&
-      account !== "paypal_cash" &&
-      account !== "psp_fee"
-    )
+    if (entry.kind === "refund" && !CASH.has(account) && account !== "psp_fee")
       totals.refundedMinor += entry.debitMinor;
-    if (entry.kind === "payout" && account === "paypal_cash")
+    if (entry.kind === "payout" && CASH.has(account))
       totals.paidOutMinor += entry.creditMinor;
-    if (entry.kind === "payout.simulated" && account === "paypal_cash")
+    if (entry.kind === "payout.simulated" && CASH.has(account))
       totals.simulatedOutMinor += entry.creditMinor;
   }
 

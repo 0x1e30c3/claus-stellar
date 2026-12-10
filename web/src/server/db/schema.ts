@@ -89,6 +89,25 @@ export type InvoiceItem = {
   unitMinor: string; // minor units of the invoice currency
 };
 
+/**
+ * An invoice priced in a local currency. The invoice itself is in USD
+ * cents; this records the price the merchant typed and the Reflector rate
+ * that turned it into cents, so the conversion can be checked later.
+ */
+export type InvoiceFx = {
+  /** ISO 4217 code the merchant priced in, e.g. "MXN". */
+  currency: string;
+  /** What they typed, as a decimal string in that currency. */
+  amountLocal: string;
+  /** Reflector's price for 1 unit of `currency`, scaled by 10^decimals. */
+  price: string;
+  decimals: number;
+  /** Unix seconds Reflector stamped the price with. */
+  timestamp: number;
+  /** The oracle contract the price was read from. */
+  oracle: string;
+};
+
 export const invoices = pgTable(
   "invoices",
   {
@@ -122,6 +141,8 @@ export const invoices = pgTable(
     remindersSent: integer("reminders_sent").notNull().default(0),
     paidMinor: minor("paid_minor").notNull(),
     paidReportedAt: timestamp("paid_reported_at", { withTimezone: true }),
+    /** Set when the invoice was priced in a local currency (Reflector). */
+    fx: jsonb("fx").$type<InvoiceFx>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -243,6 +264,8 @@ export type AccountKind =
   | "merchant_payable"
   | "paypal_cash" // asset: balance held at PayPal
   | "psp_fee" // expense: what PayPal keeps
+  | "stellar_usdc" // asset: USDC the claus_router contract holds for us
+  | "stellar_escrow" // asset: USDC released straight to a merchant from a Trustless Work escrow
   | "external"; // a source or sink outside this system
 
 /** A ledger account. Its id is `<kind>`, `<kind>:<owner>` or `pos:<owner>:<slug>`. */
@@ -298,6 +321,7 @@ export const ledgerEntries = pgTable(
 );
 
 export type PaymentStatus = "created" | "captured" | "failed";
+export type PaymentProvider = "paypal" | "stellar" | "escrow";
 
 /**
  * One attempt to pay through a provider. `orderId` is unique, so a PayPal
@@ -310,7 +334,8 @@ export const payments = pgTable(
     id: text("id").primaryKey(), // sent to the provider as custom_id
     invoiceId: text("invoice_id").notNull(),
     owner: text("owner").notNull(), // username being paid
-    provider: text("provider").$type<"paypal">().notNull(),
+    provider: text("provider").$type<PaymentProvider>().notNull(),
+    // PayPal's order id; for Stellar `stellar:<paymentId>` (the column is NOT NULL UNIQUE).
     orderId: text("order_id").notNull().unique(),
     captureId: text("capture_id").unique(),
     status: text("status").$type<PaymentStatus>().notNull(),
@@ -318,6 +343,8 @@ export const payments = pgTable(
     capturedMinor: minor("captured_minor"), // gross actually received
     feeMinor: minor("fee_minor"), // what the provider kept
     currency: text("currency").notNull(),
+    /** Stellar only: the G-address that is paying. */
+    payerAddress: text("payer_address"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -453,6 +480,7 @@ export const refunds = pgTable(
 );
 
 export type PayoutStatus = "pending" | "paid" | "failed" | "simulated";
+export type PayoutRail = "paypal" | "stellar" | "gaian";
 
 /**
  * Money released to the merchant. `senderBatchId` is derived from the intent
@@ -472,6 +500,10 @@ export const payouts = pgTable(
     status: text("status").$type<PayoutStatus>().notNull(),
     /** PayPal's batch id, once it has one. */
     batchId: text("batch_id"),
+    /** Which road it left by. Null on rows written before Stellar (PayPal). */
+    rail: text("rail").$type<PayoutRail>(),
+    /** Stellar only: the withdraw transaction. */
+    txHash: text("tx_hash"),
     error: text("error"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -582,6 +614,11 @@ export type StorefrontProduct = {
   quantity: boolean;
   limit: number;
   soldOut: boolean;
+  /**
+   * Sold through a Trustless Work escrow on Stellar: the buyer's USDC is
+   * held until they confirm delivery. Absent on items written before it.
+   */
+  escrow?: boolean;
 };
 
 export type StorefrontTemplate = "shelf" | "menu" | "single" | "tip";
@@ -738,3 +775,73 @@ export const builderTurns = pgTable(
 );
 
 export type BuilderTurnRow = typeof builderTurns.$inferSelect;
+
+// ── Stellar rail ───────────────────────────────────────────────────────────
+
+/**
+ * A merchant who turned the Stellar rail on by signing `set_rules` with
+ * their own wallet. That signature is the proof they hold `address`;
+ * `rulesHash` is the hash of the rules they signed, so the dashboard can
+ * say when the rules in Postgres have moved on since.
+ */
+export const stellarAccounts = pgTable("stellar_accounts", {
+  owner: text("owner").primaryKey(), // username
+  address: text("address").notNull().unique(),
+  rulesHash: text("rules_hash").notNull(),
+  activationTx: text("activation_tx").notNull(),
+  activatedAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Where the event watcher got to. One row per stream (`events`). */
+export const stellarSync = pgTable("stellar_sync", {
+  id: text("id").primaryKey(),
+  cursor: text("cursor"),
+  lastLedger: integer("last_ledger"),
+  updatedAt: updatedAt(),
+});
+
+export type EscrowStep = "deploy" | "fund" | "deliver" | "approve" | "release";
+
+export type EscrowStatus =
+  | "deploying"
+  | "funding"
+  | "funded"
+  | "delivered"
+  | "released"
+  | "disputed"
+  | "failed";
+
+/**
+ * A shop order paid into a Trustless Work single-release escrow. The money
+ * never passes through claus_router: the buyer funds the escrow, the
+ * merchant marks it delivered, the buyer releases it to the merchant.
+ */
+export const escrows = pgTable(
+  "escrows",
+  {
+    id: text("id").primaryKey(),
+    invoiceId: text("invoice_id").notNull().unique(),
+    owner: text("owner").notNull(),
+    /** Trustless Work's escrow contract, once deployed. */
+    contractId: text("contract_id").unique(),
+    buyer: text("buyer").notNull(),
+    merchant: text("merchant").notNull(),
+    amountMinor: minor("amount_minor").notNull(),
+    status: text("status").$type<EscrowStatus>().notNull(),
+    /** The last transaction that moved it, for the explorer link. */
+    lastTx: text("last_tx"),
+    /**
+     * The step waiting for a signature and the hash of the unsigned
+     * transaction Trustless Work built for it. A signature does not change a
+     * transaction's hash, so a signed XDR is accepted only if it hashes to
+     * this: exactly the transaction we asked for, nothing else relayed.
+     */
+    pendingStep: text("pending_step").$type<EscrowStep>(),
+    pendingHash: text("pending_hash"),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("escrows_by_owner").on(t.owner, t.createdAt)],
+);

@@ -1,0 +1,359 @@
+import "server-only";
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  FeeBumpTransaction,
+  rpc,
+  StrKey,
+  scValToNative,
+  TransactionBuilder,
+  type xdr,
+} from "@stellar/stellar-sdk";
+import type { ChainEvent } from "../../../features/stellar/events";
+import { type StellarConfig, stellarConfig } from "./stellar.config";
+import {
+  PayerNotReadyError,
+  StellarOffError,
+  TxFailedError,
+  TxPendingError,
+} from "./stellar.errors";
+
+// Everything that talks to the network, in one file, so the tests can stub
+// exactly this and run the rest of the rail for real — the way
+// `moneyPath.test.ts` stubs only `server/lib/paypal.ts`.
+
+let cached: { url: string; server: rpc.Server } | null = null;
+
+export function config(): StellarConfig {
+  const c = stellarConfig();
+  if (!c) throw new StellarOffError();
+  return c;
+}
+
+export function server(): rpc.Server {
+  const { rpcUrl } = config();
+  if (cached?.url !== rpcUrl)
+    cached = {
+      url: rpcUrl,
+      server: new rpc.Server(rpcUrl, {
+        allowHttp: rpcUrl.startsWith("http://"),
+      }),
+    };
+  return cached.server;
+}
+
+/** Calls a read-only contract function by simulating it. Nothing is signed or sent. */
+export async function simulateView(
+  contractId: string,
+  fn: string,
+  args: xdr.ScVal[],
+): Promise<unknown> {
+  const c = config();
+  if (!c.readAccount)
+    throw new StellarOffError(
+      "Set STELLAR_READ_ACCOUNT to any funded address so the contract can be read.",
+    );
+  // A simulation needs a source account but never its sequence or a key.
+  const tx = new TransactionBuilder(new Account(c.readAccount, "0"), {
+    fee: BASE_FEE,
+    networkPassphrase: c.passphrase,
+  })
+    .addOperation(new Contract(contractId).call(fn, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server().simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim))
+    throw new TxFailedError(`Reading ${fn} failed: ${sim.error}`);
+  const retval = (sim as rpc.Api.SimulateTransactionSuccessResponse).result
+    ?.retval;
+  return retval === undefined ? null : scValToNative(retval);
+}
+
+/**
+ * Builds a contract call with `source` as the transaction's source, has the
+ * network simulate it (fees, footprint, auth), and returns the XDR for that
+ * person's wallet to sign. The server never signs anything.
+ */
+export async function prepareInvoke(
+  source: string,
+  contractId: string,
+  fn: string,
+  args: xdr.ScVal[],
+): Promise<string> {
+  const c = config();
+  let account: Account;
+  try {
+    account = await server().getAccount(source);
+  } catch {
+    throw new PayerNotReadyError(
+      c.network === "testnet"
+        ? "That Stellar account does not exist yet. Fund it with Friendbot first."
+        : "That Stellar account does not exist yet. It needs XLM before it can sign anything.",
+    );
+  }
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: c.passphrase,
+  })
+    .addOperation(new Contract(contractId).call(fn, ...args))
+    .setTimeout(300)
+    .build();
+  try {
+    const prepared = await server().prepareTransaction(tx);
+    return prepared.toXDR();
+  } catch (cause) {
+    throw new TxFailedError(simulationSentence(cause));
+  }
+}
+
+/** The contract's error codes, as sentences (types.rs `Error`). */
+const CONTRACT_ERRORS: Record<number, string> = {
+  1: "This merchant has not turned on USDC payments.",
+  2: "This payment has already been made.",
+  3: "That amount is not above zero.",
+  4: "The amount is not a whole number of cents.",
+  5: "Too many split rules for the Stellar rail.",
+  6: "One of the split rules is not valid.",
+  7: "The split percentages add up to more than 100%.",
+  8: "A pot name is not one the contract accepts.",
+  9: "The split rules are out of priority order.",
+  10: "There is not that much in that balance.",
+  11: "That pot is locked until its date or its goal.",
+  12: "A rule cannot send money to what is already the remainder.",
+  13: "That payment id is not valid.",
+  14: "The platform's share is not yours to withdraw.",
+  16: "No such payment was made on the Stellar rail.",
+  17: "That would refund more than the payment brought in.",
+  18: "That payment was made to a different merchant.",
+};
+
+/** Turns a simulation failure into the sentence a person should read. */
+export function simulationSentence(cause: unknown): string {
+  const text = cause instanceof Error ? cause.message : String(cause);
+  const contract = /Error\(Contract, #(\d+)\)/.exec(text);
+  if (contract) {
+    const known = CONTRACT_ERRORS[Number(contract[1])];
+    if (known) return known;
+  }
+  if (/trustline entry is missing|trustline/i.test(text))
+    return "That account has no USDC trustline. Add USDC in the wallet first.";
+  if (/balance is not sufficient|resulting balance is not within/i.test(text))
+    return "That account does not hold enough USDC for this payment.";
+  return `The network would refuse this transaction: ${text.slice(0, 200)}`;
+}
+
+/** The function and arguments of a signed contract call, decoded. */
+export type DecodedCall = {
+  source: string;
+  contractId: string;
+  fn: string;
+  args: unknown[];
+};
+
+/** Reads back what a signed transaction would do, without sending it. */
+export function decodeCall(signedXdr: string): DecodedCall {
+  const c = config();
+  let tx: ReturnType<typeof TransactionBuilder.fromXDR>;
+  try {
+    tx = TransactionBuilder.fromXDR(signedXdr, c.passphrase);
+  } catch {
+    throw new TxFailedError("That is not a Stellar transaction.");
+  }
+  if (tx instanceof FeeBumpTransaction)
+    throw new TxFailedError(
+      "Sign the transaction as it was given, not wrapped.",
+    );
+  if (tx.operations.length !== 1)
+    throw new TxFailedError("Expected exactly one operation.");
+  const op = tx.operations[0];
+  if (op.type !== "invokeHostFunction")
+    throw new TxFailedError("That transaction does not call a contract.");
+  const func = op.func as unknown as {
+    invokeContract?: {
+      contractAddress: xdr.ScAddress;
+      functionName: unknown;
+      args: xdr.ScVal[];
+    };
+  };
+  const call = func.invokeContract;
+  if (!call)
+    throw new TxFailedError("That transaction does not call a contract.");
+  return {
+    source: tx.source,
+    contractId: Address.fromScAddress(call.contractAddress).toString(),
+    fn: String(call.functionName),
+    args: call.args.map((a) => scValToNative(a)),
+  };
+}
+
+/** Sends a signed transaction and waits for the network's answer. */
+export async function submit(signedXdr: string): Promise<string> {
+  const c = config();
+  const tx = TransactionBuilder.fromXDR(signedXdr, c.passphrase);
+  const sent = await server().sendTransaction(tx);
+  if (sent.status === "ERROR")
+    throw new TxFailedError(
+      "The network refused that transaction. Try again from the start.",
+    );
+  const hash = sent.hash;
+  const done = await server().pollTransaction(hash, {
+    attempts: 30,
+    sleepStrategy: () => 1000,
+  });
+  if (done.status === rpc.Api.GetTransactionStatus.FAILED)
+    throw new TxFailedError("The transaction failed on chain.");
+  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+    throw new TxPendingError();
+  return hash;
+}
+
+/** Where a transaction landed, or why it has not. */
+export async function readTx(hash: string): Promise<{
+  status: "SUCCESS" | "FAILED" | "NOT_FOUND";
+  ledger: number | null;
+}> {
+  const tx = await server().getTransaction(hash);
+  if (tx.status === rpc.Api.GetTransactionStatus.SUCCESS)
+    return { status: "SUCCESS", ledger: tx.ledger };
+  if (tx.status === rpc.Api.GetTransactionStatus.FAILED)
+    return { status: "FAILED", ledger: tx.ledger };
+  return { status: "NOT_FOUND", ledger: null };
+}
+
+function toChainEvent(e: rpc.Api.EventResponse): ChainEvent {
+  return {
+    contractId: e.contractId?.toString() ?? "",
+    txHash: e.txHash,
+    ledger: e.ledger,
+    id: e.id,
+    topics: e.topic.map((t) => scValToNative(t)),
+    data: scValToNative(e.value),
+  };
+}
+
+/** The contract's events in one transaction, read with getEvents over its ledger. */
+export async function eventsOfTx(
+  contractId: string,
+  hash: string,
+  ledger: number,
+): Promise<ChainEvent[]> {
+  const out: ChainEvent[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const res = await server().getEvents(
+      cursor
+        ? {
+            cursor,
+            filters: [{ type: "contract", contractIds: [contractId] }],
+            limit: 200,
+          }
+        : {
+            startLedger: ledger,
+            endLedger: ledger + 1,
+            filters: [{ type: "contract", contractIds: [contractId] }],
+            limit: 200,
+          },
+    );
+    for (const e of res.events)
+      if (e.ledger === ledger && e.txHash === hash) out.push(toChainEvent(e));
+    if (res.events.length < 200 || res.events.some((e) => e.ledger > ledger))
+      break;
+    cursor = res.cursor;
+  }
+  return out;
+}
+
+/** One page of the contract's events from a cursor (or a ledger, the first time). */
+export async function eventsSince(
+  contractId: string,
+  from: { cursor: string } | { startLedger: number },
+  limit = 200,
+): Promise<{
+  events: ChainEvent[];
+  cursor: string;
+  latestLedger: number;
+  oldestLedger: number;
+}> {
+  const filters: rpc.Api.EventFilter[] = [
+    { type: "contract", contractIds: [contractId] },
+  ];
+  const res = await server().getEvents(
+    "cursor" in from
+      ? { cursor: from.cursor, filters, limit }
+      : { startLedger: from.startLedger, filters, limit },
+  );
+  return {
+    events: res.events.map(toChainEvent),
+    cursor: res.cursor,
+    latestLedger: res.latestLedger,
+    oldestLedger: res.oldestLedger,
+  };
+}
+
+/** The oldest and newest ledgers the RPC still holds. */
+export async function ledgerWindow(): Promise<{
+  oldest: number;
+  latest: number;
+}> {
+  const h = await server().getHealth();
+  return { oldest: h.oldestLedger, latest: h.latestLedger };
+}
+
+/**
+ * What a G-address holds, read from Horizon: whether it exists, whether it
+ * has a USDC trustline, and how much USDC (in base units). Used to turn a
+ * payment that would fail into a sentence before anyone signs.
+ */
+export async function usdcStanding(address: string): Promise<{
+  exists: boolean;
+  trustline: boolean;
+  units: bigint;
+}> {
+  const c = config();
+  if (!StrKey.isValidEd25519PublicKey(address))
+    throw new PayerNotReadyError("That is not a Stellar account address.");
+  const res = await fetch(`${c.horizonUrl}/accounts/${address}`);
+  if (res.status === 404) return { exists: false, trustline: false, units: 0n };
+  if (!res.ok) throw new TxFailedError("Horizon could not be reached.");
+  const body = (await res.json()) as {
+    balances: {
+      asset_code?: string;
+      asset_issuer?: string;
+      balance: string;
+    }[];
+  };
+  const line = body.balances.find(
+    (b) => b.asset_code === "USDC" && b.asset_issuer === c.usdcIssuer,
+  );
+  if (!line) return { exists: true, trustline: false, units: 0n };
+  // Horizon writes 7-decimal strings ("12.3456789"); read them as integers.
+  const [whole, frac = ""] = line.balance.split(".");
+  return {
+    exists: true,
+    trustline: true,
+    units:
+      BigInt(whole) * 10_000_000n + BigInt(frac.padEnd(7, "0").slice(0, 7)),
+  };
+}
+
+export { StrKey };
+
+/** A transaction's hash and source, as signed or not: signing changes neither. */
+export function hashAndSource(txXdr: string): { hash: string; source: string } {
+  let tx: ReturnType<typeof TransactionBuilder.fromXDR>;
+  try {
+    tx = TransactionBuilder.fromXDR(txXdr, config().passphrase);
+  } catch {
+    throw new TxFailedError("That is not a Stellar transaction.");
+  }
+  if (tx instanceof FeeBumpTransaction)
+    throw new TxFailedError(
+      "Sign the transaction as it was given, not wrapped.",
+    );
+  const hash = Array.from(tx.hash(), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  return { hash, source: tx.source };
+}

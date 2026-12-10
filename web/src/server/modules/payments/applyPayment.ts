@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerEnv } from "../../../env.server";
 import type { InvoiceView } from "../../../features/invoices/types";
-import { toCheckout } from "../developer/checkouts";
+import { checkoutFor } from "../developer/checkouts";
 import { deliverEvent } from "../developer/developer.service";
 import {
   invoiceClientEmail,
@@ -52,10 +52,12 @@ async function fanOut(
   const userId = privyUserId ?? (await userIdForUsername(owner));
   await Promise.allSettled([
     userId ? notifyInvoicePaid(userId, invoice) : Promise.resolve(),
-    deliverEvent(
-      owner,
-      invoice.source === "api" ? "checkout.paid" : "invoice.paid",
-      toCheckout(invoice, appOrigin()),
+    checkoutFor(invoice, appOrigin()).then((checkout) =>
+      deliverEvent(
+        owner,
+        invoice.source === "api" ? "checkout.paid" : "invoice.paid",
+        checkout,
+      ),
     ),
     invoiceClientEmail(invoiceId).then((email) =>
       email ? emailInvoiceClient(invoice, email) : undefined,

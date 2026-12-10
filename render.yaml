@@ -1,4 +1,4 @@
-# Render blueprint: the app, its database, and the two schedules it needs.
+# Render blueprint: the app, its database, and the schedules it needs.
 #
 # `render blueprint launch`, or point Render at this file. Everything marked
 # `sync: false` is a secret you paste once in the dashboard; nothing secret
@@ -73,6 +73,22 @@ services:
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
+      # The Stellar rail (testnet by default). Without a contract id it is
+      # off and the pay pages show PayPal alone.
+      - key: STELLAR_NETWORK
+        value: testnet
+      - key: NEXT_PUBLIC_STELLAR_NETWORK
+        value: testnet
+      - key: CLAUS_ROUTER_CONTRACT_ID
+        value: CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2
+      - key: STELLAR_READ_ACCOUNT
+        value: GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU
+      - key: STELLAR_RPC_URL
+        sync: false
+      - key: GAIAN_MODE
+        value: simulated
+      - key: TRUSTLESS_WORK_API_KEY
+        sync: false
 
   # The money path's queue: a confirmed capture becoming a paid invoice,
   # and a stale proposal expiring. Minutes matter here.
@@ -84,6 +100,31 @@ services:
     dockerContext: .
     schedule: "* * * * *"
     dockerCommand: node /app/web/scripts/cron.mjs outbox
+    envVars:
+      - key: RUN_MIGRATIONS
+        value: "false"
+      - key: APP_URL
+        fromService:
+          type: web
+          name: claus
+          property: host
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: claus
+          envVarKey: CRON_SECRET
+
+  # The Stellar rail's watcher: claus_router's events since the last
+  # cursor. The payer's browser normally records a payment first; this is
+  # for the one that did not.
+  - type: cron
+    name: claus-stellar
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    schedule: "*/5 * * * *"
+    dockerCommand: node /app/web/scripts/cron.mjs stellar
     envVars:
       - key: RUN_MIGRATIONS
         value: "false"

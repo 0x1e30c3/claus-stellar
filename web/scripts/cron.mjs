@@ -6,6 +6,7 @@ const job = process.argv[2];
 const routes = {
   outbox: "/api/cron/outbox",
   invoices: "/api/cron/invoices",
+  stellar: "/api/cron/stellar",
 };
 const path = routes[job];
 if (!path)

@@ -25,7 +25,37 @@ export type Checkout = {
   embed_url: string;
   created_at: string;
   paid_reported_at: string | null;
+  /**
+   * How it can be paid. The hosted page at `url` already offers every rail
+   * listed, so nothing about the redirect changes.
+   */
+  rails: Array<"paypal" | "stellar">;
+  /** Set when the merchant takes USDC on Stellar through claus_router. */
+  stellar: { network: StellarNetwork; contract_id: string } | null;
+  /** Each captured payment, newest first. `tx_hash` is set for Stellar. */
+  payments: Array<{
+    rail: "paypal" | "stellar" | "escrow";
+    reference: string;
+    amount_minor: string;
+    tx_hash: string | null;
+  }>;
 };
+
+export type StellarNetwork = "testnet" | "mainnet";
+
+/**
+ * A Stellar transaction on stellar.expert, e.g. for `payments[i].tx_hash`.
+ * No Stellar SDK needed: this library stays dependency-free.
+ */
+export function stellarExplorerUrl(
+  hash: string,
+  network: StellarNetwork = "testnet",
+): string {
+  if (!/^[0-9a-f]{64}$/i.test(hash))
+    throw new TypeError("A Stellar transaction hash is 64 hex characters.");
+  const net = network === "mainnet" ? "public" : "testnet";
+  return `https://stellar.expert/explorer/${net}/tx/${hash.toLowerCase()}`;
+}
 
 export type CreateCheckout = {
   /** Up to two decimals: "25.00". */

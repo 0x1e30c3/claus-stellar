@@ -22,6 +22,8 @@ export type Line = {
   quantity: boolean;
   limit: string;
   soldOut: boolean;
+  /** Sold through a Trustless Work escrow on Stellar. */
+  escrow: boolean;
 };
 
 export type Draft = {
@@ -53,6 +55,7 @@ type StoredShop = {
     quantity: boolean;
     limit: number;
     soldOut: boolean;
+    escrow?: boolean;
   }[];
 };
 
@@ -65,6 +68,7 @@ export const emptyLine: Line = {
   quantity: false,
   limit: "10",
   soldOut: false,
+  escrow: false,
 };
 
 export const slugify = (value: string) =>
@@ -108,6 +112,7 @@ export const draftFrom = (shop: StoredShop): Draft => ({
     quantity: product.quantity,
     limit: String(product.limit),
     soldOut: product.soldOut,
+    escrow: product.escrow ?? false,
   })),
 });
 
@@ -134,6 +139,7 @@ export const toInput = (draft: Draft): StorefrontInput => ({
       quantity: line.quantity,
       limit: Number(line.limit) || 10,
       soldOut: line.soldOut,
+      escrow: line.escrow,
     };
   }),
 });
@@ -188,6 +194,7 @@ export const toPreview = (
       quantity: line.quantity,
       limit: Math.max(1, Number(line.limit) || 10),
       soldOut: line.soldOut,
+      escrow: line.escrow,
     };
   }),
   updatedAt: new Date().toISOString(),

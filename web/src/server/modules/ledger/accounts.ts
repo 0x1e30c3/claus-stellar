@@ -8,6 +8,14 @@ export const account = {
   paypalCash: () => "paypal_cash",
   /** Expense: what PayPal keeps out of a capture. */
   pspFee: () => "psp_fee",
+  /** Asset: USDC the claus_router contract holds for us on Stellar. */
+  stellarUsdc: () => "stellar_usdc",
+  /**
+   * Asset: USDC a Trustless Work escrow released straight to a merchant.
+   * It passes through this account in one transaction — in on the
+   * capture, out on the payout — because it never reached our contract.
+   */
+  stellarEscrow: () => "stellar_escrow",
   /** Revenue: our cut. */
   platformFee: () => "platform_fee",
   /** Liability: captured for this merchant, not split yet. */
@@ -30,6 +38,8 @@ const KINDS = new Set<AccountKind>([
   "merchant_payable",
   "paypal_cash",
   "psp_fee",
+  "stellar_usdc",
+  "stellar_escrow",
   "external",
 ]);
 
@@ -57,6 +67,8 @@ const NORMAL_SIDE: Record<AccountKind, "debit" | "credit"> = {
   merchant_payable: "credit",
   paypal_cash: "debit",
   psp_fee: "debit",
+  stellar_usdc: "debit",
+  stellar_escrow: "debit",
   external: "debit",
 };
 

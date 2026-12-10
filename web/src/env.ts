@@ -35,6 +35,12 @@ export const publicEnvSchema = z.object({
    * so what a demo account may do is fenced in code rather than by NODE_ENV.
    */
   NEXT_PUBLIC_PUBLIC_DEMO: optionalString,
+  /**
+   * Which Stellar network the payer's wallet should sign for. Unset means
+   * testnet — the same safe way round as PayPal's sandbox. It must match
+   * the server's STELLAR_NETWORK.
+   */
+  NEXT_PUBLIC_STELLAR_NETWORK: optionalString,
 });
 
 /**
@@ -49,6 +55,7 @@ export function getPublicEnv() {
     NEXT_PUBLIC_PAYPAL_ENV: process.env.NEXT_PUBLIC_PAYPAL_ENV,
     NEXT_PUBLIC_DEMO_USER: process.env.NEXT_PUBLIC_DEMO_USER,
     NEXT_PUBLIC_PUBLIC_DEMO: process.env.NEXT_PUBLIC_PUBLIC_DEMO,
+    NEXT_PUBLIC_STELLAR_NETWORK: process.env.NEXT_PUBLIC_STELLAR_NETWORK,
   });
 }
 

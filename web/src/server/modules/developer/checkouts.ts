@@ -1,17 +1,39 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { toDecimal } from "../../../features/invoices/money";
 import type { InvoiceView } from "../../../features/invoices/types";
-import { getDb, invoices } from "../../db/client";
+import { getDb, invoices, payments, stellarAccounts } from "../../db/client";
+import { paypalConfigured } from "../../lib/paypal";
 import { createInvoice, publicInvoice } from "../invoices/invoices.service";
-import type { CheckoutInput, CheckoutView } from "./developer.schema";
+import { stellarConfig } from "../stellar/stellar.config";
+import type {
+  CheckoutInput,
+  CheckoutRail,
+  CheckoutView,
+} from "./developer.schema";
+
+/** What toCheckout needs beyond the invoice; `checkoutFor` reads it. */
+export type CheckoutFacts = Pick<
+  CheckoutView,
+  "rails" | "stellar" | "payments"
+>;
+
+const NO_FACTS: CheckoutFacts = {
+  rails: ["paypal"],
+  stellar: null,
+  payments: [],
+};
 
 // A checkout is an invoice created by the merchant's server. It is paid and
 // settled exactly like one, and a signed webhook tells the merchant's server
 // once it is reported paid.
 
-export function toCheckout(invoice: InvoiceView, origin: string): CheckoutView {
+export function toCheckout(
+  invoice: InvoiceView,
+  origin: string,
+  facts: CheckoutFacts = NO_FACTS,
+): CheckoutView {
   const paid = BigInt(invoice.paidMinor);
   return {
     id: invoice.id,
@@ -32,7 +54,66 @@ export function toCheckout(invoice: InvoiceView, origin: string): CheckoutView {
     embed_url: `${origin}/embed/i/${invoice.token}`,
     created_at: invoice.createdAt,
     paid_reported_at: invoice.paidReportedAt,
+    rails: facts.rails,
+    stellar: facts.stellar,
+    payments: facts.payments,
   };
+}
+
+/**
+ * The checkout as the API and the webhook report it: which rails the
+ * merchant takes right now, and every payment that landed, with its Stellar
+ * transaction hash where there is one. Reads the rows directly rather than
+ * through the Stellar service, which itself depends on the payment path.
+ */
+export async function checkoutFor(
+  invoice: InvoiceView,
+  origin: string,
+): Promise<CheckoutView> {
+  const db = getDb();
+  let c: ReturnType<typeof stellarConfig> = null;
+  try {
+    c = stellarConfig();
+  } catch {
+    c = null;
+  }
+  const [activated] = c
+    ? await db
+        .select({ owner: stellarAccounts.owner })
+        .from(stellarAccounts)
+        .where(eq(stellarAccounts.owner, invoice.username))
+        .limit(1)
+    : [];
+  const rails: CheckoutRail[] = [];
+  if (paypalConfigured()) rails.push("paypal");
+  if (c && activated) rails.push("stellar");
+  const rows = await db
+    .select()
+    .from(payments)
+    .where(
+      and(eq(payments.invoiceId, invoice.id), eq(payments.status, "captured")),
+    )
+    .orderBy(desc(payments.updatedAt));
+  return toCheckout(invoice, origin, {
+    rails,
+    stellar:
+      c && activated ? { network: c.network, contract_id: c.contractId } : null,
+    payments: rows.flatMap((row) =>
+      row.captureId
+        ? [
+            {
+              rail: row.provider,
+              reference: row.captureId,
+              amount_minor: row.capturedMinor ?? row.amountMinor,
+              tx_hash:
+                row.provider === "stellar"
+                  ? row.captureId.replace(/^stellar:/, "")
+                  : null,
+            },
+          ]
+        : [],
+    ),
+  });
 }
 
 const inDays = (days: number) =>

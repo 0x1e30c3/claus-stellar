@@ -139,6 +139,10 @@ describe.skipIf(!available)("checkout API (Postgres)", () => {
       reference: "order_1042",
     });
     expect(checkout.url).toMatch(/\/i\/[A-Za-z0-9_-]{32}$/);
+    // No Stellar contract on this deployment, so the rail is not offered and
+    // there is nothing paid yet to list.
+    expect(checkout).toMatchObject({ stellar: null, payments: [] });
+    expect(checkout.rails).not.toContain("stellar");
 
     const got = await checkoutRoute.GET(
       new Request(`http://claus.test/api/v1/checkouts/${checkout.id}`, {

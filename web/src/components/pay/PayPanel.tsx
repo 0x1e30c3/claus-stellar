@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import {
+  type StellarOrder,
+  StellarPayButton,
+} from "@/features/payments/stellar/StellarPayButton";
 import { postToParent } from "../../features/embed/bridge";
 import { toDecimal } from "../../features/invoices/money";
 import { PayPalButton, post } from "../../features/payments/PayPalButton";
@@ -116,6 +120,29 @@ export function PayPanel({
                   amount: openAmount ? amount.trim() : undefined,
                 })
               ).orderId as string
+            }
+            onPaid={() => {
+              setPaid(true);
+              if (embed) postToParent({ type: "claus:paid", invoice: "" });
+            }}
+          />
+          <StellarPayButton
+            username={username}
+            disabled={!payable}
+            label={
+              !payable && openAmount
+                ? "Enter an amount"
+                : fixed
+                  ? `Pay ${fixed} in USDC`
+                  : "Pay with USDC"
+            }
+            start={async (payer) =>
+              (await post("/api/payments/stellar/links", {
+                owner: username,
+                slug: link.data?.slug,
+                amount: openAmount ? amount.trim() : undefined,
+                payer,
+              })) as StellarOrder
             }
             onPaid={() => {
               setPaid(true);

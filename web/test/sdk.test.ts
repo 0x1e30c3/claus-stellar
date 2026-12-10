@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  constructEvent,
   Claus,
   ClausError,
+  constructEvent,
   SignatureError,
+  stellarExplorerUrl,
   verifyWebhook,
 } from "../../packages/js/src/index";
 import { signWebhook } from "../src/features/developer/signature";
+import { txUrl } from "../src/features/stellar/explorer";
 
 // The SDK is the other half of this application, so it is tested against
 // this application: the signature it accepts is the one the server
@@ -134,5 +136,20 @@ describe("@claus/js · checkouts", () => {
       () => new Claus({ apiKey: "", baseUrl: "https://pay.test" }),
     ).toThrow(/API key/);
     expect(() => new Claus({ apiKey: "k", baseUrl: "" })).toThrow(/baseUrl/);
+  });
+});
+
+describe("@claus/js · stellarExplorerUrl", () => {
+  const hash =
+    "c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e";
+
+  it("links where the app itself links, on both networks", () => {
+    expect(stellarExplorerUrl(hash)).toBe(txUrl("testnet", hash));
+    expect(stellarExplorerUrl(hash, "mainnet")).toBe(txUrl("mainnet", hash));
+  });
+
+  it("refuses what is not a transaction hash rather than linking to it", () => {
+    expect(() => stellarExplorerUrl("../../evil")).toThrow(TypeError);
+    expect(() => stellarExplorerUrl(hash.slice(1))).toThrow(TypeError);
   });
 });

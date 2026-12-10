@@ -3,6 +3,14 @@
 import { useState } from "react";
 import { formatMinor } from "@/features/invoices/money";
 import { PayPalButton, post } from "@/features/payments/PayPalButton";
+import {
+  EscrowCheckout,
+  type EscrowResult,
+} from "@/features/payments/stellar/EscrowCheckout";
+import {
+  type StellarOrder,
+  StellarPayButton,
+} from "@/features/payments/stellar/StellarPayButton";
 import type {
   PublicStorefrontView,
   StorefrontView,
@@ -102,6 +110,7 @@ export function StorefrontPage({
           <Item
             key={product.id}
             slug={store.slug}
+            owner={store.owner}
             preview={preview}
             currency={store.currency}
             product={product}
@@ -113,7 +122,7 @@ export function StorefrontPage({
 
       <footer className="mx-auto w-full max-w-3xl border-t border-(--shop-line) px-6 py-8">
         <p className="text-[11px] font-semibold tracking-[0.18em] text-(--shop-muted) uppercase">
-          Paid securely with PayPal · Powered by Claus
+          Paid securely with PayPal or USDC on Stellar · Powered by Claus
         </p>
       </footer>
     </Shell>
@@ -147,6 +156,7 @@ function Shell({
 
 function Item({
   slug,
+  owner,
   preview,
   currency,
   product,
@@ -154,6 +164,8 @@ function Item({
   wide,
 }: {
   slug: string;
+  /** The merchant, so the USDC button can ask whether they take it. */
+  owner: string;
   /** Draw the page, but do not take money: the canvas renders this. */
   preview: boolean;
   currency: string;
@@ -165,6 +177,14 @@ function Item({
   const [amount, setAmount] = useState("");
   const [count, setCount] = useState(1);
   const [paid, setPaid] = useState(false);
+  const rail = trpc.stellar.rail.useQuery(
+    { username: owner },
+    {
+      enabled: Boolean(product.escrow) && !preview,
+      retry: false,
+      staleTime: 60_000,
+    },
+  );
   const openAmount = product.priceMinor === null;
   const within =
     !openAmount ||
@@ -276,41 +296,95 @@ function Item({
                 </div>
               ) : null}
 
-              {preview ? (
-                <p className="rounded-xl border border-dashed border-(--shop-line) px-4 py-3 text-center text-sm text-(--shop-muted)">
-                  Pay with PayPal
-                </p>
-              ) : (
-                <PayPalButton
-                  currency={currency}
-                  disabled={!payable}
-                  // The shop's own colours: this page belongs to the
-                  // merchant, and a Claus-coloured button on it would be
-                  // the one thing on the page that is not theirs.
+              {!preview && product.escrow ? (
+                // Sold through escrow: the buyer's USDC waits in a Trustless
+                // Work contract until they say it arrived, so neither the
+                // PayPal button nor the split rail applies.
+                <EscrowCheckout
+                  network={rail.data?.network ?? "testnet"}
+                  disabled={!payable || !rail.data?.enabled}
                   className="bg-(--shop-accent) text-(--shop-accent-text) hover:opacity-90"
-                  // A greyed button with no reason beside it is a dead
-                  // end; say what is missing instead.
                   label={
                     product.soldOut
                       ? "Sold out"
-                      : !payable && openAmount
-                        ? "Enter an amount"
+                      : !rail.data?.enabled
+                        ? "Escrow is not available here"
                         : total !== null
-                          ? `Pay ${formatMinor(total, currency)}`
-                          : "Pay"
+                          ? `Pay ${formatMinor(total, currency)} into escrow`
+                          : "Pay into escrow"
                   }
-                  createOrder={async () =>
-                    (
-                      await post("/api/payments/paypal/storefront", {
-                        slug,
-                        productId: product.id,
-                        amount: openAmount ? amount.trim() : undefined,
-                        quantity: product.quantity ? count : undefined,
-                      })
-                    ).orderId as string
+                  start={async (payer) =>
+                    (await post("/api/payments/stellar/escrow", {
+                      slug,
+                      productId: product.id,
+                      amount: openAmount ? amount.trim() : undefined,
+                      quantity: product.quantity ? count : undefined,
+                      payer,
+                    })) as EscrowResult
                   }
-                  onPaid={() => setPaid(true)}
                 />
+              ) : (
+                <>
+                  {preview ? (
+                    <p className="rounded-xl border border-dashed border-(--shop-line) px-4 py-3 text-center text-sm text-(--shop-muted)">
+                      Pay with PayPal
+                    </p>
+                  ) : (
+                    <PayPalButton
+                      currency={currency}
+                      disabled={!payable}
+                      // The shop's own colours: this page belongs to the
+                      // merchant, and a Claus-coloured button on it would be
+                      // the one thing on the page that is not theirs.
+                      className="bg-(--shop-accent) text-(--shop-accent-text) hover:opacity-90"
+                      // A greyed button with no reason beside it is a dead
+                      // end; say what is missing instead.
+                      label={
+                        product.soldOut
+                          ? "Sold out"
+                          : !payable && openAmount
+                            ? "Enter an amount"
+                            : total !== null
+                              ? `Pay ${formatMinor(total, currency)}`
+                              : "Pay"
+                      }
+                      createOrder={async () =>
+                        (
+                          await post("/api/payments/paypal/storefront", {
+                            slug,
+                            productId: product.id,
+                            amount: openAmount ? amount.trim() : undefined,
+                            quantity: product.quantity ? count : undefined,
+                          })
+                        ).orderId as string
+                      }
+                      onPaid={() => setPaid(true)}
+                    />
+                  )}
+                  {preview || product.soldOut ? null : (
+                    <StellarPayButton
+                      username={owner}
+                      disabled={!payable}
+                      label={
+                        !payable && openAmount
+                          ? "Enter an amount"
+                          : total !== null
+                            ? `Pay ${formatMinor(total, currency)} in USDC`
+                            : "Pay with USDC"
+                      }
+                      start={async (payer) =>
+                        (await post("/api/payments/stellar/storefront", {
+                          slug,
+                          productId: product.id,
+                          amount: openAmount ? amount.trim() : undefined,
+                          quantity: product.quantity ? count : undefined,
+                          payer,
+                        })) as StellarOrder
+                      }
+                      onPaid={() => setPaid(true)}
+                    />
+                  )}
+                </>
               )}
             </>
           )}

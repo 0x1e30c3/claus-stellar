@@ -44,3 +44,20 @@ jobs:
           # A 401 means the secret drifted; a 5xx means the app is unwell.
           # Both should fail loudly rather than look like a quiet success.
           [ "$code" = "200" ]
+
+      # The Stellar rail's slow road: claus_router's events since the last
+      # cursor — a USDC payment whose payer closed the tab, a withdrawal or
+      # refund signed elsewhere. Answers {configured:false} when the
+      # deployment has no contract, which is a success.
+      - name: Read Stellar events
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS -o /tmp/stellar.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/stellar")
+          echo "HTTP $code"
+          cat /tmp/stellar.json
+          echo
+          [ "$code" = "200" ]

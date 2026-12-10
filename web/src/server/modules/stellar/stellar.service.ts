@@ -1,0 +1,999 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import type { Allocation } from "../../../features/split/evaluate";
+import {
+  type ChainAllocation,
+  type ChainEvent,
+  ChainShapeError,
+  eventName,
+  type PaidEvent,
+  type RefundedEvent,
+  readPaid,
+  readRefunded,
+  readRulesSet,
+  readWithdrawn,
+  type WithdrawnEvent,
+} from "../../../features/stellar/events";
+import { txUrl } from "../../../features/stellar/explorer";
+import {
+  type ChainRule,
+  type ChainTarget,
+  fromChainTarget,
+  toChainRules,
+  toChainTarget,
+} from "../../../features/stellar/rules";
+import { centsToUnits, unitsToCents } from "../../../features/stellar/units";
+import { whyNotOurs } from "../../../features/stellar/verify";
+import { newId } from "../../../lib/ids";
+import {
+  auditLog,
+  getDb,
+  isUniqueViolation,
+  payments,
+  payouts,
+  refunds,
+  stellarAccounts,
+  stellarSync,
+} from "../../db/client";
+import { canonical } from "../guardian/canonical";
+import { publicInvoice } from "../invoices/invoices.service";
+import { account } from "../ledger/accounts";
+import { balance, type Posting, post } from "../ledger/ledger.service";
+import { accountFor, activeRules } from "../ledger/split.service";
+import { applyInvoicePayment } from "../payments/applyPayment";
+import {
+  InvoiceNotPayableError,
+  PaymentNotFoundError,
+} from "../payments/payments.errors";
+import {
+  type LinkOrderInput,
+  linkInvoice,
+  recordCapture,
+  type StorefrontOrderInput,
+  storefrontInvoice,
+} from "../payments/payments.service";
+import { capturedTotal, refundedForInvoice } from "../payments/totals";
+import {
+  chainBalances,
+  chainPlatformBalance,
+  chainRefunded,
+  chainVault,
+  payTx,
+  refundTx,
+  routerUsdc,
+  setRulesTx,
+  setVaultTx,
+  withdrawTx,
+} from "./contract";
+import {
+  config,
+  decodeCall,
+  eventsOfTx,
+  eventsSince,
+  ledgerWindow,
+  readTx,
+  submit,
+  usdcStanding,
+} from "./rpc";
+import { stellarConfig } from "./stellar.config";
+import {
+  ChainMismatchError,
+  NotActivatedError,
+  PayerNotReadyError,
+  TxFailedError,
+  TxPendingError,
+} from "./stellar.errors";
+
+// The Stellar rail. claus_router divides a payment on arrival; this module
+// asks the payer's wallet to sign, reads the result back from the chain,
+// and hands it to the same `recordCapture` every other payment goes
+// through. Three rules hold it together:
+//
+// - The chain is the source of truth for amounts. A hash or an XDR from a
+//   browser is a hint; nothing is recorded until the transaction has been
+//   read back and its event matches the payment row.
+// - One writer. Submit, confirm and the event watcher all end in
+//   `applyTx`, and the ledger's deterministic txn ids make the second
+//   arrival a no-op.
+// - The server signs nothing. Every transaction is built with the person's
+//   own address as its source and signed in their wallet.
+
+// ── activation ─────────────────────────────────────────────────────────────
+
+export type StellarStatus = {
+  configured: boolean;
+  network: "testnet" | "mainnet" | null;
+  contractId: string | null;
+  usdcSac: string | null;
+  activated: null | {
+    address: string;
+    activatedAt: string;
+    activationTx: string;
+    /** False once the rules in Postgres no longer match what was signed. */
+    rulesInSync: boolean;
+  };
+};
+
+/** Bigints as strings, so the rules hash the same everywhere. */
+const plainRules = (rules: ChainRule[]) =>
+  rules.map((r) => ({ ...r, value: r.value.toString() }));
+
+export const rulesHash = (rules: ChainRule[]) =>
+  createHash("sha256")
+    .update(canonical(plainRules(rules)))
+    .digest("hex");
+
+async function activation(owner: string) {
+  const [row] = await getDb()
+    .select()
+    .from(stellarAccounts)
+    .where(eq(stellarAccounts.owner, owner))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The owner's rules, shaped for the chain. Throws a sentence if they cannot go. */
+export async function ownerChainRules(owner: string): Promise<ChainRule[]> {
+  const rules = toChainRules(await activeRules(owner));
+  if (rules.length === 0)
+    throw new InvoiceNotPayableError(
+      "Add at least one split rule (tax, a pot, or the platform fee) first: the contract treats a merchant with no rules as not turned on.",
+    );
+  return rules;
+}
+
+export async function stellarStatus(owner: string): Promise<StellarStatus> {
+  const c = stellarConfig();
+  if (!c)
+    return {
+      configured: false,
+      network: null,
+      contractId: null,
+      usdcSac: null,
+      activated: null,
+    };
+  const row = await activation(owner);
+  let inSync = false;
+  if (row) {
+    try {
+      inSync = rulesHash(await ownerChainRules(owner)) === row.rulesHash;
+    } catch {
+      inSync = false;
+    }
+  }
+  return {
+    configured: true,
+    network: c.network,
+    contractId: c.contractId,
+    usdcSac: c.usdcSac,
+    activated: row
+      ? {
+          address: row.address,
+          activatedAt: row.activatedAt.toISOString(),
+          activationTx: row.activationTx,
+          rulesInSync: inSync,
+        }
+      : null,
+  };
+}
+
+/** Whether a username can be paid on the Stellar rail. Public. */
+export async function railFor(username: string): Promise<{
+  enabled: boolean;
+  network: "testnet" | "mainnet" | null;
+}> {
+  const c = stellarConfig();
+  if (!c) return { enabled: false, network: null };
+  const row = await activation(username);
+  return { enabled: Boolean(row), network: c.network };
+}
+
+/** The `set_rules` transaction for the owner's wallet to sign. */
+export async function prepareActivation(owner: string, address: string) {
+  const rules = await ownerChainRules(owner);
+  const [taken] = await getDb()
+    .select()
+    .from(stellarAccounts)
+    .where(eq(stellarAccounts.address, address))
+    .limit(1);
+  if (taken && taken.owner !== owner)
+    throw new PayerNotReadyError(
+      "That Stellar address already receives payments for another account.",
+    );
+  const xdr = await setRulesTx(address, rules);
+  return { xdr, rules: plainRules(rules) };
+}
+
+/**
+ * Sends the signed `set_rules`, reads its `rules_set` event back, and
+ * records the address. The signature on it is the proof the owner holds the
+ * address; the hash of the rules they signed is what the dashboard compares.
+ */
+export async function completeActivation(owner: string, signedXdr: string) {
+  const expected = await ownerChainRules(owner);
+  const call = decodeCall(signedXdr);
+  const c = config();
+  if (call.contractId !== c.contractId || call.fn !== "set_rules")
+    throw new ChainMismatchError(
+      "That transaction does not set rules on the Claus contract.",
+    );
+  const [merchant, rules] = call.args as [string, unknown];
+  if (merchant !== call.source)
+    throw new ChainMismatchError(
+      "The rules must be signed by the address they are for.",
+    );
+  if (canonical(nativeRules(rules)) !== canonical(plainRules(expected)))
+    throw new ChainMismatchError(
+      "Those are not your current rules. Start again so the screen and the chain agree.",
+    );
+
+  const hash = await submit(signedXdr);
+  const events = await confirmedEvents(hash);
+  const set = events
+    .filter((e) => eventName(e) === "rules_set")
+    .map(readRulesSet)
+    .find((e) => e.merchant === merchant);
+  if (!set)
+    throw new ChainMismatchError("The rules did not land on the contract.");
+
+  const now = new Date();
+  await getDb()
+    .insert(stellarAccounts)
+    .values({
+      owner,
+      address: merchant,
+      rulesHash: rulesHash(expected),
+      activationTx: hash,
+    })
+    .onConflictDoUpdate({
+      target: stellarAccounts.owner,
+      set: {
+        address: merchant,
+        rulesHash: rulesHash(expected),
+        activationTx: hash,
+        updatedAt: now,
+      },
+    });
+  await audit(owner, "stellar.activated", {
+    address: merchant,
+    tx: hash,
+    rules: set.count,
+  });
+  return stellarStatus(owner);
+}
+
+/** The `rules` argument of a decoded set_rules call, in the same plain form. */
+function nativeRules(value: unknown) {
+  if (!Array.isArray(value))
+    throw new ChainMismatchError("Rules were not a list.");
+  return value.map((r: Record<string, unknown>) => ({
+    id: r.id,
+    target: r.target,
+    kind: Array.isArray(r.kind) ? r.kind[0] : r.kind,
+    value: String(r.value),
+    priority: r.priority,
+  }));
+}
+
+// ── paying ─────────────────────────────────────────────────────────────────
+
+export type StellarOrder = {
+  paymentId: string;
+  /** The unsigned transaction for the payer's wallet. */
+  xdr: string;
+  amountMinor: string;
+  units: string;
+  network: "testnet" | "mainnet";
+  token: string;
+};
+
+/**
+ * Starts a Stellar payment for what is still due on an invoice. The payer
+ * names only their own address; the amount and the merchant come from here.
+ */
+export async function startStellarPayment(
+  invoiceToken: string,
+  payer: string,
+): Promise<StellarOrder> {
+  const c = config();
+  const invoice = await publicInvoice(invoiceToken);
+  if (!invoice) throw new PaymentNotFoundError("No such invoice.");
+  if (invoice.status !== "pending")
+    throw new InvoiceNotPayableError(
+      `This invoice is already ${invoice.status}.`,
+    );
+  const due = BigInt(invoice.totalMinor) - BigInt(invoice.paidMinor);
+  if (due <= 0n)
+    throw new InvoiceNotPayableError("Nothing is left to pay on this invoice.");
+  if (invoice.currency !== "USD")
+    throw new InvoiceNotPayableError("Only USD invoices can be paid in USDC.");
+
+  const merchant = await activation(invoice.username);
+  if (!merchant) throw new NotActivatedError();
+  if (merchant.address === payer)
+    throw new PayerNotReadyError("That is the merchant's own address.");
+
+  const units = centsToUnits(due);
+  const standing = await usdcStanding(payer);
+  if (!standing.exists)
+    throw new PayerNotReadyError(
+      c.network === "testnet"
+        ? "That account does not exist on testnet yet. Fund it with Friendbot (https://friendbot.stellar.org) first."
+        : "That account does not exist yet. It needs XLM before it can pay.",
+    );
+  if (!standing.trustline)
+    throw new PayerNotReadyError(
+      "That account cannot hold USDC yet. Add a USDC trustline in the wallet first.",
+    );
+  if (standing.units < units)
+    throw new PayerNotReadyError(
+      c.network === "testnet"
+        ? "That account does not hold enough USDC. Get testnet USDC at https://faucet.circle.com (choose Stellar)."
+        : "That account does not hold enough USDC for this payment.",
+    );
+
+  const paymentId = newId();
+  const xdr = await payTx(payer, merchant.address, paymentId, units);
+  await getDb()
+    .insert(payments)
+    .values({
+      id: paymentId,
+      invoiceId: invoice.id,
+      owner: invoice.username,
+      provider: "stellar",
+      orderId: `stellar:${paymentId}`,
+      status: "created",
+      amountMinor: due.toString(),
+      currency: invoice.currency,
+      payerAddress: payer,
+    });
+  return {
+    paymentId,
+    xdr,
+    amountMinor: due.toString(),
+    units: units.toString(),
+    network: c.network,
+    token: invoice.token,
+  };
+}
+
+export async function startStellarLinkOrder(
+  input: LinkOrderInput & { payer: string },
+) {
+  const invoice = await linkInvoice(input);
+  return startStellarPayment(invoice.token, input.payer);
+}
+
+export async function startStellarStorefrontOrder(
+  input: StorefrontOrderInput & { payer: string },
+) {
+  const { invoice, product } = await storefrontInvoice(input);
+  if (product.escrow)
+    throw new InvoiceNotPayableError(
+      "This item is sold through escrow; use the escrow checkout instead.",
+    );
+  return startStellarPayment(invoice.token, input.payer);
+}
+
+async function paymentRow(paymentId: string) {
+  const [row] = await getDb()
+    .select()
+    .from(payments)
+    .where(eq(payments.id, paymentId))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Sends the payer's signed transaction — but only if it is the payment we
+ * built: our contract, `pay`, and exactly this payment's payer, merchant,
+ * id and amount. Otherwise this endpoint would relay anything anyone signed.
+ */
+export async function submitStellarPayment(
+  paymentId: string,
+  signedXdr: string,
+) {
+  const row = await paymentRow(paymentId);
+  if (!row || row.provider !== "stellar")
+    throw new PaymentNotFoundError("No such Stellar payment.");
+  if (row.status === "captured") return confirmedResult(row.id);
+  const merchant = await activation(row.owner);
+  if (!merchant) throw new NotActivatedError();
+
+  const call = decodeCall(signedXdr);
+  const [payer, to, id, units] = call.args as [string, string, string, bigint];
+  if (
+    call.contractId !== config().contractId ||
+    call.fn !== "pay" ||
+    payer !== row.payerAddress ||
+    call.source !== row.payerAddress ||
+    to !== merchant.address ||
+    id !== row.id ||
+    units !== centsToUnits(BigInt(row.amountMinor))
+  )
+    throw new ChainMismatchError(
+      "That signed transaction is not the payment that was started. Start again.",
+    );
+
+  const hash = await submit(signedXdr);
+  return confirmStellarPayment(hash, paymentId);
+}
+
+/**
+ * Reads a transaction back from the chain and records what it did. Safe to
+ * call any number of times, from the browser or the watcher.
+ */
+export async function confirmStellarPayment(hash: string, paymentId?: string) {
+  if (!/^[0-9a-f]{64}$/i.test(hash))
+    throw new TxFailedError("That is not a transaction hash.");
+  const events = await confirmedEvents(hash.toLowerCase());
+  const paid = events.filter((e) => eventName(e) === "paid");
+  if (paymentId && !paid.some((e) => e.topics[1] === paymentId))
+    throw new ChainMismatchError("That transaction did not pay this payment.");
+  const applied = await applyTx(hash.toLowerCase(), events, { strict: true });
+  const mine = paymentId
+    ? applied.paid.find((p) => p.paymentId === paymentId)
+    : applied.paid[0];
+  if (!mine)
+    throw new ChainMismatchError("That transaction paid nothing of ours.");
+  return mine;
+}
+
+async function confirmedResult(paymentId: string) {
+  const row = await paymentRow(paymentId);
+  if (!row) throw new PaymentNotFoundError("No such payment.");
+  return {
+    paymentId,
+    invoiceId: row.invoiceId,
+    recorded: false,
+    becamePaid: false,
+    hash: row.captureId?.replace(/^stellar:/, "") ?? null,
+  };
+}
+
+/** The contract's events in a transaction that the chain says succeeded. */
+async function confirmedEvents(hash: string): Promise<ChainEvent[]> {
+  const tx = await readTx(hash);
+  if (tx.status === "NOT_FOUND") throw new TxPendingError();
+  if (tx.status === "FAILED" || tx.ledger === null)
+    throw new TxFailedError("That transaction failed on chain; nothing moved.");
+  return eventsOfTx(config().contractId, hash, tx.ledger);
+}
+
+// ── mirroring the chain into the books ─────────────────────────────────────
+
+const NAMES: Record<string, string> = {
+  tax_reserve: "Tax",
+  platform_fee: "Platform fee",
+  merchant_payable: "Yours",
+};
+
+const toAllocations = (shares: ChainAllocation[]): Allocation[] =>
+  shares.map((a) => ({
+    ruleId: null,
+    name: NAMES[a.target] ?? a.target.replace(/^pos:/, ""),
+    target: a.target,
+    amountMinor: unitsToCents(a.units),
+  }));
+
+type Applied = {
+  paid: {
+    paymentId: string;
+    invoiceId: string;
+    recorded: boolean;
+    becamePaid: boolean;
+    hash: string;
+  }[];
+};
+
+/**
+ * Everything one transaction did on claus_router, mirrored into the books.
+ * The contract id has already been filtered on by `eventsOfTx` /
+ * `eventsSince`, and each event is checked again here before anything is
+ * posted. An event that is not ours is written to the audit log; with
+ * `strict` (a person is waiting on this transaction) it is also thrown, so
+ * they hear why. The watcher is not strict: one stranger's event must not
+ * stop it reading the rest.
+ */
+export async function applyTx(
+  hash: string,
+  events: ChainEvent[],
+  options: { strict?: boolean } = {},
+): Promise<Applied> {
+  const c = config();
+  const out: Applied = { paid: [] };
+  for (const e of events) {
+    if (e.contractId !== c.contractId) continue;
+    const name = eventName(e);
+    try {
+      if (name === "paid") {
+        const result = await applyPaid(hash, readPaid(e), e.contractId);
+        if (result) out.paid.push(result);
+      } else if (name === "withdrawn") {
+        await applyWithdrawn(hash, readWithdrawn(e));
+      } else if (name === "refunded") {
+        await applyRefunded(hash, readRefunded(e));
+      }
+    } catch (error) {
+      if (
+        error instanceof ChainShapeError ||
+        error instanceof ChainMismatchError
+      ) {
+        await audit(null, "stellar.unmatched", {
+          tx: hash,
+          event: name,
+          why: error.message,
+        });
+        if (options.strict) throw error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  return out;
+}
+
+async function applyPaid(hash: string, event: PaidEvent, contractId: string) {
+  const row = await paymentRow(event.paymentId);
+  if (!row) {
+    // Someone paid an activated merchant with an id we never issued. The
+    // money is in the contract; the books cannot say for what. Said, not
+    // hidden: the reconciliation line will show the difference too.
+    throw new ChainMismatchError(
+      `Payment ${event.paymentId} was paid on chain but is not one of ours.`,
+    );
+  }
+  const merchant = await activation(row.owner);
+  const why = whyNotOurs(
+    event,
+    {
+      paymentId: row.id,
+      provider: row.provider,
+      amountMinor: BigInt(row.amountMinor),
+      merchantAddress: merchant?.address ?? null,
+    },
+    config().contractId,
+    contractId,
+  );
+  if (why) throw new ChainMismatchError(why);
+
+  const result = await recordCapture({
+    provider: "stellar",
+    captureId: `stellar:${hash}`,
+    orderId: null,
+    paymentId: row.id,
+    status: "COMPLETED",
+    grossMinor: unitsToCents(event.units),
+    feeMinor: 0n,
+    currency: row.currency,
+    allocations: toAllocations(event.allocations),
+  });
+  return {
+    paymentId: row.id,
+    invoiceId: result.invoiceId,
+    recorded: result.recorded,
+    becamePaid: result.becamePaid,
+    hash,
+  };
+}
+
+async function ownerOfAddress(address: string) {
+  const [row] = await getDb()
+    .select()
+    .from(stellarAccounts)
+    .where(eq(stellarAccounts.address, address))
+    .limit(1);
+  return row?.owner ?? null;
+}
+
+/** Money left a pot for the merchant's own wallet (or a bank, via Gaian). */
+async function applyWithdrawn(
+  hash: string,
+  event: WithdrawnEvent,
+  memo?: string,
+) {
+  const owner = await ownerOfAddress(event.merchant);
+  if (!owner)
+    throw new ChainMismatchError(
+      "A withdrawal by an address that is not one of ours.",
+    );
+  const cents = unitsToCents(event.units);
+  const { posted } = await post(
+    {
+      id: `withdraw:stellar:${hash}`,
+      kind: "payout",
+      owner,
+      ref: `stellar:${hash}`,
+      memo: memo ?? `Stellar withdrawal to ${event.to} (tx ${hash})`,
+      currency: "USD",
+    },
+    [
+      { account: accountFor(owner, event.target), debitMinor: cents },
+      { account: account.stellarUsdc(), creditMinor: cents },
+    ],
+  );
+  try {
+    await getDb()
+      .insert(payouts)
+      .values({
+        id: newId(),
+        owner,
+        senderBatchId: `stellar:${hash}`,
+        destination: event.to,
+        amountMinor: cents.toString(),
+        currency: "USD",
+        status: "paid",
+        rail: "stellar",
+        txHash: hash,
+      });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+  }
+  return { posted, owner, cents };
+}
+
+/** Money went back to a payer, out of the pots the contract says it came from. */
+async function applyRefunded(hash: string, event: RefundedEvent) {
+  const payment = await paymentRow(event.paymentId);
+  if (!payment || payment.provider !== "stellar" || !payment.captureId)
+    throw new ChainMismatchError(
+      `Refund of ${event.paymentId}, which is not one of ours.`,
+    );
+  const cents = unitsToCents(event.units);
+  const refundId = `stellar:${hash}`;
+  try {
+    await getDb().insert(refunds).values({
+      id: newId(),
+      owner: payment.owner,
+      paymentId: payment.id,
+      invoiceId: payment.invoiceId,
+      captureId: payment.captureId,
+      refundId,
+      amountMinor: cents.toString(),
+      feeReturnedMinor: "0",
+      currency: payment.currency,
+      source: "owner",
+      status: "completed",
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+  }
+  const postings: Posting[] = [
+    ...toAllocations(event.allocations).map((a) => ({
+      account: accountFor(payment.owner, a.target),
+      debitMinor: a.amountMinor,
+    })),
+    { account: account.stellarUsdc(), creditMinor: cents },
+  ];
+  await post(
+    {
+      id: `refund:stellar:${hash}`,
+      kind: "refund",
+      owner: payment.owner,
+      ref: `invoice:${payment.invoiceId}`,
+      memo: `Stellar refund (tx ${hash})`,
+      currency: payment.currency,
+    },
+    postings,
+  );
+  const net =
+    (await capturedTotal(payment.invoiceId)) -
+    (await refundedForInvoice(payment.invoiceId));
+  await applyInvoicePayment(
+    payment.owner,
+    payment.invoiceId,
+    (net > 0n ? net : 0n).toString(),
+    {
+      await: true,
+    },
+  );
+}
+
+// ── the watcher ────────────────────────────────────────────────────────────
+
+const STREAM = "events";
+
+/**
+ * Reads the contract's events from where it last stopped and applies each
+ * transaction. It is the slow road: the payer's browser normally gets there
+ * first, and then this changes nothing. If the RPC no longer holds the
+ * ledgers since the cursor (about seven days), it says so in the audit log
+ * and carries on from the oldest it has.
+ */
+export async function syncStellarEvents(maxPages = 10) {
+  const c = stellarConfig();
+  if (!c) return { configured: false as const };
+  const db = getDb();
+  const [state] = await db
+    .select()
+    .from(stellarSync)
+    .where(eq(stellarSync.id, STREAM))
+    .limit(1);
+  const window = await ledgerWindow();
+  let from: { cursor: string } | { startLedger: number };
+  let gap = false;
+  if (!state?.cursor || state.lastLedger === null) {
+    from = { startLedger: window.oldest };
+  } else if (state.lastLedger < window.oldest) {
+    gap = true;
+    from = { startLedger: window.oldest };
+  } else {
+    from = { cursor: state.cursor };
+  }
+  if (gap)
+    await audit(null, "stellar.gap", {
+      lastLedger: state?.lastLedger,
+      oldestAvailable: window.oldest,
+    });
+
+  let seen = 0;
+  let applied = 0;
+  let failed = 0;
+  const limit = 200;
+  for (let page = 0; page < maxPages; page++) {
+    const res = await eventsSince(c.contractId, from, limit);
+    const byTx = new Map<string, ChainEvent[]>();
+    for (const e of res.events)
+      byTx.set(e.txHash, [...(byTx.get(e.txHash) ?? []), e]);
+    for (const [hash, events] of byTx) {
+      seen += events.length;
+      try {
+        const r = await applyTx(hash, events);
+        applied += r.paid.filter((p) => p.recorded).length;
+      } catch {
+        failed++;
+      }
+    }
+    const lastLedger = res.events.at(-1)?.ledger ?? res.latestLedger;
+    await db
+      .insert(stellarSync)
+      .values({ id: STREAM, cursor: res.cursor, lastLedger })
+      .onConflictDoUpdate({
+        target: stellarSync.id,
+        set: { cursor: res.cursor, lastLedger, updatedAt: new Date() },
+      });
+    // A short page is the last one; the next run starts from this cursor.
+    if (res.events.length < limit) break;
+    from = { cursor: res.cursor };
+  }
+  return { configured: true as const, seen, applied, failed, gap };
+}
+
+let lastSync = 0;
+/** Runs the watcher at most every 30 s; for dashboard visits. Never throws. */
+export async function syncSoon() {
+  if (Date.now() - lastSync < 30_000) return;
+  lastSync = Date.now();
+  try {
+    await syncStellarEvents(3);
+  } catch {
+    // The cron road will try again; a dashboard visit must not fail on it.
+  }
+}
+
+// ── balances, withdrawals, vaults, refunds ─────────────────────────────────
+
+export type PotView = {
+  target: string;
+  label: string;
+  chainMinor: string;
+  ledgerMinor: string;
+  vault: {
+    lockUntil: string | null;
+    goalMinor: string | null;
+    open: boolean;
+  } | null;
+};
+
+export async function stellarBalances(owner: string) {
+  const row = await activation(owner);
+  if (!row) throw new NotActivatedError();
+  const chain = await chainBalances(row.address);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const pots: PotView[] = [];
+  for (const b of chain) {
+    const target = fromChainTarget(b.target);
+    const ledgerMinor = await balance(accountFor(owner, target));
+    let vault: PotView["vault"] = null;
+    if (b.target[0] === "Pot") {
+      const v = await chainVault(row.address, b.target[1]);
+      if (v && (v.lockUntil > 0n || v.goalUnits > 0n))
+        vault = {
+          lockUntil:
+            v.lockUntil > 0n
+              ? new Date(Number(v.lockUntil) * 1000).toISOString()
+              : null,
+          goalMinor:
+            v.goalUnits > 0n ? unitsToCents(v.goalUnits).toString() : null,
+          open:
+            now >= v.lockUntil || (v.goalUnits > 0n && b.units >= v.goalUnits),
+        };
+    }
+    pots.push({
+      target,
+      label: NAMES[target] ?? target.replace(/^pos:/, ""),
+      chainMinor: unitsToCents(b.units).toString(),
+      ledgerMinor: ledgerMinor.toString(),
+      vault,
+    });
+  }
+  return { address: row.address, pots, reconciliation: await reconcile() };
+}
+
+/**
+ * What the token says the contract holds, against what the books say it
+ * should. A difference is shown, not explained away: USDC sent straight to
+ * the contract, or a payment the books could not match, both land here.
+ */
+export async function reconcile() {
+  const [held, platform] = await Promise.all([
+    routerUsdc(),
+    chainPlatformBalance(),
+  ]);
+  const ledger = await balance(account.stellarUsdc());
+  const chainMinor = unitsToCents(held - (held % 100_000n));
+  return {
+    chainMinor: chainMinor.toString(),
+    ledgerMinor: ledger.toString(),
+    differenceMinor: (chainMinor - ledger).toString(),
+    platformMinor: unitsToCents(platform - (platform % 100_000n)).toString(),
+  };
+}
+
+async function requireActivation(owner: string) {
+  const row = await activation(owner);
+  if (!row) throw new NotActivatedError();
+  return row;
+}
+
+export async function prepareWithdraw(
+  owner: string,
+  input: { target: string; amountMinor: bigint; to?: string },
+) {
+  const row = await requireActivation(owner);
+  const target: ChainTarget = toChainTarget(input.target);
+  if (target[0] === "Platform")
+    throw new InvoiceNotPayableError(
+      "The platform's share is not yours to withdraw.",
+    );
+  if (input.amountMinor <= 0n)
+    throw new InvoiceNotPayableError("Withdraw more than nothing.");
+  const to = input.to ?? row.address;
+  if (to !== row.address) {
+    const standing = await usdcStanding(to);
+    if (!standing.trustline)
+      throw new PayerNotReadyError(
+        "That address cannot receive USDC (no trustline).",
+      );
+  }
+  return {
+    xdr: await withdrawTx(
+      row.address,
+      target,
+      to,
+      centsToUnits(input.amountMinor),
+    ),
+  };
+}
+
+/** Sends a signed transaction the merchant was given, after checking it is theirs. */
+async function sendOwners(owner: string, signedXdr: string, fn: string) {
+  const row = await requireActivation(owner);
+  const call = decodeCall(signedXdr);
+  if (
+    call.contractId !== config().contractId ||
+    call.fn !== fn ||
+    call.args[0] !== row.address ||
+    call.source !== row.address
+  )
+    throw new ChainMismatchError(
+      "That is not the transaction you were given. Start again.",
+    );
+  const hash = await submit(signedXdr);
+  return { hash, events: await confirmedEvents(hash), call };
+}
+
+export async function completeWithdraw(owner: string, signedXdr: string) {
+  const { hash, events } = await sendOwners(owner, signedXdr, "withdraw");
+  await applyTx(hash, events, { strict: true });
+  return { hash, url: txUrl(config().network, hash) };
+}
+
+export async function prepareVault(
+  owner: string,
+  input: { pot: string; lockUntil: Date | null; goalMinor: bigint | null },
+) {
+  const row = await requireActivation(owner);
+  const target = toChainTarget(input.pot);
+  if (target[0] !== "Pot")
+    throw new InvoiceNotPayableError("Only a pot can be locked.");
+  const lock = input.lockUntil
+    ? BigInt(Math.floor(input.lockUntil.getTime() / 1000))
+    : 0n;
+  const goal = input.goalMinor ? centsToUnits(input.goalMinor) : 0n;
+  return { xdr: await setVaultTx(row.address, target[1], lock, goal) };
+}
+
+export async function completeVault(owner: string, signedXdr: string) {
+  const { hash } = await sendOwners(owner, signedXdr, "set_vault");
+  await audit(owner, "stellar.vault", { tx: hash });
+  return { hash, url: txUrl(config().network, hash) };
+}
+
+export async function prepareRefund(
+  owner: string,
+  input: { paymentId: string; amountMinor: bigint },
+) {
+  const row = await requireActivation(owner);
+  const payment = await paymentRow(input.paymentId);
+  if (
+    !payment ||
+    payment.owner !== owner ||
+    payment.provider !== "stellar" ||
+    payment.status !== "captured"
+  )
+    throw new PaymentNotFoundError("No such Stellar payment of yours.");
+  const already = unitsToCents(await chainRefunded(payment.id));
+  if (input.amountMinor <= 0n)
+    throw new InvoiceNotPayableError("Refund more than nothing.");
+  if (already + input.amountMinor > BigInt(payment.capturedMinor ?? "0"))
+    throw new InvoiceNotPayableError(
+      "That is more than is left to refund on this payment.",
+    );
+  return {
+    xdr: await refundTx(
+      row.address,
+      payment.id,
+      centsToUnits(input.amountMinor),
+    ),
+  };
+}
+
+export async function completeRefund(owner: string, signedXdr: string) {
+  const { hash, events } = await sendOwners(owner, signedXdr, "refund");
+  await applyTx(hash, events, { strict: true });
+  return { hash, url: txUrl(config().network, hash) };
+}
+
+/** The owner's Stellar payments that can still be refunded. */
+export async function refundableStellarPayments(owner: string) {
+  const rows = await getDb()
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.owner, owner),
+        eq(payments.provider, "stellar"),
+        eq(payments.status, "captured"),
+      ),
+    );
+  return rows.map((r) => ({
+    paymentId: r.id,
+    invoiceId: r.invoiceId,
+    capturedMinor: r.capturedMinor ?? "0",
+    hash: r.captureId?.replace(/^stellar:/, "") ?? null,
+  }));
+}
+
+// ── audit ──────────────────────────────────────────────────────────────────
+
+async function audit(
+  owner: string | null,
+  action: string,
+  detail: Record<string, unknown>,
+) {
+  await getDb()
+    .insert(auditLog)
+    .values({
+      id: newId(),
+      owner: owner ?? "system",
+      proposalId: null,
+      action,
+      actor: "stellar",
+      detail,
+    });
+}
+
+/** Exposed for the Gaian path, which withdraws to a deposit address. */
+export { applyWithdrawn as recordStellarWithdrawal };

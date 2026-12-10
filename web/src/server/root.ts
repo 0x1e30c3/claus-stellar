@@ -9,6 +9,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { paymentLinksRouter } from "./modules/paymentLinks/paymentLinks.router";
 import { profilesRouter } from "./modules/profiles/profiles.router";
 import { requestsRouter } from "./modules/requests/requests.router";
+import { stellarRouter } from "./modules/stellar/stellar.router";
 import { storefrontRouter } from "./modules/storefront/storefront.router";
 import { createTRPCRouter } from "./trpc";
 
@@ -24,6 +25,7 @@ export const appRouter = createTRPCRouter({
   requests: requestsRouter,
   developer: developerRouter,
   notifications: notificationsRouter,
+  stellar: stellarRouter,
 });
 
 export type AppRouter = typeof appRouter;

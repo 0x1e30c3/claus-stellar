@@ -7,6 +7,7 @@ import {
   toDecimal,
   toMinor,
 } from "../../../features/invoices/money";
+import type { Allocation } from "../../../features/split/evaluate";
 import { MAX_QUANTITY } from "../../../features/storefront/config";
 import { newId } from "../../../lib/ids";
 import { getDb, invoices, payments } from "../../db/client";
@@ -82,12 +83,23 @@ export async function startPaypalOrder(invoiceToken: string): Promise<{
  * someone decides to pay: the invoice carries the amount, the link that
  * produced it, and from there it is an ordinary payment.
  */
-export async function startLinkOrder(input: {
+export async function startLinkOrder(input: LinkOrderInput) {
+  const invoice = await linkInvoice(input);
+  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
+}
+
+export type LinkOrderInput = {
   owner: string;
   slug: string;
   /** Only used when the link lets the payer choose. */
   amount?: string;
-}) {
+};
+
+/**
+ * The invoice a payment link writes when someone decides to pay. Shared by
+ * every rail, so the checks on the link and the amount exist once.
+ */
+export async function linkInvoice(input: LinkOrderInput) {
   const link = await resolveLink({ owner: input.owner, slug: input.slug });
   if (!link) throw new PaymentNotFoundError("No such payment link.");
 
@@ -123,7 +135,7 @@ export async function startLinkOrder(input: {
     recurrence: "none",
     reference: `link:${link.slug}`,
   });
-  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
+  return invoice;
 }
 
 /**
@@ -131,14 +143,26 @@ export async function startLinkOrder(input: {
  * written at the moment someone decides to pay, so a storefront sale settles
  * down exactly the same path as everything else.
  */
-export async function startStorefrontOrder(input: {
+export async function startStorefrontOrder(input: StorefrontOrderInput) {
+  const { invoice } = await storefrontInvoice(input);
+  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
+}
+
+export type StorefrontOrderInput = {
   slug: string;
   productId: string;
   /** Only used when the item lets the payer name the amount. */
   amount?: string;
   /** Only used when the item lets the payer choose how many. */
   quantity?: number;
-}) {
+};
+
+/**
+ * The invoice a storefront sale writes, after every check against the
+ * stored item. Shared by every rail; the item comes back too, because an
+ * escrow item is paid differently.
+ */
+export async function storefrontInvoice(input: StorefrontOrderInput) {
   const found = await publishedProduct(input.slug, input.productId);
   if (!found) throw new PaymentNotFoundError("No such item for sale.");
   const { storefront, product } = found;
@@ -211,7 +235,7 @@ export async function startStorefrontOrder(input: {
     recurrence: "none",
     reference: `shop:${storefront.slug}/${product.id}`,
   });
-  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
+  return { invoice, storefront, product };
 }
 
 /** Captures an approved order and records the result. */
@@ -232,12 +256,37 @@ export async function paymentByOrder(orderId: string) {
 }
 
 /**
+ * What any rail hands the one writer. PayPal's capture is the original
+ * shape; the Stellar rail adds which rail it was and the split the contract
+ * already made, so the books mirror the chain instead of re-deciding it.
+ */
+export type CaptureInput = paypal.Capture & {
+  provider?: "paypal" | "stellar" | "escrow";
+  /** The split as it already happened, in cents (Stellar). */
+  allocations?: Allocation[];
+};
+
+const cashAccount = (provider: CaptureInput["provider"]) =>
+  provider === "stellar"
+    ? account.stellarUsdc()
+    : provider === "escrow"
+      ? account.stellarEscrow()
+      : account.paypalCash();
+
+const captureMemo = (capture: CaptureInput) =>
+  capture.provider === "stellar"
+    ? `Stellar tx ${capture.captureId.replace(/^stellar:/, "")}`
+    : capture.provider === "escrow"
+      ? `Trustless Work escrow ${capture.captureId.replace(/^escrow:/, "")}`
+      : `PayPal capture ${capture.captureId}`;
+
+/**
  * The money path's only writer. Posts the capture to the ledger, marks the
  * payment captured and reports the invoice paid. Safe to run again with the
  * same capture: the ledger refuses a second posting and the invoice is
  * reported with the sum of its captures rather than a delta.
  */
-export async function recordCapture(capture: paypal.Capture): Promise<{
+export async function recordCapture(capture: CaptureInput): Promise<{
   recorded: boolean;
   paidMinor: string;
   invoiceId: string;
@@ -264,12 +313,12 @@ export async function recordCapture(capture: paypal.Capture): Promise<{
       kind: "payment.captured",
       owner: row.owner,
       ref: `invoice:${row.invoiceId}`,
-      memo: `PayPal capture ${capture.captureId}`,
+      memo: captureMemo(capture),
       currency: capture.currency,
     },
     (
       [
-        { account: account.paypalCash(), debitMinor: net },
+        { account: cashAccount(capture.provider), debitMinor: net },
         { account: account.pspFee(), debitMinor: capture.feeMinor },
         {
           account: account.inFlight(row.owner),
@@ -301,6 +350,7 @@ export async function recordCapture(capture: paypal.Capture): Promise<{
       invoiceId: row.invoiceId,
       grossMinor: capture.grossMinor,
       currency: capture.currency,
+      allocations: capture.allocations,
     });
   } catch {
     await enqueue(topics.settleCapture, {
@@ -309,6 +359,11 @@ export async function recordCapture(capture: paypal.Capture): Promise<{
       invoiceId: row.invoiceId,
       grossMinor: capture.grossMinor.toString(),
       currency: capture.currency,
+      allocations: capture.allocations?.map((a) => ({
+        name: a.name,
+        target: a.target,
+        amountMinor: a.amountMinor.toString(),
+      })),
     });
   }
 

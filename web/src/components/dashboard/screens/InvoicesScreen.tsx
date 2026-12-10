@@ -24,6 +24,12 @@ import { Label } from "@/components/ui/label";
 import { invoiceStatus, suggestNextNumber } from "@/features/invoices/input";
 import { formatMinor, toMinor } from "@/features/invoices/money";
 import type { InvoiceView } from "@/features/invoices/types";
+import {
+  FX_CURRENCIES,
+  type FxCurrency,
+  fxLine,
+  localToUsdCents,
+} from "@/features/stellar/fx";
 import { trpc } from "@/trpc/react";
 import { Segmented } from "../Segmented";
 import {
@@ -219,7 +225,7 @@ function InvoiceRow({ invoice }: { invoice: InvoiceView }) {
           invoice.status === "pending" && BigInt(invoice.paidMinor) > 0n
             ? ` · ${formatMinor(BigInt(invoice.paidMinor), invoice.currency)} received`
             : ""
-        }`}
+        }${invoice.fx ? ` · ${fxLine(invoice.fx, invoice.totalMinor)}` : ""}`}
         trailing={
           <Money minor={invoice.totalMinor} currency={invoice.currency} />
         }
@@ -348,11 +354,19 @@ function ComposeDialog({
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<Line[]>([{ ...emptyLine }]);
   const [touched, setTouched] = useState(false);
+  // Pricing in a local currency is offered when the Stellar rail is set up,
+  // because the rate comes from Reflector's oracle on Stellar.
+  const [pricedIn, setPricedIn] = useState<"USD" | FxCurrency>("USD");
+  const stellar = trpc.stellar.status.useQuery(undefined, { retry: false });
+  const rate = trpc.stellar.fxRate.useQuery(
+    { currency: pricedIn as FxCurrency },
+    { enabled: pricedIn !== "USD", retry: false, refetchInterval: 60_000 },
+  );
 
   // The suggestion depends on a list that loads after this mounts.
   if (!touched && number !== suggested) setNumber(suggested);
 
-  const create = trpc.invoices.create.useMutation({
+  const done = {
     onSuccess: () => {
       void utils.invoices.list.invalidate();
       void utils.ledger.summary.invalidate();
@@ -363,7 +377,10 @@ function ComposeDialog({
       setLines([{ ...emptyLine }]);
       setTouched(false);
     },
-  });
+  };
+  const createUsd = trpc.invoices.create.useMutation(done);
+  const createLocal = trpc.stellar.createLocalInvoice.useMutation(done);
+  const create = pricedIn === "USD" ? createUsd : createLocal;
 
   let totalMinor = 0n;
   let totalReadable = true;
@@ -381,8 +398,28 @@ function ComposeDialog({
       all.map((line, i) => (i === index ? { ...line, ...patch } : line)),
     );
 
-  const submit = () =>
-    create.mutate({
+  // The same arithmetic the server will do, line by line, at the rate shown.
+  let usdMinor: bigint | null = null;
+  if (pricedIn !== "USD" && rate.data && totalReadable) {
+    try {
+      usdMinor = lines.reduce(
+        (sum, line) =>
+          sum +
+          BigInt(line.quantity || "0") *
+            localToUsdCents(
+              toMinor(line.unitPrice || "0"),
+              BigInt(rate.data.price),
+              rate.data.decimals,
+            ),
+        0n,
+      );
+    } catch {
+      usdMinor = null;
+    }
+  }
+
+  const submit = () => {
+    const invoice = {
       number,
       clientName,
       clientEmail: clientEmail || undefined,
@@ -394,7 +431,10 @@ function ComposeDialog({
         quantity: Number(line.quantity) || 1,
         unitPrice: line.unitPrice,
       })),
-    });
+    };
+    if (pricedIn === "USD") createUsd.mutate(invoice);
+    else createLocal.mutate({ pricedIn, invoice });
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -514,10 +554,46 @@ function ComposeDialog({
               <p className="text-sm text-(--dash-ash)">
                 Total{" "}
                 <span className="font-medium text-(--dash-fg) tabular-nums">
-                  {totalReadable ? formatMinor(totalMinor) : "—"}
+                  {totalReadable ? formatMinor(totalMinor, pricedIn) : "—"}
                 </span>
+                {pricedIn !== "USD" ? (
+                  <>
+                    {" ≈ "}
+                    <span className="font-medium text-(--dash-fg) tabular-nums">
+                      {usdMinor !== null ? formatMinor(usdMinor) : "—"}
+                    </span>
+                  </>
+                ) : null}
               </p>
             </div>
+            {stellar.data?.configured ? (
+              <div className="grid gap-1.5 sm:grid-cols-[12rem_1fr] sm:items-center">
+                <select
+                  aria-label="Priced in"
+                  value={pricedIn}
+                  onChange={(e) =>
+                    setPricedIn(e.target.value as typeof pricedIn)
+                  }
+                  className="h-10 w-full rounded-lg border border-input bg-card/70 px-3 text-sm"
+                >
+                  <option value="USD">Priced in USD</option>
+                  {FX_CURRENCIES.map((code) => (
+                    <option key={code} value={code}>
+                      Priced in {code}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-sm text-(--dash-ash)">
+                  {pricedIn === "USD"
+                    ? "Or type the prices in your client's currency; it is billed in USD at Reflector's rate."
+                    : rate.error
+                      ? rate.error.message
+                      : rate.data
+                        ? `Billed in USD at Reflector's on-chain rate from ${new Date(rate.data.timestamp * 1000).toISOString().slice(11, 16)} UTC. The rate is saved with the invoice.`
+                        : "Reading Reflector's rate…"}
+                </p>
+              </div>
+            ) : null}
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">

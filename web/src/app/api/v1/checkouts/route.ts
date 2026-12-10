@@ -1,7 +1,7 @@
 import { toMinor } from "@/features/invoices/money";
 import {
+  checkoutFor,
   createCheckout,
-  toCheckout,
 } from "@/server/modules/developer/checkouts";
 import { checkoutInput } from "@/server/modules/developer/developer.schema";
 import {
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     );
   }
   const invoice = await createCheckout(auth.owner, input);
-  return Response.json(toCheckout(invoice, publicOrigin(request)), {
+  return Response.json(await checkoutFor(invoice, publicOrigin(request)), {
     status: 201,
   });
 }

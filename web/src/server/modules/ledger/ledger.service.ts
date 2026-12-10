@@ -40,6 +40,14 @@ const sum = (values: bigint[]) => values.reduce((a, b) => a + b, 0n);
  * Throws before touching the database when the postings do not balance, so
  * an unbalanced ledger is not representable.
  */
+/** Accounts that belong to the platform rather than to one user. */
+const PLATFORM_KINDS = new Set([
+  "platform_fee",
+  "paypal_cash",
+  "stellar_usdc",
+  "stellar_escrow",
+]);
+
 export async function post(
   txn: Txn,
   postings: Posting[],
@@ -72,8 +80,7 @@ export async function post(
         .values({
           id,
           kind,
-          owner:
-            kind === "platform_fee" || kind === "paypal_cash" ? null : owner,
+          owner: PLATFORM_KINDS.has(kind) ? null : owner,
           label: labelFor(id),
           currency,
         })

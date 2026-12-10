@@ -1,3 +1,4 @@
+import type { FxRecord } from "../stellar/fx";
 export type InvoiceState = "pending" | "paid" | "void";
 
 export type InvoiceLine = {
@@ -48,4 +49,9 @@ export type InvoiceView = {
   /** Captures against this invoice, newest first. Empty until one lands. */
   receipts: InvoiceReceipt[];
   createdAt: string;
+  /**
+   * Set when the merchant priced it in a local currency: what they typed and
+   * the Reflector price that turned it into the USD lines above.
+   */
+  fx: FxRecord | null;
 };

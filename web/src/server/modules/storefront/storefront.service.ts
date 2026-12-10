@@ -56,6 +56,7 @@ const withIds = (config: StorefrontConfig): StorefrontProduct[] =>
     quantity: product.quantity,
     limit: product.limit,
     soldOut: product.soldOut,
+    escrow: product.escrow,
   }));
 
 /** Writes a new storefront as a draft. Publishing is a separate, owner act. */

@@ -6,6 +6,12 @@ import { postToParent } from "@/features/embed/bridge";
 import { formatMinor, toMinor } from "@/features/invoices/money";
 import type { InvoiceView } from "@/features/invoices/types";
 import { PayPalButton, post } from "@/features/payments/PayPalButton";
+import { EscrowRelease } from "@/features/payments/stellar/EscrowCheckout";
+import {
+  type StellarOrder,
+  StellarPayButton,
+} from "@/features/payments/stellar/StellarPayButton";
+import { fxLine } from "@/features/stellar/fx";
 import { cn } from "@/lib/utils";
 import { trpc } from "../../trpc/react";
 import { Card } from "../ui/card";
@@ -19,6 +25,9 @@ export function InvoicePanel({
   embed?: boolean;
 }) {
   const invoice = trpc.invoices.public.useQuery({ token });
+  // A shop order bought through escrow is settled on its escrow, not by a
+  // pay button; asked only once, and an empty answer costs one row lookup.
+  const escrow = trpc.stellar.escrow.useQuery({ token }, { retry: false });
   const utils = trpc.useUtils();
 
   if (invoice.isLoading)
@@ -45,6 +54,13 @@ export function InvoicePanel({
           <h1 className="mt-1 text-4xl leading-none tracking-tight tabular-nums">
             {inv.totalFormatted}
           </h1>
+          {inv.fx ? (
+            // Priced in the client's currency, billed in USD: both figures
+            // and the moment of the rate, so the conversion can be checked.
+            <p className="mt-2 text-sm text-(--dash-ash)">
+              {fxLine(inv.fx, inv.totalMinor)}
+            </p>
+          ) : null}
         </div>
         <span className="rounded-full border border-(--dash-line) px-3 py-1 text-[11px] font-semibold tracking-[0.14em] uppercase">
           {inv.status}
@@ -80,7 +96,16 @@ export function InvoicePanel({
       {inv.notes ? (
         <p className="text-sm text-(--dash-ash)">{inv.notes}</p>
       ) : null}
-      {inv.status === "pending" ? (
+      {escrow.data ? (
+        <EscrowRelease
+          escrow={{ ...escrow.data, next: null }}
+          onChange={() => {
+            void utils.stellar.escrow.invalidate({ token });
+            void utils.invoices.public.invalidate({ token });
+          }}
+        />
+      ) : null}
+      {inv.status === "pending" && !escrow.data ? (
         <PayPalButton
           currency={inv.currency}
           // Our own button, so it can say what it will take.
@@ -93,6 +118,22 @@ export function InvoicePanel({
             void utils.invoices.public.invalidate({ token });
             // The framing site is told, so it can close the dialog or
             // advance its own checkout.
+            if (embed) postToParent({ type: "claus:paid", invoice: token });
+          }}
+        />
+      ) : null}
+      {inv.status === "pending" && !escrow.data ? (
+        <StellarPayButton
+          username={inv.username}
+          label={`Pay ${inv.totalFormatted} in USDC`}
+          start={async (payer) =>
+            (await post("/api/payments/stellar/orders", {
+              token,
+              payer,
+            })) as StellarOrder
+          }
+          onPaid={() => {
+            void utils.invoices.public.invalidate({ token });
             if (embed) postToParent({ type: "claus:paid", invoice: token });
           }}
         />

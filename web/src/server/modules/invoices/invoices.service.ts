@@ -40,6 +40,7 @@ import {
   isUniqueViolation,
   payments,
 } from "../../db/client";
+import type { InvoiceFx } from "../../db/schema";
 import {
   emailInvoiceReminder,
   emailNewInvoice,
@@ -62,6 +63,8 @@ type CreateInput = {
   recurrence?: Recurrence;
   source?: "dashboard" | "api";
   reference?: string | null;
+  /** Set when the merchant priced in a local currency; the lines are already USD. */
+  fx?: InvoiceFx | null;
 };
 
 function toView(row: InvoiceRow): InvoiceView {
@@ -90,6 +93,7 @@ function toView(row: InvoiceRow): InvoiceView {
     nextIssueAt: row.nextIssueAt?.toISOString() ?? null,
     paidReportedAt: row.paidReportedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
+    fx: row.fx ?? null,
   };
 }
 
@@ -129,6 +133,7 @@ export async function createInvoice(
         status: "pending",
         source: input.source ?? "dashboard",
         reference: input.reference ?? null,
+        fx: input.fx ?? null,
         recurrence: input.recurrence ?? "none",
         nextIssueAt: nextIssueAt(now, input.recurrence ?? "none"),
         seriesNumber: input.number,

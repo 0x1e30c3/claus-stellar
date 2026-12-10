@@ -1004,6 +1004,21 @@ function ItemFields({
                 />
                 <span>Sold out</span>
               </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={line.escrow}
+                  onChange={(e) => setLine(index, { escrow: e.target.checked })}
+                  className="size-4 accent-(--dash-fg)"
+                />
+                <span>
+                  Escrow on Stellar{" "}
+                  <span className="text-(--dash-ash)">
+                    — USDC held until the buyer confirms it arrived; no split
+                    applies
+                  </span>
+                </span>
+              </label>
             </div>
           </div>
         );

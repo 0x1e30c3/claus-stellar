@@ -25,9 +25,22 @@ export async function settleCapture(input: {
   invoiceId: string;
   grossMinor: bigint;
   currency: string;
+  /**
+   * The split as it already happened elsewhere — on the Stellar rail the
+   * contract divides the payment on arrival, and the books follow what the
+   * chain did rather than what today's rules would do. When given, the
+   * owner's rules are not consulted at all.
+   */
+  allocations?: Allocation[];
 }): Promise<Settlement> {
-  const allocations = await planSplit(input.owner, input.grossMinor);
+  const allocations =
+    input.allocations ?? (await planSplit(input.owner, input.grossMinor));
   if (allocations.length === 0) return { settled: false, allocations };
+  const total = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  if (total !== input.grossMinor)
+    throw new Error(
+      `A settlement of ${input.grossMinor} would post ${total}; refusing to post it.`,
+    );
 
   const postings: Posting[] = [
     { account: account.inFlight(input.owner), debitMinor: input.grossMinor },

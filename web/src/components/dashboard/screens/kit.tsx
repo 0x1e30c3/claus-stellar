@@ -217,6 +217,8 @@ const ACCOUNT_LABEL: Record<string, string> = {
   platform_fee: "Platform fee",
   paypal_cash: "Held at PayPal",
   psp_fee: "PayPal's fee",
+  stellar_usdc: "Held on Stellar (USDC)",
+  stellar_escrow: "Released from escrow (USDC)",
   external: "Outside this system",
 };
 

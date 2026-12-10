@@ -75,6 +75,42 @@ export const serverEnvSchema = z.object({
    */
   BEDROCK_MODEL_ID: optionalString,
   AWS_REGION: optionalString,
+  // ── Stellar rail ─────────────────────────────────────────────────────────
+  // Testnet unless deliberately pointed at mainnet. Every value here is
+  // public (ids and addresses); the server holds no Stellar secret.
+  STELLAR_NETWORK: enumVar(["testnet", "mainnet"]).transform(
+    (value) => value ?? "testnet",
+  ),
+  /** Defaults to SDF's RPC for the network. */
+  STELLAR_RPC_URL: optionalString,
+  /** Defaults to SDF's Horizon for the network. */
+  STELLAR_HORIZON_URL: optionalString,
+  /** The deployed claus_router. Without it the Stellar rail is off and says so. */
+  CLAUS_ROUTER_CONTRACT_ID: optionalString,
+  /** Circle USDC's Stellar Asset Contract; defaults per network. */
+  STELLAR_USDC_SAC: optionalString,
+  /** Circle USDC's issuer; defaults per network. */
+  STELLAR_USDC_ISSUER: optionalString,
+  /** Any funded G-address, used only as the source of read-only simulations. */
+  STELLAR_READ_ACCOUNT: optionalString,
+  /** The platform's own address: escrow dispute resolver and fee receiver. */
+  STELLAR_PLATFORM_ADDRESS: optionalString,
+  /** Reflector's fiat (FX) feed; defaults per network. */
+  REFLECTOR_FX_CONTRACT_ID: optionalString,
+  /** How old a Reflector price may be before it is refused, in seconds. */
+  REFLECTOR_MAX_AGE_SECONDS: optionalString,
+  /** Trustless Work's API; defaults to the dev (testnet) host. */
+  TRUSTLESS_WORK_API_URL: optionalString,
+  /** Without it escrow checkout is off. Server-only: never NEXT_PUBLIC. */
+  TRUSTLESS_WORK_API_KEY: optionalString,
+  /** Gaian's API; defaults to the sandbox. */
+  GAIAN_API_URL: optionalString,
+  GAIAN_API_KEY: optionalString,
+  GAIAN_API_SECRET: optionalString,
+  /** "simulated" unless Gaian's Stellar support is confirmed and keys are set. */
+  GAIAN_MODE: enumVar(["live", "simulated"]).transform(
+    (value) => value ?? "simulated",
+  ),
 });
 
 export function getServerEnv() {
@@ -100,6 +136,22 @@ export function getServerEnv() {
     BEDROCK_AWS_REGION: process.env.BEDROCK_AWS_REGION,
     BEDROCK_MODEL_ID: process.env.BEDROCK_MODEL_ID,
     AWS_REGION: process.env.AWS_REGION,
+    STELLAR_NETWORK: process.env.STELLAR_NETWORK,
+    STELLAR_RPC_URL: process.env.STELLAR_RPC_URL,
+    STELLAR_HORIZON_URL: process.env.STELLAR_HORIZON_URL,
+    CLAUS_ROUTER_CONTRACT_ID: process.env.CLAUS_ROUTER_CONTRACT_ID,
+    STELLAR_USDC_SAC: process.env.STELLAR_USDC_SAC,
+    STELLAR_USDC_ISSUER: process.env.STELLAR_USDC_ISSUER,
+    STELLAR_READ_ACCOUNT: process.env.STELLAR_READ_ACCOUNT,
+    STELLAR_PLATFORM_ADDRESS: process.env.STELLAR_PLATFORM_ADDRESS,
+    REFLECTOR_FX_CONTRACT_ID: process.env.REFLECTOR_FX_CONTRACT_ID,
+    REFLECTOR_MAX_AGE_SECONDS: process.env.REFLECTOR_MAX_AGE_SECONDS,
+    TRUSTLESS_WORK_API_URL: process.env.TRUSTLESS_WORK_API_URL,
+    TRUSTLESS_WORK_API_KEY: process.env.TRUSTLESS_WORK_API_KEY,
+    GAIAN_API_URL: process.env.GAIAN_API_URL,
+    GAIAN_API_KEY: process.env.GAIAN_API_KEY,
+    GAIAN_API_SECRET: process.env.GAIAN_API_SECRET,
+    GAIAN_MODE: process.env.GAIAN_MODE,
   });
 }
 
