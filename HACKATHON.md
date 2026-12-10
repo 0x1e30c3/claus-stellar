@@ -30,7 +30,11 @@
 
 ## Status (2026-12-09)
 
-P0, P1 and P2 are implemented and tested. What is left needs a person, a key or
+P0, P1 and P2 are implemented and tested. **On 2026-12-09 PayPal was removed
+entirely (D12): Claus is now Stellar-only.** Releases are decided through the
+Guardian and then signed by the merchant's wallet as a `withdraw`; refunds are
+signed `refund` calls. Plan text below that mentions PayPal describes the
+state at kickoff and is kept as history. What is left needs a person, a key or
 a browser:
 
 - **Click-through on testnet with a real wallet:** activate, pay, withdraw, lock,
@@ -81,7 +85,7 @@ tools.
 | # | Decision | Why |
 |---|---|---|
 | D1 | Product name **Claus**. Repo URL stays `github.com/maulana-tech/payus-app` until it is deliberately renamed | Renamed 2026-12-08. Rename the GitHub repo **before** linking it on Passport, if at all |
-| D2 | Stellar is a **second rail next to PayPal**, not a rewrite | CLAUDE.md rule: a rail goes behind invoices / paymentLinks / checkouts |
+| D2 | ~~Stellar is a **second rail next to PayPal**, not a rewrite~~ — **superseded by D12** | CLAUDE.md rule: a rail goes behind invoices / paymentLinks / checkouts |
 | D3 | **Circle testnet USDC** through its SAC. No self-issued test asset | Wallets, Trustless Work and Circle's faucet all recognise it |
 | D4 | Payers and merchants use **external wallets** through Stellar Wallets Kit (Freighter etc.). Privy and the passkey stay as the login | Fastest working demo. Smart wallets and Fystack MPC are P2 |
 | D5 | **Testnet by default.** The network comes from env | Rule of the event |
@@ -91,6 +95,7 @@ tools.
 | D9 | A merchant **turns the rail on by signing `set_rules` with their own wallet** | `require_auth(merchant)` proves they own the address, so no challenge/response scheme and no admin key are needed |
 | D10 | **The merchant withdraws with their own wallet signature** | The Guardian guards agents, not the owner (CLAUDE.md). Agents never hold a Stellar key |
 | D11 | Reflector is used **off chain at invoice creation** (P1): the local price is converted to USD and the rate, timestamp and oracle id are stored on the invoice | Simple, auditable, and safe from FX moving while the payer is paying |
+| D12 | **Fully Stellar** (2026-12-09): PayPal is removed — routes, webhook, SDK button, env, `paypal_cash`. A release becomes `pending` (Guardian-approved) and is carried out by the merchant's signed `withdraw`; it posts only when the event is read back | The owner's call, to align with the event. The rail already carried every money path; two rails meant two sets of claims to keep true |
 
 ---
 
@@ -950,7 +955,7 @@ from env and never writes them to a file.
   contract id with a stellar.expert link
 - [x] **"Built during Build Your Bridge (Dec 8–20)"**: the Stellar rail,
   contract, vaults, Reflector pricing, escrow, etc. **"Existed before"**: the
-  PayPal rail, ledger, agents, storefront
+  ledger, agents, storefront (and a PayPal rail, removed on 2026-12-09)
 - [x] **"Stellar tools used"**, an explicit list: Soroban (soroban-sdk 30),
   Stellar CLI, `@stellar/stellar-sdk`, Stellar Wallets Kit, Circle USDC
   (SAC), Stellar RPC (`getTransaction`, `getEvents`), Reflector FX feed,

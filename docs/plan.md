@@ -1,5 +1,9 @@
 # Rencana kerja — Claus
 
+> **Arsip.** Rencana ini untuk PayPal AI Hackathon (Nov 2026) dan disimpan
+> sebagai catatan sejarah. Sejak Des 2026 Claus sepenuhnya di Stellar —
+> PayPal sudah dihapus. Rencana yang berlaku: `HACKATHON.md`.
+
 > Dibuat 1 Nov 2026. Target: PayPal AI Hackathon, batas kirim **12 Nov 2026
 > 12:00 PST** (13 Nov 03:00 WIB). Sisa waktu efektif: 11 hari.
 

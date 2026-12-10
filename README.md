@@ -14,19 +14,19 @@
 <p align="center">
   <a href="https://payus-plum.vercel.app"><img src="https://img.shields.io/badge/LIVE%20DEMO-VERCEL-000000?style=flat-square&labelColor=555555&logo=vercel&logoColor=white" alt="Live demo" /></a>
   <a href="https://github.com/maulana-tech/payus-app"><img src="https://img.shields.io/badge/SOURCE-GITHUB-000000?style=flat-square&labelColor=555555&logo=github&logoColor=white" alt="Source on GitHub" /></a>
-  <a href="#the-money-path"><img src="https://img.shields.io/badge/PAYMENTS-PAYPAL%20ORDERS%20V2-003087?style=flat-square&labelColor=555555&logo=paypal&logoColor=white" alt="PayPal Orders v2" /></a>
+  <a href="#the-money-path"><img src="https://img.shields.io/badge/PAYMENTS-USDC%20ON%20STELLAR-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="USDC on Stellar" /></a>
   <a href="#the-council-of-twelve"><img src="https://img.shields.io/badge/AGENTS-CLAUDE-D97757?style=flat-square&labelColor=555555&logo=anthropic&logoColor=white" alt="Claude" /></a>
   <a href="#the-ledger-in-eight-accounts"><img src="https://img.shields.io/badge/LEDGER-DOUBLE%20ENTRY-166534?style=flat-square&labelColor=555555" alt="Double-entry ledger" /></a>
-  <a href="#build-your-bridge-the-stellar-rail"><img src="https://img.shields.io/badge/STELLAR-SOROBAN%20%2B%20USDC-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="Stellar: Soroban + USDC" /></a>
-  <a href="#does-the-guard-actually-hold"><img src="https://img.shields.io/badge/TESTS-541%20%2B%2017%20CONTRACT-16a34a?style=flat-square&labelColor=555555&logo=vitest&logoColor=white" alt="541 web tests and 17 contract tests" /></a>
-  <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-PAYPAL%20AI%20HACKATHON-8B5CF6?style=flat-square&labelColor=555555" alt="PayPal AI Hackathon" /></a>
+  <a href="#build-your-bridge-claus-on-stellar"><img src="https://img.shields.io/badge/SOROBAN-CLAUS__ROUTER-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="Soroban: claus_router" /></a>
+  <a href="#does-the-guard-actually-hold"><img src="https://img.shields.io/badge/TESTS-524%20%2B%2017%20CONTRACT-16a34a?style=flat-square&labelColor=555555&logo=vitest&logoColor=white" alt="524 web tests and 17 contract tests" /></a>
+  <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-BUILD%20YOUR%20BRIDGE-8B5CF6?style=flat-square&labelColor=555555" alt="Build Your Bridge" /></a>
 </p>
 
 ---
 
 Claus is a payments app with **twelve seats at one table**. Six of them are plain
 deterministic code and they are the ones on the money path: taking the payment,
-reading the capture back from PayPal, posting double entry, signing your webhook,
+reading it back from the Stellar chain, posting double entry, signing your webhook,
 issuing the recurring invoice, refusing what breaks a rule. The other six are
 **Claude**, and every one of them writes something down and stops — a split, a
 payout, a report, a shop page, a follow-up letter, an answer out of your own books.
@@ -49,24 +49,25 @@ payout, a report, a shop page, a follow-up letter, an answer out of your own boo
 > - A prompt injection's best case is a **proposal that gets refused, with the
 >   refusal written down**
 
-**Status:** the rail works end to end — a sandbox payment goes through PayPal,
-posts itself to the ledger and settles the invoice, once, however many times the
-event is delivered. Releases are recorded as `payout.simulated` and labelled as
-such everywhere until PayPal approves the Payouts permission on the account; that
-label is never dressed up as a real payout.
+**Status:** the rail works end to end on the Stellar **testnet**. A payer signs one
+USDC payment in their own wallet, a Soroban contract splits it on arrival, and Claus
+reads it back from the chain, posts it to the ledger and settles the invoice: once,
+however many times it is reported. Releases and refunds are signed by the merchant's
+own wallet; the server holds no Stellar key at all. The one simulated thing is the
+bank off-ramp (Gaian), and it is labelled as such on every screen.
 
 ---
 
-## Build Your Bridge: the Stellar rail
+## Build Your Bridge: Claus on Stellar
 
 Claus already let a merchant get paid and **divide the money by rules**: so much
-set aside for tax, so much into savings pots, the rest theirs. Over PayPal that
-division is only bookkeeping: the merchant holds all of it, and the "tax pot" is a
-row in a database. During **Build Your Bridge (Dec 8–20, 2026)** Claus gained a
-second rail where the division is **enforced on chain**. A payer pays in **USDC on
-Stellar**, a Soroban contract called **`claus_router`** splits the payment in the
+set aside for tax, so much into savings pots, the rest theirs. On a card processor
+that division is only bookkeeping: the merchant holds all of it, and the "tax pot"
+is a row in a database. During **Build Your Bridge (Dec 8–20, 2026)** Claus moved
+**entirely onto Stellar**, where the division is **enforced on chain**. A payer pays
+in **USDC**, a Soroban contract called **`claus_router`** splits the payment in the
 same transaction, and a locked savings pot cannot be emptied early, not even by
-Claus.
+Claus. The PayPal rail Claus started with has been removed.
 
 **Testnet contract:**
 [`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2)
@@ -78,12 +79,13 @@ $25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
 
 | Built during Build Your Bridge | Existed before |
 |---|---|
-| `contracts/claus_router`: `pay` with a whole-cent largest-remainder split, `withdraw`, savings **vaults** (lock until a date or a goal), on-chain **refunds** out of the same pots, `upgrade`, 17 Rust tests | PayPal rail (Orders v2, webhooks, Payouts) |
+| `contracts/claus_router`: `pay` with a whole-cent largest-remainder split, `withdraw`, savings **vaults** (lock until a date or a goal), on-chain **refunds** out of the same pots, `upgrade`, 17 Rust tests | A PayPal rail — **removed** during the event, so every payment is now USDC on Stellar |
 | Split arithmetic held to the TypeScript engine by **shared test vectors** (`contracts/test-vectors/*.json`, generated from `features/split/evaluate.ts`) | Double-entry ledger, split engine, refunds arithmetic |
 | Stellar rail server: build, check and relay the payer's signed transaction, read it back, mirror `paid` / `withdrawn` / `refunded` events into the ledger, event watcher with cursor and gap detection | Invoices, payment links, storefronts, checkout API, embed widget |
 | **Pay with USDC** on invoices, payment links and shops; dashboard panel to activate, see each pot (chain vs. books), withdraw, lock a pot, refund | The Guardian and the six Claude agents |
 | **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `@claus/js` SDK, webhook signatures |
 | **Trustless Work** escrow for shop items, checkout API `rails` / `payments[].tx_hash`, SDK `stellarExplorerUrl`, simulated **Gaian** off-ramp | |
+| Releases as **Guardian-approved, wallet-signed withdrawals**, wallet-signed refunds | |
 
 ### Stellar tools used
 
@@ -110,7 +112,7 @@ $25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
   address as its source and signed in their wallet. `submit` relays a signed
   transaction only if it is exactly the payment that was started.
 - **One writer.** The browser's submit, the `confirm` retry and the
-  `/api/cron/stellar` watcher all end in the same `recordCapture` PayPal uses. The
+  `/api/cron/stellar` watcher all end in the same `recordCapture`. The
   ledger's deterministic transaction ids (`capture:stellar:<hash>`) make the second
   arrival a no-op.
 - **The books mirror the chain.** Settlement uses the split the contract actually
@@ -118,6 +120,10 @@ $25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
   as the chain holds it and as the books say. The reconciliation line compares the
   token balance of the contract with the `stellar_usdc` account and shows any
   difference.
+- **A release is two acts.** The Guardian decides it (the owner's own button and
+  the agents take the same road), and it waits as `pending` until the merchant
+  signs the `withdraw` in their wallet. It posts to the books only when the
+  `withdrawn` event is read back, and the row becomes `paid` with its hash.
 - **Two money assumptions, stated.** Invoices stay in USD cents and **1 USDC = 1 USD**.
   The contract splits in **whole cents** (100 000 base units each), so the chain
   and the ledger can agree exactly.
@@ -190,15 +196,16 @@ any of them to move a cent?**
 
 **1. One rail, four doors.** A `@username`, a reusable payment link, an invoice with a
 public page, a shop page, and a checkout API for someone else's site. All of them
-end at the same writer: `recordCapture()`. There is no second path into the books.
+end at the same writer: `recordCapture()`, fed only by a transaction read back from
+the chain. There is no second path into the books.
 
 **2. A ledger that is the source of truth, not a report.** Double entry in integer
 minor units. A transaction that does not balance is refused before the database is
-touched; a transaction id posts exactly once, so a replayed webhook writes nothing
-at all. `trialBalance()` is `0n` or the suite fails.
+touched; a transaction id posts exactly once, so a payment reported twice writes
+nothing the second time. `trialBalance()` is `0n` or the suite fails.
 
 **3. Six deterministic seats on the money path.** Everything that touches money is
-code you can read: the order, the capture read back from PayPal, the posting, the
+code you can read: the payment built and checked, the read-back from the chain, the posting, the
 signed webhook, the schedule, the Guardian. The clever ones sit beside the rail, not
 on it.
 
@@ -210,7 +217,7 @@ agents will take is already the one in daily use.
 
 **5. Everything on the record.** Proposals with their verdict and reason, an audit
 log, a webhook delivery log, the rows an answer was computed from printed under the
-answer, and a settlement report whose last line compares the PayPal cash account's
+answer, and a settlement report whose last line compares the USDC accounts'
 own movement against what the categories say it should have been — and **shows the
 difference** when they disagree, because a posting the report has no category for is
 exactly the thing worth hearing about.
@@ -225,8 +232,8 @@ a claim about this repository.
 
 | # | Seat | Role | Runs on | What it may do |
 |---|---|---|---|---|
-| 1 | **Teller** | Takes the payment | Code | Opens a PayPal order for exactly what an invoice still owes, captures it on approval |
-| 2 | **Courier** | Carries the news | Code | Reads the capture back from PayPal before anything is believed; claims work with a row lock, 8 tries |
+| 1 | **Teller** | Takes the payment | Code | Builds an unsigned Soroban payment for exactly what an invoice still owes; relays only that payment once the payer has signed it |
+| 2 | **Courier** | Carries the news | Code | Reads every transaction back from the chain before anything is believed; a watcher with a cursor finds the payer who closed the tab |
 | 3 | **Ledger** | Keeps the books | Code | Posts double entry in minor units; refuses an unbalanced transaction, posts an id once |
 | 4 | **Herald** | Tells your server | Code | Signs and delivers `invoice.paid` / `checkout.paid`, retries, keeps the log |
 | 5 | **Scribe** | Writes the invoices | Code | Issues the next recurring invoice and the overdue reminder, claimed not merely read |
@@ -278,25 +285,28 @@ proposal written to the database  (kind, payload, hash)
 approval is logged against sha256(canonical(payload))
   ├─ execute() re-compares the hash         →  mismatch = approval.void
   ▼
-executor: payout batch id = sha256(owner|amount|currency|destination|intentKey)
-  └─ ledger transaction `payout:<batch>` can only land once
+executor: a pending release, keyed sha256(owner|amount|currency|destination|intentKey)
+  ├─ the merchant signs withdraw(Payable → destination) in their own wallet
+  └─ ledger transaction `withdraw:stellar:<hash>` can only land once
 ```
 
 ---
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **483 tests across 71 files**, run with a local Postgres so
-the six database-backed files are not skipped. Each guarantee below is held down by a
+Not an argument — a suite. **524 tests across 76 files**, plus **17 contract tests**
+in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
 
 | Guarantee | Checked by | Tests |
 |---|---|---|
-| A capture posts once, however many ways it arrives | `moneyPath.test.ts` — real ledger, real invoice logic, only PayPal stubbed | 8 |
+| A payment posts once, however many ways it arrives | `stellarPayment.test.ts` — real ledger, real invoice logic, only the Stellar RPC stubbed | 15 |
+| A release waits for, and is carried out only by, the withdrawal it names | `settlement.test.ts`, `stellarPayment.test.ts` | 6 |
+| The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 17 |
 | The books balance, and a replay writes nothing | `ledger.test.ts` | 8 |
 | A split loses no cent and invents none | `split.test.ts` | 13 |
-| A refund comes out of the pots the capture went into | `refundReversal.test.ts`, `refundPath.test.ts` | 11 |
+| A refund comes out of the pots the payment went into | `refundReversal.test.ts`, `stellarPayment.test.ts` | 7 |
 | Allow / ask / refuse, every rule, hash-bound consent | `guardian.test.ts`, `guardianFlow.test.ts` | 23 |
 | The Payer's destination rule and its decision path | `payerAgent.test.ts` | 11 |
 | The Allocator's bounds | `allocatorAgent.test.ts` | 10 |
@@ -314,8 +324,8 @@ rather than trusting the prompt.
 market data, because nothing here forecasts anything. The prose the thinking seats
 write is not scored — it is *bounded*: the Reporter's figures are checked, the
 Collector's draft is held to the same check, the Advisor's rows are shown. And the
-Payouts permission is not approved on the sandbox account, so the last hop of a real
-release is the one thing in this list exercised only against PayPal's error path.
+wallet itself is stubbed in these tests: the click-through with a real Freighter on
+testnet is a manual check, not a test.
 
 ---
 
@@ -334,18 +344,19 @@ release is the one thing in this list exercised only against PayPal's error path
   what a payer may name
 - **A checkout API** for your own site, `POST /api/v1/checkouts`, API-key authed
 - **An embed widget**: `public/embed.js`, one script tag, no build step, no dependencies
-- **Our own PayPal button** — the v6 Web SDK, so the payer never leaves our page for a
-  panel we do not control
+- **Pay with USDC** from any Stellar wallet (Freighter, xBull, Albedo, Lobstr… through
+  Stellar Wallets Kit), signed by the payer — the server never holds a key
 
 **What happens to the money**
 
 - **Double entry** in integer minor units with an ISO 4217 code. No floats, anywhere
 - **Your own splits**: a share for tax, a pot of your own, a platform fee — percentages
   settled by largest remainder, the remainder yours
-- **Release what is left**, through the Guardian, and never twice
-- **Refunds in proportion**, read back from the settlement's own ledger entries rather
-  than recomputed from today's rules; the invoice is owed again and no second receipt
-  goes out
+- **Splits enforced on chain**: the contract divides each payment into your pots in the
+  same transaction, and a locked vault cannot be emptied early
+- **Release what is left**, through the Guardian, signed by your own wallet, never twice
+- **Refunds in proportion**, out of the pots the contract says the payment went into;
+  the invoice is owed again and no second receipt goes out
 - **A settlement report** by day — taken, fees, refunded, set aside, yours, released —
   with a reconciliation line, identical on screen, in the CSV and in the PDF
 - **A transactions grid** over real ledger entries, footed on both columns
@@ -387,9 +398,10 @@ release is the one thing in this list exercised only against PayPal's error path
 
 ### What is deliberately not here
 
-Yield and treasury, subscriptions, multi-currency, KYC, custody, and an embedded wallet.
-Claus moves money between PayPal accounts and a ledger; holding someone's funds is a
-different promise and a different licence.
+Yield and treasury, subscriptions, KYC, custody, and an embedded wallet. The pots
+live in a contract the merchant controls with their own signature, and Claus holds
+no key that could move them; holding someone's funds is a different promise and a
+different licence.
 
 Without a model configured the six thinking seats are simply **off and say so**. The
 rail is unaffected.
@@ -403,32 +415,34 @@ rail is unaffected.
 | Framework | Next.js 15.5 App Router, React 19, Turbopack in development |
 | API | tRPC 11, plus REST where someone else's server has to call it |
 | Database | Postgres via Drizzle ORM 0.45; money as `numeric(20, 0)` minor units |
-| Payments | PayPal Orders v2, Payouts, and the **v6 Web SDK** for our own button |
+| Payments | USDC on Stellar: a Soroban contract (`soroban-sdk` 30), `@stellar/stellar-sdk`, Stellar Wallets Kit, Reflector FX, Trustless Work escrow |
 | Models | Claude (`@anthropic-ai/sdk`) over the first-party API **or** Amazon Bedrock |
 | Identity | Privy for login; Ed25519 / X25519 / Argon2id in the browser via `@noble/*` |
 | UI | Tailwind v4, Base UI, lucide, Motion, AG Grid, CodeMirror, sonner |
 | Validation | zod 4 everywhere, including as the second gate on every model answer |
 | Email / chat | Resend; Telegram Bot API for approvals |
-| Tests | Vitest 483 tests / 71 files, happy-dom for components, throwaway Postgres for services |
+| Tests | Vitest 524 tests / 76 files, happy-dom for components, throwaway Postgres for services; 17 Rust contract tests |
 | Tooling | Biome (lint + format of record), pnpm 10, Node 22 |
 | Deploy | Vercel, or the `Dockerfile` + `render.yaml` blueprint anywhere else |
 
 ---
 
-## PayPal integration
+## Stellar integration
 
 | Component | File | What it does |
 |---|---|---|
-| **Order** | [`payments.service.ts`](web/src/server/modules/payments/payments.service.ts) | `startPaypalOrder()` opens an order for exactly what is still due and writes a `payments` row with a unique `order_id` |
-| **Capture** | the same file | `capturePaypalOrder()` and the webhook both converge on `recordCapture()` — one writer, two roads |
-| **Our own button** | [`PayPalButton.tsx`](web/src/features/payments/PayPalButton.tsx) | PayPal's **v6 Web SDK**: `createInstance` → `createPayPalOneTimePaymentSession(...).start()` inside the click handler, so the popup is opened by the click |
-| **Webhook** | [`api/webhooks/paypal`](web/src/app/api/webhooks/paypal/route.ts) | Verified with PayPal, stored under its `event_id` as a primary key, outbox work queued in the same transaction |
-| **Amounts** | [`handlers.ts`](web/src/server/modules/outbox/handlers.ts) | The worker reads the capture back from PayPal. A webhook body is a hint, never a number |
-| **Settlement** | [`settlement.service.ts`](web/src/server/modules/ledger/settlement.service.ts) | Divides `in_flight` by your rules, inline for speed, queued if that throws |
-| **Payout** | [`payouts.service.ts`](web/src/server/modules/payments/payouts.service.ts) | `sender_batch_id = sha256(owner\|amount\|currency\|destination\|intentKey)`; without the permission, recorded as `payout.simulated` |
-| **Refund** | [`refunds.service.ts`](web/src/server/modules/payments/refunds.service.ts) | Three locks, because there are three ways to arrive at the same refund |
-| **Checkout API** | [`api/v1/checkouts`](web/src/app/api/v1/checkouts/route.ts) | API-key authed, for someone else's server |
-| **Permission probe** | [`probePayoutsAccess()`](web/src/server/lib/paypal.ts) | Asks PayPal whether Payouts is approved — a 404 got past authorisation, a 401/403 is the permission being refused — so the answer appears **before** the button is pressed |
+| **The contract** | [`contracts/claus_router`](contracts/claus_router) | `set_rules`, `pay` (split in whole cents), `withdraw`, vaults, `refund`, `upgrade` |
+| **Start a payment** | [`stellar.service.ts`](web/src/server/modules/stellar/stellar.service.ts) | Creates the invoice where needed and an unsigned `pay` call with the payer's own address as source |
+| **Relay it** | the same file | `submit` decodes the signed transaction and refuses anything but exactly that payment |
+| **Read it back** | [`features/stellar/events.ts`](web/src/features/stellar/events.ts) | `whyNotOurs()` — same contract, payment id, merchant and amount, or nothing is recorded |
+| **The watcher** | [`api/cron/stellar`](web/src/app/api/cron/stellar/route.ts) | `getEvents` from a cursor in `stellar_sync`; a gap is written to the audit log |
+| **Settlement** | [`settlement.service.ts`](web/src/server/modules/ledger/settlement.service.ts) | Credits each pot with the contract's own allocations, inline, queued if that throws |
+| **Release** | [`payouts.service.ts`](web/src/server/modules/payments/payouts.service.ts) | A pending release to a G-address, Guardian-decided; carried out by the merchant's signed `withdraw` |
+| **Refund** | `stellar.service.ts` | A signed `refund`; the books follow the contract's `refunded` event |
+| **FX** | [`reflector.ts`](web/src/server/modules/stellar/reflector.ts) | Prices an invoice in a local currency at Reflector's on-chain rate |
+| **Escrow** | [`escrow.service.ts`](web/src/server/modules/stellar/escrow.service.ts) | Trustless Work single-release escrow for shop items |
+| **Checkout API** | [`api/v1/checkouts`](web/src/app/api/v1/checkouts/route.ts) | API-key authed; reports `rails` and each payment's `tx_hash` |
+| **The only network module** | [`rpc.ts`](web/src/server/modules/stellar/rpc.ts) | Everything that talks to Stellar, so the tests stub exactly this |
 
 ## Claude integration
 
@@ -461,47 +475,52 @@ rail is unaffected.
 sequenceDiagram
     participant Payer
     participant App as Claus
-    participant PP as PayPal
+    participant W as Payer's wallet
+    participant SC as claus_router (Soroban)
     participant L as Ledger
     participant M as Your server
 
     Payer->>App: opens /i/:token or /shop/:slug
-    App->>PP: create order for what is still due
-    Payer->>PP: approves in the popup
+    App-->>Payer: unsigned pay() for what is still due
+    Payer->>W: sign
+    W-->>App: signed transaction
+    App->>App: decode: exactly that payment, or refuse
+    App->>SC: send
+    SC->>SC: split into the merchant's pots
     par Browser
-        Payer->>App: POST .../capture
-    and Webhook
-        PP->>App: PAYMENT.CAPTURE.COMPLETED
+        Payer->>App: confirm
+    and Watcher
+        App->>SC: getEvents from the cursor
     end
-    App->>PP: read the capture back
-    App->>L: post cash + fee in, gross to in_flight
+    App->>SC: read the transaction and its paid event back
+    App->>L: USDC in, gross to in_flight
     L-->>App: posted once, or posted:false on a replay
     App->>App: applyInvoicePayment with a sum, not a delta
     App->>M: signed invoice.paid, on the transition only
-    App->>L: settleCapture divides in_flight by your rules
+    App->>L: settle with the contract's own allocations
 ```
 
 ### Where the money can go
 
 ```mermaid
 flowchart LR
-    P["Payer"] -->|capture| C["paypal_cash"]
-    C -->|"PayPal keeps"| F["psp_fee"]
+    P["Payer"] -->|"USDC, signed"| C["stellar_usdc (claus_router)"]
     C -->|"gross"| INF["in_flight:owner"]
     INF -->|"split rules"| T["tax_reserve"]
     INF -->|"split rules"| PF["platform_fee"]
     INF -->|"split rules"| POS["pos: your own pots"]
     INF -->|"remainder"| MP["merchant_payable"]
-    MP -->|"release, via the Guardian"| W["Your PayPal account"]
-    MP -->|"refund, in proportion"| P
+    MP -->|"release: Guardian, then your signed withdraw"| W["A Stellar address"]
+    MP -->|"refund, signed, in proportion"| P
 
     style W fill:#16a34a,color:#fff
-    style MP fill:#003087,color:#fff
+    style MP fill:#0f0f0f,color:#fff
 ```
 
-Every arrow that leaves Claus ends at the owner's own PayPal account or back at the
-payer. There is no third destination, and the Guardian sits on the only one of those
-two an agent can ever propose.
+Every arrow that leaves the contract is signed by the merchant's own wallet, and ends
+at a Stellar address they released to or back at the payer. The Guardian sits on the
+only one an agent can ever propose, and an agent may only name the merchant's own
+wallet or an address they have actually paid before.
 
 ### The shape of the code
 
@@ -524,8 +543,10 @@ packages/js/          @claus/js — dependency-free, fetch + Web Crypto
 
 - **Node 22+** and **pnpm 10** (`corepack pnpm …` works if pnpm is not on PATH)
 - **Postgres** — local for development, Neon or Render in production
-- A **Privy** app id, and **PayPal sandbox** credentials from
-  developer.paypal.com → Apps & Credentials
+- A **Privy** app id
+- A Stellar **testnet** wallet (Freighter or any Wallets Kit wallet) with XLM from
+  Friendbot and test USDC from faucet.circle.com — see
+  [Run it on testnet](#run-it-on-testnet)
 - Optional: an **Anthropic API key** *or* AWS credentials for Bedrock (without
   either, the six thinking seats are off and say so); a **Resend** key for email;
   a **Telegram** bot token for approvals
@@ -547,7 +568,8 @@ development only, and [`docs/setup.md`](docs/setup.md) says exactly why that is 
 ### Scripts
 
 ```sh
-pnpm --filter web test                                   # vitest run (483 tests)
+pnpm --filter web test                                   # vitest run (524 tests)
+pnpm contracts:test                                      # the Soroban contract (17 tests)
 pnpm --filter web exec vitest run test/money.test.ts     # one file
 pnpm --filter web exec vitest run -t "name"              # one test by name
 pnpm --filter web exec tsc --noEmit                      # typecheck
@@ -558,8 +580,8 @@ pnpm build:sdk                                           # packages/js
 node web/scripts/webhook-receiver.mjs                    # a local sink for webhooks
 ```
 
-> **Two traps worth knowing.** Run the suite with a **Postgres up**, or the six
-> service files that need one skip themselves and you lose the ledger, money-path and
+> **Two traps worth knowing.** Run the suite with a **Postgres up**, or the
+> service files that need one skip themselves and you lose the ledger, payment and
 > migration guarantees without being told. And `pnpm build` needs a **syntactically
 > valid** `NEXT_PUBLIC_PRIVY_APP_ID` (25 characters): the provider calls Privy while
 > prerendering `/`, so a bogus id fails the build — the fix is a real id, not making
@@ -582,14 +604,15 @@ Sign in → claim @username → make a link, an invoice or a shop → get paid �
 2. **Claim a `@username`**: your browser signs the claim, the server stores it
 3. **Open a door**: a payment link, an invoice, a shop at `/shop/<slug>`, or an API key
    and a `POST /api/v1/checkouts` from your own server
-4. **Be paid**: the capture posts itself and the invoice settles, once
-5. **Divide and release**: your split rules run on arrival; what is left is yours to
-   release, through the Guardian
+4. **Turn on USDC**: sign your split rules onto the contract with your own wallet
+5. **Be paid**: the payment is split on chain, read back, posted, and the invoice
+   settles, once
+6. **Release**: decide it through the Guardian, then sign the withdrawal
 
 ### Payer flow
 
 ```
-Open the page → press pay → approve in the popup → the page says paid
+Open the page → connect a wallet → sign one USDC payment → the page says paid
 ```
 
 Nothing a payer's browser sends is trusted. A shop order re-reads the item: sold out
@@ -636,11 +659,12 @@ Four steps, and only the last two may change what anyone is owed.
 
 | # | Step | Rule that holds it together |
 |---|---|---|
-| 1 | **Order** — `POST /api/payments/paypal/orders` | One PayPal order per `payments` row, `order_id` unique |
-| 2 | **Capture** — the browser, or the webhook, or both | Both converge on `recordCapture()`; the amounts are read back from PayPal |
-| 3 | **Posting** — cash and fee in, gross to `in_flight` | `ledger_txns.id` is `capture:<captureId>`, so a replay returns `{posted: false}` |
-| 4 | **Settlement** — `in_flight` divided by your rules | Pure arithmetic in `features/split/evaluate.ts`; Σ allocations === the amount in |
-| 5 | **Refund** — the way back | Reversed from the settlement's **own** entries; three refunds of a third add up exactly |
+| 1 | **Start** — `POST /api/payments/stellar/orders` (or `links`, `storefront`) | One `payments` row per attempt; the price comes from the invoice or the stored item, never the browser |
+| 2 | **Sign and send** — the payer's wallet, then `submit` | The signed transaction must be exactly that payment; the server signs nothing |
+| 3 | **Posting** — USDC in, gross to `in_flight` | Only after the read-back passes `whyNotOurs()`; `ledger_txns.id` is `capture:stellar:<hash>`, so a replay returns `{posted: false}` |
+| 4 | **Settlement** — `in_flight` into the pots | The contract's own allocations, which `features/split/evaluate.ts` reproduces to the cent; Σ allocations === the amount in |
+| 5 | **Release** — out to a Stellar address | Guardian first, then the merchant's signed `withdraw`; posted as `withdraw:stellar:<hash>` |
+| 6 | **Refund** — the way back | A signed `refund`; out of the same pots, as the contract's event says |
 
 ### The ledger, in eight accounts
 
@@ -649,8 +673,8 @@ and its normal side.
 
 | Account | Kind | Holds |
 |---|---|---|
-| `paypal_cash` | asset | Money sitting at PayPal |
-| `psp_fee` | expense | What PayPal kept out of a capture |
+| `stellar_usdc` | asset | USDC the `claus_router` contract holds |
+| `stellar_escrow` | asset | USDC passing through a Trustless Work escrow |
 | `platform_fee` | revenue | Our cut |
 | `in_flight:<owner>` | liability | Captured for this merchant, not yet split |
 | `tax_reserve:<owner>` | liability | Set aside for tax |
@@ -669,13 +693,13 @@ read positive; `rawBalance()` is debit − credit for when you want the truth un
 |---|---|---|
 | `POST /api/v1/checkouts` | API key | Create a checkout from your own server |
 | `GET /api/v1/checkouts/:id` | API key | Read one back |
-| `POST /api/payments/paypal/orders` | the invoice token | Open an order for what is due |
-| `POST /api/payments/paypal/orders/:id/capture` | the invoice token | Capture it |
-| `POST /api/payments/paypal/links` | public | An order for a payment link |
-| `POST /api/payments/paypal/storefront` | public | An order for a shop item |
-| `POST /api/webhooks/paypal` | PayPal-verified | Captures and refunds |
+| `POST /api/payments/stellar/orders` | the invoice token | An unsigned USDC payment for what is due |
+| `POST /api/payments/stellar/links` | public | The same, for a payment link |
+| `POST /api/payments/stellar/storefront` | public | The same, for a shop item |
+| `POST /api/payments/stellar/submit`, `/confirm` | the payment id | Relay the signed transaction; read it back |
+| `POST /api/payments/stellar/escrow`, `/escrow/step`, `/escrow/send` | the invoice token | Trustless Work escrow checkout |
 | `POST /api/webhooks/telegram` | `X-Telegram-Bot-Api-Secret-Token` | Approval buttons |
-| `POST /api/cron/invoices`, `/api/cron/outbox` | `Bearer $CRON_SECRET` | Scheduled work |
+| `POST /api/cron/invoices`, `/api/cron/outbox`, `/api/cron/stellar` | `Bearer $CRON_SECRET` | Scheduled work and the chain watcher |
 | `GET /api/health` | public | 200 only when the database answers too |
 | `/api/trpc/*` | Privy access token | The dashboard's own API |
 
@@ -694,10 +718,10 @@ goes wrong.
 - [x] Login, passkey/PIN unlock, account master derived in the browser
 - [x] Signed `@username` claims, verified by the payer
 - [x] Payment links, invoices (one-off, recurring, reminders), sealed requests
-- [x] PayPal Orders v2 with our own v6 SDK button; capture from the browser **and** the webhook, converging on one writer
+- [x] USDC on Stellar: a Soroban contract that splits on arrival; payer-signed payments read back from the chain by the browser **and** a watcher, converging on one writer
 - [x] Double-entry ledger, integer minor units, `trialBalance() === 0n`
-- [x] Idempotent everywhere: `event_id`, `capture:<id>`, deterministic `sender_batch_id`
-- [x] Splits with largest-remainder rounding; proportional refunds read from the settlement's own entries
+- [x] Idempotent everywhere: `capture:stellar:<hash>`, `withdraw:stellar:<hash>`, a release keyed by its intent
+- [x] Splits with largest-remainder rounding, on chain and in TypeScript, held together by shared vectors; refunds out of the same pots
 - [x] Settlement report + reconciliation line, identical on screen, in CSV and in PDF
 - [x] Merchant API keys, checkout API, signed webhooks with retries and a delivery log
 - [x] Embed widget, no build step, no dependencies
@@ -707,36 +731,39 @@ goes wrong.
 - [x] Storefronts: five starters, the canvas, twenty block kinds, drag to reorder, sanitiser + sandboxed iframe
 - [x] Builder generate / edit / fix, with the thread kept per shop
 - [x] Files people bring: CSV and statement parsing, reconciliation with no model near it
-- [x] 483 tests / 71 files, typecheck and Biome clean
+- [x] 524 tests / 76 files and 17 contract tests, typecheck and Biome clean
 - [x] Deployed: [payus-plum.vercel.app](https://payus-plum.vercel.app); `Dockerfile` + `render.yaml` for anywhere else
 
-**One limitation worth naming.** The **Payouts** permission is not approved on the
-PayPal sandbox account, so a release is recorded as `payout.simulated` and labelled
-that way in the UI, in the report and in the CSV — counted separately from a real
-payout everywhere it appears. Nothing else is simulated: the capture, the posting,
-the split and the refund all run for real against the sandbox. When the permission
-lands, `PAYPAL_PAYOUTS_ENABLED=true` is the whole change.
+**One limitation worth naming.** Cashing USDC out to a bank (Gaian) is
+**simulated**: their sandbox lists no Stellar route yet, so the quote uses a real
+Reflector rate and the withdrawal is recorded as simulated — labelled that way on
+every screen, with nothing posted to the books. Nothing else is simulated: the
+payment, the split, the posting, the release and the refund all run for real on
+testnet.
+
+**Deployed demo.** The live URL above still runs the build from before the move to
+Stellar until it is redeployed with the Stellar env set.
 
 ---
 
 ## Hackathon submission
 
-**Build Your Bridge (Stellar, Dec 2026):** see
-[the Stellar rail](#build-your-bridge-the-stellar-rail) above: the testnet
+See [Claus on Stellar](#build-your-bridge-claus-on-stellar) above for the testnet
 contract, what was built during the event, and the tools used.
-
-The project was first built for:
 
 | | |
 |---|---|
-| **Event** | PayPal AI Hackathon 2026 |
-| **Payments** | PayPal Orders v2, Payouts, v6 Web SDK, verified webhooks |
+| **Event** | Build Your Bridge (Stellar × Soroban), Dec 8–20, 2026 |
+| **Payments** | USDC on Stellar testnet through the `claus_router` Soroban contract |
 | **Models** | Claude, over the first-party API or Amazon Bedrock |
 | **Live demo** | [payus-plum.vercel.app](https://payus-plum.vercel.app) |
 | **Source** | [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) |
 | **Licence** | MIT |
 
-### Why it fits an AI track
+Claus was first built for the PayPal AI Hackathon 2026 (November); that write-up is
+kept in [`docs/submission.md`](docs/submission.md) as a record.
+
+### Why the agents can be trusted near money
 
 - **The agents do real work.** They propose splits, payouts, reports, pages and letters
   out of real ledger rows — not a chat bolted onto a dashboard
@@ -756,8 +783,9 @@ The project was first built for:
 |---|---|
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
 | [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
-| [The plan](docs/plan.md) | What was built, in what order, and the decisions taken — written as it happened |
-| [The submission](docs/submission.md) | The hackathon write-up: the inspiration, what broke, and what the failures taught |
+| [`HACKATHON.md`](HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |
+| [The earlier plan](docs/plan.md) | Archived: the PayPal-era work plan, written as it happened |
+| [The earlier submission](docs/submission.md) | Archived: the PayPal AI Hackathon write-up |
 | [`CLAUDE.md`](CLAUDE.md) | The map for anyone, or anything, changing this code |
 
 ---

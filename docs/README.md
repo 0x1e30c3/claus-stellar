@@ -1,7 +1,8 @@
 # Claus
 
-Payments on PayPal that a team of agents can operate, where every agent
-proposes and a deterministic Guardian decides.
+USDC payments on Stellar that a team of agents can operate: a Soroban
+contract splits every payment on arrival, every agent proposes, and a
+deterministic Guardian decides.
 
 These are the working documents:
 

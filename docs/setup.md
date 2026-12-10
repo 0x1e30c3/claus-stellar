@@ -62,43 +62,46 @@ to write a new SQL migration, then `db:migrate` again.
 `RESEND_API_KEY`, `EMAIL_FROM` and `APP_URL`. Leave them empty to run without
 email.
 
-### PayPal (needed to take a payment)
+### Stellar (needed to take a payment)
 
-1. Create a REST app at <https://developer.paypal.com> → Apps & Credentials
-   (keep the **Sandbox** tab selected) and copy its client id and secret into
-   `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` and `NEXT_PUBLIC_PAYPAL_CLIENT_ID`.
-2. Leave `PAYPAL_ENV=sandbox` until you mean to charge real cards.
-3. Add a webhook on that app pointing at
-   `https://<your-host>/api/webhooks/paypal` and subscribe it to
-   **Payment capture completed**. Copy the webhook id into
-   `PAYPAL_WEBHOOK_ID`.
+Claus is paid in USDC on Stellar and nothing else. Every value in this block
+of `.env.example` is public — the server never holds a Stellar secret; payers
+and merchants sign in their own wallets (Freighter, xBull, Albedo, … through
+Stellar Wallets Kit).
 
-Without `PAYPAL_WEBHOOK_ID` no event is trusted: the route verifies every
-delivery with PayPal and answers 400 when it cannot. To receive webhooks on a
-laptop, put a tunnel in front of it (`cloudflared tunnel --url
-http://localhost:3000`) and register that hostname.
+1. Leave `STELLAR_NETWORK=testnet` and `NEXT_PUBLIC_STELLAR_NETWORK=testnet`.
+   Mainnet is a deliberate change, not a default.
+2. `CLAUS_ROUTER_CONTRACT_ID` is the deployed `claus_router`. `.env.example`
+   carries the testnet deployment; to deploy your own, `pnpm contracts:test`,
+   `pnpm contracts:build`, then `pnpm contracts:deploy` (needs the
+   `stellar` CLI and a funded testnet identity). Empty turns payments off:
+   the pay pages say the merchant does not take payments yet.
+3. `STELLAR_READ_ACCOUNT` is any funded G-address, used only as the source of
+   read-only simulations. No key is needed for it.
+4. Leave `STELLAR_RPC_URL`, `STELLAR_HORIZON_URL`, `STELLAR_USDC_SAC` and
+   `REFLECTOR_FX_CONTRACT_ID` empty for the network's defaults.
 
-Subscribe the same webhook to **Payment capture refunded** as well, which is
-what tells the ledger a refund happened when it was issued from PayPal's own
-dashboard rather than from here.
+To try a payment you need a testnet wallet with XLM (Friendbot) and test USDC
+(Circle's testnet faucet), and a USDC trustline on it. A merchant turns the
+rail on from the dashboard (**Turn on USDC**), which signs their split rules
+onto the contract with their own wallet.
 
-### Payouts (sending money out)
+**Releasing money.** A release is decided on the dashboard (through the
+Guardian, like an agent's proposal) and then signed by the merchant's wallet:
+`withdraw` out of the contract to the chosen Stellar address. Until it is
+signed it is `pending` and nothing has moved. Refunds work the same way — the
+merchant signs, and the contract pays the original payer back.
 
-Payouts is a separate permission on a PayPal app, and an app that does not
-have it fails only when you try to send. So the app asks instead: set
-`PAYPAL_PAYOUTS_ENABLED=true`, open **Release** on the dashboard, and the
-dialog says what PayPal answered — approved, refused (with PayPal's own
-words), or not configured. Behind it is a free probe: reading a payout batch
-id that cannot exist, where a 404 means the permission is there and a 403
-means it is not.
+**The watcher.** `/api/cron/stellar` (`Authorization: Bearer $CRON_SECRET`)
+reads the contract's events and records any payment whose payer closed the
+tab before it was confirmed. It keeps its cursor in `stellar_sync` and
+writes a gap to the audit log rather than skipping silently. Amounts are
+always read back from the chain, never taken from a browser.
 
-Until it is approved, a release is still recorded — as `payout.simulated`,
-labelled everywhere it appears — so the books stay true and the claim stays
-honest.
-
-The app never trusts a webhook body for amounts. It stores the event under
-its `event_id`, queues a job, and the worker reads the capture back from
-PayPal before anything is posted to the ledger.
+**Optional partners.** `TRUSTLESS_WORK_API_KEY` turns on escrow checkout for
+shop items marked *escrow*. Gaian (bank off-ramp) runs `GAIAN_MODE=simulated`:
+the quote uses a real Reflector rate and the withdrawal is recorded, labelled
+simulated, with nothing posted to the books.
 
 ### The agents (optional)
 
@@ -134,7 +137,7 @@ Two things catch people out:
 
 It works, and two things that need care on Render come free here: there is no
 Docker stage, and `NEXT_PUBLIC_*` is already present at build time, so the
-PayPal and Privy ids need no build arguments. `next.config.mjs` turns the
+Privy and Stellar network values need no build arguments. `next.config.mjs` turns the
 standalone output off when `VERCEL=1`, which Vercel sets itself.
 
 What does not come free is the outbox. `render.yaml` runs it **every minute**,
@@ -240,8 +243,8 @@ idempotent — run it again and it adds only what is missing.
 
 The money all comes from one number, `DEMO_PAID` at the top of
 `web/src/app/api/dev/seed/route.ts`. Everything beside it is derived by the
-real code rather than written down: PayPal's fee, the refund reversed in
-proportion, 10% set aside for tax, 5% into a pot, the rest yours. Change it
+real code rather than written down: 10% set aside for tax, 5% into a pot,
+the rest yours. Change it
 to `"100"` or `"1000"` and the whole picture moves with it, because the
 seeded capture goes down the same path a real one does.
 
@@ -274,7 +277,7 @@ Anywhere else, the `Dockerfile` is self-contained:
 ```sh
 docker build -t claus \
   --build-arg NEXT_PUBLIC_PRIVY_APP_ID=... \
-  --build-arg NEXT_PUBLIC_PAYPAL_CLIENT_ID=... .
+  --build-arg NEXT_PUBLIC_STELLAR_NETWORK=testnet .
 
 docker run -p 3000:3000 \
   -e DATABASE_URL=postgres://... \
@@ -296,26 +299,29 @@ Three things worth knowing:
 - **`/api/health`** answers 200 only when the database answers too; it is the
   health check path in the blueprint.
 
-Afterwards, point the two webhooks at the new host: PayPal at
-`/api/webhooks/paypal`, Telegram at `/api/webhooks/telegram`.
+Afterwards, point the Telegram webhook at the new host
+(`/api/webhooks/telegram`), if you use it.
 
 ### Background work (recurring invoices, reminders, the money path)
 
-`CRON_SECRET` protects two routes:
+`CRON_SECRET` protects three routes:
 
 | Route | What it does | How often |
 |---|---|---|
 | `GET /api/cron/invoices` | issues due recurring invoices, sends overdue reminders | daily |
-| `GET /api/cron/outbox` | runs queued money-path work (a confirmed capture becoming a paid invoice) | every minute |
+| `GET /api/cron/outbox` | runs queued money-path work (a settlement that failed inline), expires stale proposals | every minute |
+| `GET /api/cron/stellar` | the event watcher: records payments, withdrawals and refunds the browser did not report | every minute |
 
-`render.yaml` schedules both — as containers that share the app's image and
+`render.yaml` schedules all three — as containers that share the app's image and
 call the routes with `web/scripts/cron.mjs`, so a missed run shows up as a
 failed job rather than a quiet success. (`web/vercel.json` schedules only
-the first, for a Vercel deploy.) Locally you can call either by hand:
+the first, for a Vercel deploy; `.github/workflows/outbox.yml` calls the
+other two.) Locally you can call any of them by hand:
 
 ```sh
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/invoices
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/outbox
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/stellar
 ```
 
 ## 4. Run

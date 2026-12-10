@@ -73,7 +73,7 @@ checkout says so, and the hosted page at `url` offers both rails without any
 change on your side:
 
 ```ts
-latest.rails; // ["paypal", "stellar"]
+latest.rails; // ["stellar"] once the merchant takes USDC
 latest.stellar; // { network: "testnet", contract_id: "CC4N…LSR2" }
 for (const p of latest.payments)
   if (p.tx_hash) console.log(stellarExplorerUrl(p.tx_hash, latest.stellar?.network));

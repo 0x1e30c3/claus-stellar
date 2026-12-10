@@ -1,5 +1,10 @@
 # Claus — hackathon submission
 
+> **Archived.** This was the PayPal AI Hackathon submission (Nov 2026),
+> kept as a record. Since Dec 2026 Claus runs on Stellar only and PayPal has
+> been removed; the current submission is described in `HACKATHON.md` and
+> the README.
+
 > **Live demo:** [payus-plum.vercel.app](https://payus-plum.vercel.app) ·
 > **Source:** [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) ·
 > **Built for:** PayPal AI Hackathon 2026

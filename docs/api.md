@@ -87,7 +87,7 @@ now. Returns `201` with a checkout:
   "embed_url": "https://YOUR-CLAUS/embed/i/…",
   "created_at": "2026-10-15T10:00:00.000Z",
   "paid_reported_at": null,
-  "rails": ["paypal", "stellar"],
+  "rails": ["stellar"],
   "stellar": { "network": "testnet", "contract_id": "CC4NA3IY…LSR2" },
   "payments": []
 }
@@ -110,16 +110,17 @@ minute per key).
 
 ## Stellar rail
 
-A merchant who has turned the Stellar rail on (Dashboard → *USDC on
-Stellar* → **Turn on USDC**, which signs their split rules onto the
-`claus_router` Soroban contract) is paid in USDC as well as PayPal. Nothing
-about the integration changes: the hosted page at `url` and the widget offer
-**Pay with USDC** beside the PayPal button, and the same webhook fires when
-it is paid.
+Claus is paid in USDC on Stellar, and only that. A merchant turns it on
+from the dashboard (*USDC on Stellar* → **Turn on USDC**, which signs their
+split rules onto the `claus_router` Soroban contract). The hosted page at
+`url` and the widget then offer **Pay with USDC**: the payer signs one
+transaction in their own wallet, and the same webhook fires when it is paid.
+Until the merchant has turned it on, the page says they do not take payments
+yet and `rails` is empty.
 
 What the checkout adds:
 
-- `rails` — `"paypal"` and/or `"stellar"`, what this merchant takes right now.
+- `rails` — `["stellar"]` once this merchant takes USDC, `[]` until then.
 - `stellar` — `{ network, contract_id }` when the rail is on, else `null`.
 - `payments` — each captured payment, newest first:
   `{ rail, reference, amount_minor, tx_hash }`. For a Stellar payment,
@@ -135,7 +136,7 @@ curl -s https://YOUR-CLAUS/api/v1/checkouts/Q7… \
 ```json
 {
   "status": "paid",
-  "rails": ["paypal", "stellar"],
+  "rails": ["stellar"],
   "payments": [
     {
       "rail": "stellar",
