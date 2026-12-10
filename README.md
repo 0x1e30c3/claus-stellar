@@ -17,7 +17,8 @@
   <a href="#the-money-path"><img src="https://img.shields.io/badge/PAYMENTS-PAYPAL%20ORDERS%20V2-003087?style=flat-square&labelColor=555555&logo=paypal&logoColor=white" alt="PayPal Orders v2" /></a>
   <a href="#the-council-of-twelve"><img src="https://img.shields.io/badge/AGENTS-CLAUDE-D97757?style=flat-square&labelColor=555555&logo=anthropic&logoColor=white" alt="Claude" /></a>
   <a href="#the-ledger-in-eight-accounts"><img src="https://img.shields.io/badge/LEDGER-DOUBLE%20ENTRY-166534?style=flat-square&labelColor=555555" alt="Double-entry ledger" /></a>
-  <a href="#does-the-guard-actually-hold"><img src="https://img.shields.io/badge/TESTS-483%20PASSING-16a34a?style=flat-square&labelColor=555555&logo=vitest&logoColor=white" alt="483 tests" /></a>
+  <a href="#build-your-bridge-the-stellar-rail"><img src="https://img.shields.io/badge/STELLAR-SOROBAN%20%2B%20USDC-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="Stellar: Soroban + USDC" /></a>
+  <a href="#does-the-guard-actually-hold"><img src="https://img.shields.io/badge/TESTS-541%20%2B%2017%20CONTRACT-16a34a?style=flat-square&labelColor=555555&logo=vitest&logoColor=white" alt="541 web tests and 17 contract tests" /></a>
   <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-PAYPAL%20AI%20HACKATHON-8B5CF6?style=flat-square&labelColor=555555" alt="PayPal AI Hackathon" /></a>
 </p>
 
@@ -53,6 +54,93 @@ posts itself to the ledger and settles the invoice, once, however many times the
 event is delivered. Releases are recorded as `payout.simulated` and labelled as
 such everywhere until PayPal approves the Payouts permission on the account; that
 label is never dressed up as a real payout.
+
+---
+
+## Build Your Bridge: the Stellar rail
+
+Claus already let a merchant get paid and **divide the money by rules**: so much
+set aside for tax, so much into savings pots, the rest theirs. Over PayPal that
+division is only bookkeeping: the merchant holds all of it, and the "tax pot" is a
+row in a database. During **Build Your Bridge (Dec 8–20, 2026)** Claus gained a
+second rail where the division is **enforced on chain**. A payer pays in **USDC on
+Stellar**, a Soroban contract called **`claus_router`** splits the payment in the
+same transaction, and a locked savings pot cannot be emptied early, not even by
+Claus.
+
+**Testnet contract:**
+[`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2)
+(first real payment:
+[`c7aeb0bc…8d8e`](https://stellar.expert/explorer/testnet/tx/c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e):
+$25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
+
+### Built during the hackathon vs. before
+
+| Built during Build Your Bridge | Existed before |
+|---|---|
+| `contracts/claus_router`: `pay` with a whole-cent largest-remainder split, `withdraw`, savings **vaults** (lock until a date or a goal), on-chain **refunds** out of the same pots, `upgrade`, 17 Rust tests | PayPal rail (Orders v2, webhooks, Payouts) |
+| Split arithmetic held to the TypeScript engine by **shared test vectors** (`contracts/test-vectors/*.json`, generated from `features/split/evaluate.ts`) | Double-entry ledger, split engine, refunds arithmetic |
+| Stellar rail server: build, check and relay the payer's signed transaction, read it back, mirror `paid` / `withdrawn` / `refunded` events into the ledger, event watcher with cursor and gap detection | Invoices, payment links, storefronts, checkout API, embed widget |
+| **Pay with USDC** on invoices, payment links and shops; dashboard panel to activate, see each pot (chain vs. books), withdraw, lock a pot, refund | The Guardian and the six Claude agents |
+| **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `@claus/js` SDK, webhook signatures |
+| **Trustless Work** escrow for shop items, checkout API `rails` / `payments[].tx_hash`, SDK `stellarExplorerUrl`, simulated **Gaian** off-ramp | |
+
+### Stellar tools used
+
+| Tool | Where | Status |
+|---|---|---|
+| **Soroban** (soroban-sdk 30, `wasm32v1-none`) | `contracts/claus_router` | real, deployed on testnet |
+| **Stellar CLI** 30 | build, deploy, upgrade (`scripts/stellar/deploy.sh`) | real |
+| **`@stellar/stellar-sdk`** 17 | `server/modules/stellar/{rpc,contract}.ts`: simulate, prepare, decode, send | real |
+| **Stellar RPC** | `simulateTransaction`, `sendTransaction`, `getTransaction`, `getEvents` | real |
+| **Stellar Wallets Kit** 2.8 | `features/payments/stellar/wallet.ts`: Freighter, xBull, Albedo, Lobstr… | real |
+| **Circle USDC** (Stellar Asset Contract) | the token `claus_router` moves | real (testnet USDC) |
+| **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
+| **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
+| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: Gaian lists no Stellar route yet; labelled "simulated" on every screen, no money moves |
+| **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
+
+### How it holds together
+
+- **The chain is the source of truth for amounts.** A hash or a signed XDR from a
+  browser is a hint. Nothing is recorded until the transaction has been read back
+  and its `paid` event matches the payment row: same contract, payment id, merchant
+  and amount.
+- **The server signs nothing.** Every transaction is built with the person's own
+  address as its source and signed in their wallet. `submit` relays a signed
+  transaction only if it is exactly the payment that was started.
+- **One writer.** The browser's submit, the `confirm` retry and the
+  `/api/cron/stellar` watcher all end in the same `recordCapture` PayPal uses. The
+  ledger's deterministic transaction ids (`capture:stellar:<hash>`) make the second
+  arrival a no-op.
+- **The books mirror the chain.** Settlement uses the split the contract actually
+  made, read from the event, not today's rules. The dashboard shows each pot twice,
+  as the chain holds it and as the books say. The reconciliation line compares the
+  token balance of the contract with the `stellar_usdc` account and shows any
+  difference.
+- **Two money assumptions, stated.** Invoices stay in USD cents and **1 USDC = 1 USD**.
+  The contract splits in **whole cents** (100 000 base units each), so the chain
+  and the ledger can agree exactly.
+
+### Run it on testnet
+
+1. `cp web/.env.example web/.env.local`, then set the Stellar section:
+   `CLAUS_ROUTER_CONTRACT_ID=CC4NA3IY…LSR2` and
+   `STELLAR_READ_ACCOUNT=<any funded testnet G-address>`. Everything else
+   defaults to testnet.
+2. `pnpm install`, `pnpm --filter web db:migrate`, `pnpm dev`.
+3. In Freighter (or any Wallets Kit wallet), switch to **testnet**. Fund the account
+   with [Friendbot](https://friendbot.stellar.org), add a **USDC** trustline
+   (issuer `GBBD47IF…FLA5`), and get testnet USDC at
+   [faucet.circle.com](https://faucet.circle.com) (choose Stellar).
+4. As the merchant: add a split rule (e.g. 20% tax), then on the dashboard press
+   **Turn on USDC** and sign. As the payer, in another wallet: open an invoice and
+   press **Pay … in USDC**.
+5. Contract work: `pnpm contracts:test` (17 tests), `pnpm contracts:build`, and
+   `pnpm contracts:deploy` (`scripts/stellar/deploy.sh`) for your own deployment.
+
+The full plan, the facts checked against each tool, and what was verified live are
+in [`HACKATHON.md`](HACKATHON.md).
 
 ---
 
@@ -632,6 +720,12 @@ lands, `PAYPAL_PAYOUTS_ENABLED=true` is the whole change.
 ---
 
 ## Hackathon submission
+
+**Build Your Bridge (Stellar, Dec 2026):** see
+[the Stellar rail](#build-your-bridge-the-stellar-rail) above: the testnet
+contract, what was built during the event, and the tools used.
+
+The project was first built for:
 
 | | |
 |---|---|

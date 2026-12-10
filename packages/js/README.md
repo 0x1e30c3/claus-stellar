@@ -64,3 +64,20 @@ latest.status; // "open" | "partially_paid" | "paid" | "void"
 
 The checkout is the authority on whether something is paid — a webhook you
 missed does not change what it says.
+
+## USDC on Stellar
+
+A merchant who has turned on the Stellar rail is paid in USDC through the
+`claus_router` Soroban contract, which divides each payment on arrival. The
+checkout says so, and the hosted page at `url` offers both rails without any
+change on your side:
+
+```ts
+latest.rails; // ["paypal", "stellar"]
+latest.stellar; // { network: "testnet", contract_id: "CC4N…LSR2" }
+for (const p of latest.payments)
+  if (p.tx_hash) console.log(stellarExplorerUrl(p.tx_hash, latest.stellar?.network));
+```
+
+`stellarExplorerUrl` is a plain string helper: this package still has no
+dependencies, and no Stellar SDK.

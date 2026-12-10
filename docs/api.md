@@ -86,7 +86,10 @@ now. Returns `201` with a checkout:
   "url": "https://YOUR-CLAUS/i/…",
   "embed_url": "https://YOUR-CLAUS/embed/i/…",
   "created_at": "2026-10-15T10:00:00.000Z",
-  "paid_reported_at": null
+  "paid_reported_at": null,
+  "rails": ["paypal", "stellar"],
+  "stellar": { "network": "testnet", "contract_id": "CC4NA3IY…LSR2" },
+  "payments": []
 }
 ```
 
@@ -104,6 +107,54 @@ integer minor units (cents) of `currency`.
 `{ "error": { "code": "invalid_request", "message": "…" } }` with `400`,
 `401` (missing or revoked key), `404` or `429` (more than 120 requests a
 minute per key).
+
+## Stellar rail
+
+A merchant who has turned the Stellar rail on (Dashboard → *USDC on
+Stellar* → **Turn on USDC**, which signs their split rules onto the
+`claus_router` Soroban contract) is paid in USDC as well as PayPal. Nothing
+about the integration changes: the hosted page at `url` and the widget offer
+**Pay with USDC** beside the PayPal button, and the same webhook fires when
+it is paid.
+
+What the checkout adds:
+
+- `rails` — `"paypal"` and/or `"stellar"`, what this merchant takes right now.
+- `stellar` — `{ network, contract_id }` when the rail is on, else `null`.
+- `payments` — each captured payment, newest first:
+  `{ rail, reference, amount_minor, tx_hash }`. For a Stellar payment,
+  `rail` is `"stellar"` and `tx_hash` is the transaction that paid it, which
+  anyone can check on a block explorer; the split it made (tax, pots, the
+  platform fee) is in that transaction's `paid` event.
+
+```sh
+curl -s https://YOUR-CLAUS/api/v1/checkouts/Q7… \
+  -H "Authorization: Bearer $CLAUS_KEY" | jq '{status, rails, payments}'
+```
+
+```json
+{
+  "status": "paid",
+  "rails": ["paypal", "stellar"],
+  "payments": [
+    {
+      "rail": "stellar",
+      "reference": "stellar:c7aeb0bc…8d8e",
+      "amount_minor": "2500",
+      "tx_hash": "c7aeb0bc…8d8e"
+    }
+  ]
+}
+```
+
+`checkout.paid` carries the same object as `data`, so a webhook handler can
+read `data.payments[0].rail` and `tx_hash` without a second request. USDC is
+priced 1:1 with USD, so `amount_minor` is cents on both rails.
+
+The payer-facing routes the hosted page uses
+(`/api/payments/stellar/{orders,submit,confirm}`) are public and need no
+key, but they are not an integration surface: they return a transaction for
+the payer's own wallet to sign and accept only that exact transaction back.
 
 ## Webhooks
 
