@@ -65,7 +65,7 @@ function fakeKeychain(options: { prf?: boolean } = {}) {
   return { passkeys, device };
 }
 
-const RP = "payus.example";
+const RP = "claus.example";
 
 describe("passkey-derived account master (PRF)", () => {
   it("re-derives the same account keys on a second device", async () => {
@@ -95,7 +95,7 @@ describe("passkey-derived account master (PRF)", () => {
     ]);
   });
 
-  it("uses a Payus-specific salt and HKDF, not the raw PRF output", async () => {
+  it("uses a Claus-specific salt and HKDF, not the raw PRF output", async () => {
     const seen: Uint8Array[] = [];
     const keychain = fakeKeychain();
     const base = keychain.device();
@@ -175,7 +175,7 @@ describe("passkey-derived account master (PRF)", () => {
         rpId: RP,
         webAuthnClient: lying,
       }),
-    ).rejects.toThrow("doesn't belong to your Payus account");
+    ).rejects.toThrow("doesn't belong to your Claus account");
   });
 
   it("explains authenticators without PRF support", async () => {

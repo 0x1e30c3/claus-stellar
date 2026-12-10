@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 type Mood = "idle" | "loading" | "success";
 
 const LABELS: Record<Mood, string> = {
-  idle: "Payus mascot",
-  loading: "Payus mascot, waiting",
-  success: "Payus mascot tucking a coin away",
+  idle: "Claus mascot",
+  loading: "Claus mascot, waiting",
+  success: "Claus mascot tucking a coin away",
 };
 
 // The pixel cat from the logo. "success" drops a coin that the cat hides,
@@ -42,13 +42,13 @@ export function Mascot({
       style={{ width: size, height: size }}
     >
       {tone === "white" ? (
-        cat("/assets/payus-white.svg")
+        cat("/assets/claus-white.svg")
       ) : tone === "ink" ? (
-        cat("/assets/payus.svg")
+        cat("/assets/claus.svg")
       ) : (
         <>
-          {cat("/assets/payus.svg", "dash-logo-light")}
-          {cat("/assets/payus-white.svg", "dash-logo-dark")}
+          {cat("/assets/claus.svg", "dash-logo-light")}
+          {cat("/assets/claus-white.svg", "dash-logo-dark")}
         </>
       )}
       {mood === "success" ? (

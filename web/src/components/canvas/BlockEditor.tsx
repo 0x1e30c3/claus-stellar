@@ -556,7 +556,7 @@ function why(html: string): string {
     return "A script, and nothing in the shop's frame may run — this is dropped before the page is served. The design is safe; the behaviour is not there.";
   if (/^\s*<(style|link)\b/i.test(html))
     return "Part of the design rather than part of the page: it styles what is below it and has nothing of its own to show.";
-  return "Document scaffolding. A shop page is served inside Payus, so this is dropped and nothing on the page changes.";
+  return "Document scaffolding. A shop page is served inside Claus, so this is dropped and nothing on the page changes.";
 }
 
 const NAME: Record<BlockKind, string> = {

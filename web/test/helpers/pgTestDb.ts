@@ -6,9 +6,9 @@ import pg from "pg";
 // Real-Postgres tests run against a uniquely named, disposable database on
 // the local server (never the configured application database). Dispose drops
 // only a database this helper created.
-const PREFIX = "payus_test_";
+const PREFIX = "claus_test_";
 const ADMIN_URL =
-  process.env.PAYUS_TEST_DATABASE_URL ?? "postgres://localhost:5432/postgres";
+  process.env.CLAUS_TEST_DATABASE_URL ?? "postgres://localhost:5432/postgres";
 
 export type IsolatedDb = {
   /** Connection string of the temporary database, for the app under test. */

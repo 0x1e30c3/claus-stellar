@@ -10,8 +10,8 @@ describe("Email Transport and Templates", () => {
 
   beforeEach(() => {
     vi.stubEnv("RESEND_API_KEY", "re_test_key");
-    vi.stubEnv("EMAIL_FROM", "Payus <test@payus.example>");
-    vi.stubEnv("APP_URL", "https://app.payus.example");
+    vi.stubEnv("EMAIL_FROM", "Claus <test@claus.example>");
+    vi.stubEnv("APP_URL", "https://app.claus.example");
   });
 
   afterEach(() => {
@@ -24,14 +24,14 @@ describe("Email Transport and Templates", () => {
       title: "Invoice Paid",
       message: "Invoice INV-001 has been settled: $0.80.",
       actionLabel: "View Invoices",
-      actionUrl: "https://app.payus.example/invoices",
-      unsubscribeUrl: "https://app.payus.example/unsubscribe/abc123token",
+      actionUrl: "https://app.claus.example/invoices",
+      unsubscribeUrl: "https://app.claus.example/unsubscribe/abc123token",
     });
 
     expect(html).toContain("Invoice Paid");
     expect(html).toContain("Invoice INV-001 has been settled: $0.80.");
-    expect(html).toContain("https://app.payus.example/invoices");
-    expect(html).toContain("https://app.payus.example/unsubscribe/abc123token");
+    expect(html).toContain("https://app.claus.example/invoices");
+    expect(html).toContain("https://app.claus.example/unsubscribe/abc123token");
     expect(html).not.toContain("0x");
   });
 
@@ -51,12 +51,12 @@ describe("Email Transport and Templates", () => {
       title: "Invoice Paid",
       message: "Invoice INV-001 has been settled: $0.80.",
       actionLabel: "View Invoices",
-      actionUrl: "https://app.payus.example/invoices",
-      unsubscribeUrl: "https://app.payus.example/unsubscribe/abc123token",
+      actionUrl: "https://app.claus.example/invoices",
+      unsubscribeUrl: "https://app.claus.example/unsubscribe/abc123token",
     });
 
     expect(textWithActions).toBe(
-      "PAYUS - Invoice Paid\n\nInvoice INV-001 has been settled: $0.80.\n\nView Invoices: https://app.payus.example/invoices\n\nUnsubscribe: https://app.payus.example/unsubscribe/abc123token",
+      "CLAUS - Invoice Paid\n\nInvoice INV-001 has been settled: $0.80.\n\nView Invoices: https://app.claus.example/invoices\n\nUnsubscribe: https://app.claus.example/unsubscribe/abc123token",
     );
 
     const textSimple = buildEmailText({
@@ -65,7 +65,7 @@ describe("Email Transport and Templates", () => {
     });
 
     expect(textSimple).toBe(
-      "PAYUS - Invoice Paid\n\nInvoice INV-001 has been settled: $0.80.",
+      "CLAUS - Invoice Paid\n\nInvoice INV-001 has been settled: $0.80.",
     );
   });
 
@@ -110,7 +110,7 @@ describe("Email Transport and Templates", () => {
           "Content-Type": "application/json",
         }),
         body: JSON.stringify({
-          from: "Payus <test@payus.example>",
+          from: "Claus <test@claus.example>",
           to: "client@example.com",
           subject: "Test Subject",
           html: "<p>Hello</p>",
@@ -141,7 +141,7 @@ describe("Email Transport and Templates", () => {
       "https://api.resend.com/emails",
       expect.objectContaining({
         body: JSON.stringify({
-          from: "Payus <onboarding@resend.dev>",
+          from: "Claus <onboarding@resend.dev>",
           to: "client@example.com",
           subject: "Test Subject",
           html: "<p>Hello</p>",

@@ -316,7 +316,7 @@ describe.skipIf(!available)("refund path (Postgres)", () => {
 
     const deliver = (eventId: string) =>
       webhookRoute.POST(
-        new Request("http://payus.test/api/webhooks/paypal", {
+        new Request("http://claus.test/api/webhooks/paypal", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({

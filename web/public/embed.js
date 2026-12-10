@@ -1,10 +1,10 @@
 /*!
- * Payus embed: pay buttons and inline checkouts for any website.
+ * Claus embed: pay buttons and inline checkouts for any website.
  *
- *   <script src="https://YOUR-PAYUS/embed.js" async
+ *   <script src="https://YOUR-CLAUS/embed.js" async
  *           data-to="@dinar" data-link="coffee"></script>
  *
- * Attributes (on the script tag, or on any element with data-payus-pay):
+ * Attributes (on the script tag, or on any element with data-claus-pay):
  *   data-to       "@username" to pay (required unless data-invoice)
  *   data-link     payment link slug of that user (optional)
  *   data-amount   amount for open-amount pages (optional)
@@ -14,7 +14,7 @@
  *   data-theme    "light" | "dark"
  *
  * Events, dispatched on the script/host element and bubbling to document:
- *   payus:ready, payus:payer-says-paid, payus:paid (detail.invoice), payus:close
+ *   claus:ready, claus:payer-says-paid, claus:paid (detail.invoice), claus:close
  *
  * Payments go straight to the payee. Nothing about them passes through this
  * page.
@@ -65,19 +65,19 @@
     );
   }
 
-  // Only messages from Payus, from this widget's own iframe, are trusted.
+  // Only messages from Claus, from this widget's own iframe, are trusted.
   function listen(frame, host, onClose) {
     function onMessage(event) {
       if (event.origin !== ORIGIN || event.source !== frame.contentWindow)
         return;
       const data = event.data || {};
-      if (data.type === "payus:resize" && Number.isFinite(data.height))
+      if (data.type === "claus:resize" && Number.isFinite(data.height))
         frame.style.height = `${Math.min(Math.max(data.height, 240), 2000)}px`;
-      else if (data.type === "payus:ready") emit(host, "payus:ready");
-      else if (data.type === "payus:payer-says-paid")
-        emit(host, "payus:payer-says-paid");
-      else if (data.type === "payus:paid")
-        emit(host, "payus:paid", { invoice: String(data.invoice || "") });
+      else if (data.type === "claus:ready") emit(host, "claus:ready");
+      else if (data.type === "claus:payer-says-paid")
+        emit(host, "claus:payer-says-paid");
+      else if (data.type === "claus:paid")
+        emit(host, "claus:paid", { invoice: String(data.invoice || "") });
     }
     window.addEventListener("message", onMessage);
     return () => {
@@ -113,7 +113,7 @@
       overlay.remove();
       document.removeEventListener("keydown", onKey);
       if (previous && previous.focus) previous.focus();
-      emit(host, "payus:close");
+      emit(host, "claus:close");
     }
     function onKey(e) {
       if (e.key === "Escape") done();
@@ -132,7 +132,7 @@
     const src = frameUrl(cfg);
     const label = cfg.label || "Pay";
     if (!src) {
-      console.error("[payus] embed: set data-to=\"@username\" or data-invoice");
+      console.error("[claus] embed: set data-to=\"@username\" or data-invoice");
       return;
     }
     if (cfg.mode === "inline") {
@@ -144,7 +144,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
-    button.className = "payus-pay-button";
+    button.className = "claus-pay-button";
     button.style.cssText =
       "display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border:0;border-radius:999px;background:#151310;color:#faf7f0;font:600 15px/1.2 system-ui,sans-serif;cursor:pointer";
     button.addEventListener("click", () => openDialog(src, host, label));
@@ -163,9 +163,9 @@
   });
 
   if (script.dataset.to || script.dataset.invoice) mount(script, config(script));
-  for (const el of document.querySelectorAll("[data-payus-pay]"))
-    if (!el.dataset.payusMounted) {
-      el.dataset.payusMounted = "1";
+  for (const el of document.querySelectorAll("[data-claus-pay]"))
+    if (!el.dataset.clausMounted) {
+      el.dataset.clausMounted = "1";
       mount(el, config(el));
     }
 })();

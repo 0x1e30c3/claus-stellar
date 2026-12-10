@@ -129,13 +129,13 @@ const helpText = (linked: string | null) =>
   [
     linked
       ? `This chat decides for <b>@${escapeHtml(linked)}</b>.`
-      : "This chat is not linked to a Payus account yet.",
+      : "This chat is not linked to a Claus account yet.",
     "",
     ...COMMANDS.map(([name, what]) => `<code>${name}</code> — ${what}`),
     "",
     linked
       ? "When the Guardian holds something, it arrives here with Approve and Refuse on it. The buttons do exactly what the ones in the dashboard do."
-      : "Open Payus → Settings → Approvals on Telegram, press <i>Link a chat</i>, and send me the code it gives you.",
+      : "Open Claus → Settings → Approvals on Telegram, press <i>Link a chat</i>, and send me the code it gives you.",
   ].join("\n");
 
 async function onMessage(message: NonNullable<Update["message"]>) {
@@ -157,7 +157,7 @@ async function onMessage(message: NonNullable<Update["message"]>) {
       chat,
       owner
         ? `Linked to <b>@${escapeHtml(owner)}</b>. Anything the Guardian holds will arrive here, with the buttons to decide it.\n\nTry <code>/status</code>.`
-        : "That code is not one of ours, or it has been used already. Open Payus → Settings for a fresh one.",
+        : "That code is not one of ours, or it has been used already. Open Claus → Settings for a fresh one.",
     );
     return;
   }

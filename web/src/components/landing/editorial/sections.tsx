@@ -92,7 +92,7 @@ const KINDS: { label: string; tagline: string; rule: string; href: string }[] =
     {
       label: "Link",
       tagline: "A page at your own name.",
-      rule: "payus.app/@you/coffee. Set the price, or let them choose it. Share it anywhere a link goes.",
+      rule: "claus.app/@you/coffee. Set the price, or let them choose it. Share it anywhere a link goes.",
       href: "/links",
     },
     {
@@ -460,7 +460,7 @@ export function Terms() {
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Is this real money?",
-    a: "No. Payus runs against the PayPal sandbox with test accounts, built for the PayPal AI Hackathon 2026.",
+    a: "No. Claus runs against the PayPal sandbox with test accounts, built for the PayPal AI Hackathon 2026.",
   },
   {
     q: "What can an agent actually do?",
@@ -564,7 +564,7 @@ export function FooterBar() {
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-4 border-t border-ed-cream/15 bg-black/60 px-6 py-5 text-ed-cream md:px-10 lg:px-14">
       <p className={cn(mono, "text-ed-cream/60")}>
-        Payus · PayPal AI Hackathon 2026
+        Claus · PayPal AI Hackathon 2026
       </p>
       <div className={cn(mono, "flex gap-6 text-ed-cream/60")}>
         <Link href="/developers" className="hover:text-ed-cream">

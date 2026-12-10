@@ -93,7 +93,7 @@ export function InvoicePanel({
             void utils.invoices.public.invalidate({ token });
             // The framing site is told, so it can close the dialog or
             // advance its own checkout.
-            if (embed) postToParent({ type: "payus:paid", invoice: token });
+            if (embed) postToParent({ type: "claus:paid", invoice: token });
           }}
         />
       ) : inv.status === "paid" ? (

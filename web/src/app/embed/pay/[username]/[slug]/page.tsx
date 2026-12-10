@@ -4,7 +4,7 @@ import { PayPanel } from "@/components/pay/PayPanel";
 import { EmbedBridge } from "../../../../../components/embed/EmbedBridge";
 
 export const metadata: Metadata = {
-  title: "Pay | Payus",
+  title: "Pay | Claus",
   robots: { index: false, follow: false },
 };
 

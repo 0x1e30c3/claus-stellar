@@ -1,7 +1,7 @@
 {
-  "name": "@payus/js",
+  "name": "@claus/js",
   "version": "0.1.0",
-  "description": "The Payus checkout API and webhook verification, in one small file.",
+  "description": "The Claus checkout API and webhook verification, in one small file.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,5 +23,5 @@
   "devDependencies": {
     "typescript": "^5.7.2"
   },
-  "keywords": ["payus", "payments", "paypal", "checkout"]
+  "keywords": ["claus", "payments", "paypal", "checkout"]
 }

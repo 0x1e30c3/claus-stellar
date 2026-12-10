@@ -65,11 +65,11 @@ export async function renderInvoicePdf(
   doc.setFillColor(INVOICE_PDF_PALETTE.obsidian);
   doc.rect(0, 0, pageWidth, 8, "F");
 
-  // Wordmark "payus"
+  // Wordmark "claus"
   doc.setFont("helvetica", "bold");
   doc.setFontSize(24);
   doc.setTextColor(INVOICE_PDF_PALETTE.obsidian);
-  doc.text("payus", MARGIN, 52);
+  doc.text("claus", MARGIN, 52);
 
   // Document Title (INVOICE or PAYMENT RECEIPT)
   const titleText = isPaid ? "PAYMENT RECEIPT" : "INVOICE";

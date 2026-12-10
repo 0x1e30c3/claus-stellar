@@ -40,12 +40,12 @@ to initialize without one, and prerendering then fails.
 
 ### Postgres
 
-Set `DATABASE_URL`, for example `postgres://localhost:5432/payus` or the
+Set `DATABASE_URL`, for example `postgres://localhost:5432/claus` or the
 connection string of a managed instance. Create the database first, then
 apply the schema:
 
 ```sh
-createdb payus                      # or whatever the URL names
+createdb claus                      # or whatever the URL names
 pnpm --filter web db:migrate        # applies web/drizzle/*.sql
 ```
 
@@ -272,14 +272,14 @@ repository and it creates all four; the secrets are the entries marked
 Anywhere else, the `Dockerfile` is self-contained:
 
 ```sh
-docker build -t payus \
+docker build -t claus \
   --build-arg NEXT_PUBLIC_PRIVY_APP_ID=... \
   --build-arg NEXT_PUBLIC_PAYPAL_CLIENT_ID=... .
 
 docker run -p 3000:3000 \
   -e DATABASE_URL=postgres://... \
   -e APP_URL=https://pay.example.com \
-  -e CRON_SECRET=... payus
+  -e CRON_SECRET=... claus
 ```
 
 Three things worth knowing:
@@ -338,5 +338,5 @@ pnpm --filter web biome:check           # lint + format
 
 Service tests that need a database create a disposable one on a local
 Postgres, migrate it, and drop it afterwards; they skip themselves when no
-server is reachable (`PAYUS_TEST_DATABASE_URL`, default
+server is reachable (`CLAUS_TEST_DATABASE_URL`, default
 `postgres://localhost:5432/postgres`).

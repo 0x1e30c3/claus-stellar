@@ -133,11 +133,11 @@ export function Frame() {
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex h-[64px] items-center justify-between border-b border-ed-cream/15 md:h-[80px]">
         <Link
           href="/"
-          aria-label="Payus home"
+          aria-label="Claus home"
           className="pointer-events-auto flex h-full w-[64px] items-center justify-center border-r border-ed-cream/15 md:w-[80px]"
         >
           <Image
-            src="/assets/payus-white.svg"
+            src="/assets/claus-white.svg"
             alt=""
             width={30}
             height={30}

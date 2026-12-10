@@ -56,9 +56,9 @@ COPY docker-entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
 # Not root: this process takes payments.
-RUN addgroup -g 1001 -S payus && adduser -u 1001 -S payus -G payus \
-  && chown -R payus:payus /app
-USER payus
+RUN addgroup -g 1001 -S claus && adduser -u 1001 -S claus -G claus \
+  && chown -R claus:claus /app
+USER claus
 
 EXPOSE 3000
 ENTRYPOINT ["entrypoint"]

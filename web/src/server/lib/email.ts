@@ -39,7 +39,7 @@ export function buildEmailHtml(params: EmailContent): string {
   <table align="center" width="100%" style="max-width:540px;background-color:#1d1b16;border:1px solid #33312c;border-radius:10px;padding:32px;border-collapse:separate;">
     <tr>
       <td style="padding-bottom:24px;border-bottom:1px solid #33312c;">
-        <span style="font-size:18px;font-weight:700;letter-spacing:0.05em;color:#faf7f0;">PAYUS</span>
+        <span style="font-size:18px;font-weight:700;letter-spacing:0.05em;color:#faf7f0;">CLAUS</span>
       </td>
     </tr>
     <tr>
@@ -73,7 +73,7 @@ export function buildEmailHtml(params: EmailContent): string {
 }
 
 export function buildEmailText(params: EmailContent): string {
-  const parts = [`PAYUS - ${params.title}`, "", params.message];
+  const parts = [`CLAUS - ${params.title}`, "", params.message];
   if (params.actionLabel && params.actionUrl) {
     parts.push("", `${params.actionLabel}: ${params.actionUrl}`);
   }
@@ -95,7 +95,7 @@ export async function sendEmail(
     return { ok: false, reason: "not_configured" };
   }
 
-  const from = env.EMAIL_FROM || "Payus <onboarding@resend.dev>";
+  const from = env.EMAIL_FROM || "Claus <onboarding@resend.dev>";
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5000);
 

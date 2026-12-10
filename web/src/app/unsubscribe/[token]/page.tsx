@@ -50,13 +50,13 @@ export default function UnsubscribePage({
         {status === "pending"
           ? "Updating your notification preferences…"
           : status === "success"
-            ? "You will no longer receive payment notification emails from Payus."
+            ? "You will no longer receive payment notification emails from Claus."
             : "This unsubscribe link is invalid or has already been processed."}
       </p>
 
       <div className="mt-6 flex justify-center">
         <Link href="/dashboard" className={dashButtonPrimary}>
-          Return to Payus
+          Return to Claus
         </Link>
       </div>
     </main>

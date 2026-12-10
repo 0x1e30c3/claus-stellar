@@ -29,7 +29,7 @@ describe("NotFound", () => {
       "href",
       "/",
     );
-    expect(screen.getByRole("link", { name: "Payus home" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Claus home" })).toHaveAttribute(
       "href",
       "/",
     );

@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// Webhook signatures, Stripe-style: `Payus-Signature: t=<unix>,v1=<hex>` where
+// Webhook signatures, Stripe-style: `Claus-Signature: t=<unix>,v1=<hex>` where
 // v1 = HMAC-SHA256(secret, `${t}.${body}`). Receivers recompute it and reject
 // stale timestamps to stop replays.
 
-export const SIGNATURE_HEADER = "Payus-Signature";
+export const SIGNATURE_HEADER = "Claus-Signature";
 export const SIGNATURE_TOLERANCE_S = 300;
 
 export function signWebhook(

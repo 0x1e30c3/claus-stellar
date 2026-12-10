@@ -86,7 +86,7 @@ export const TABLE: Seat[] = [
     chips: ["HMAC", "Retries", "Delivery log"],
     facts: [
       { label: "Sends", code: "checkout.paid · invoice.paid" },
-      { label: "Header", code: "Payus-Signature" },
+      { label: "Header", code: "Claus-Signature" },
       { label: "Limit", text: "Fires on the transition, not on every report." },
     ],
   },

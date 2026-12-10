@@ -1,6 +1,6 @@
 // Passkey-derived account master (WebAuthn PRF via Mera).
 //
-// One passkey ceremony with a Payus-specific PRF salt yields 32 bytes that
+// One passkey ceremony with a Claus-specific PRF salt yields 32 bytes that
 // depend only on the passkey, the relying party (this site) and the salt.
 // We HKDF that into the account master, from which lib/derive.ts derives
 // the account signing and messaging keys. Nothing secret is stored
@@ -18,11 +18,11 @@ import { sha256, sha512 } from "@noble/hashes/sha2.js";
 const utf8 = (s: string) => new TextEncoder().encode(s);
 
 /**
- * PRF salt namespace for the Payus account master. Distinct from Mera's
+ * PRF salt namespace for the Claus account master. Distinct from Mera's
  * default salt, so the same passkey used elsewhere yields unrelated output.
  */
-export const MASTER_PRF_SALT = sha256(utf8("payus.prf.master.v1"));
-const MASTER_INFO = utf8("payus.master.passkey.v1");
+export const MASTER_PRF_SALT = sha256(utf8("claus.prf.master.v1"));
+const MASTER_INFO = utf8("claus.master.passkey.v1");
 
 export type PasskeyRecord = {
   credentialId: string;
@@ -47,7 +47,7 @@ export async function createPasskeyMaster(options: {
   webAuthnClient?: WebAuthnClient;
 }): Promise<{ master: Uint8Array; record: PasskeyRecord }> {
   const result = await createPasskeyWithPrfOutput({
-    rp: { id: options.rpId ?? currentRpId(), name: "Payus" },
+    rp: { id: options.rpId ?? currentRpId(), name: "Claus" },
     user: { name: options.userName, displayName: options.userName },
     prfSalt: MASTER_PRF_SALT,
     webAuthnClient: options.webAuthnClient,
@@ -93,7 +93,7 @@ export async function unlockPasskeyMaster(options: {
 export class PasskeyMismatchError extends Error {
   constructor() {
     super(
-      "This passkey doesn't belong to your Payus account. Choose the passkey you created for Payus.",
+      "This passkey doesn't belong to your Claus account. Choose the passkey you created for Claus.",
     );
     this.name = "PasskeyMismatchError";
   }

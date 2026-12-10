@@ -24,7 +24,7 @@ export async function authorize(
     return apiError(
       401,
       "unauthorized",
-      "Send `Authorization: Bearer payus_sk_…`.",
+      "Send `Authorization: Bearer claus_sk_…`.",
     );
   if (!rateLimit(`api:${auth.keyId}`, 120, 60_000).ok)
     return apiError(429, "rate_limited", "Too many requests; slow down.");

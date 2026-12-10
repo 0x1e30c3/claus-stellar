@@ -1,23 +1,23 @@
-# @payus/js
+# @claus/js
 
-The Payus checkout API and webhook verification, with no dependencies.
+The Claus checkout API and webhook verification, with no dependencies.
 Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 
 ```sh
-pnpm add @payus/js
+pnpm add @claus/js
 ```
 
 ## Take a payment
 
 ```ts
-import { Payus } from "@payus/js";
+import { Claus } from "@claus/js";
 
-const payus = new Payus({
-  apiKey: process.env.PAYUS_SECRET_KEY!, // payus_sk_… — server side only
+const claus = new Claus({
+  apiKey: process.env.CLAUS_SECRET_KEY!, // claus_sk_… — server side only
   baseUrl: "https://pay.example.com",
 });
 
-const checkout = await payus.createCheckout({
+const checkout = await claus.createCheckout({
   amount: "25.00",
   reference: "order_1042",
   description: "Coffee x2",
@@ -32,15 +32,15 @@ units, also a string. No amount is ever a float in this library.
 ## Trust the webhook, not the request
 
 ```ts
-import { constructEvent, SignatureError } from "@payus/js";
+import { constructEvent, SignatureError } from "@claus/js";
 
 export async function POST(request: Request) {
   const raw = await request.text(); // the raw bytes, not a parsed object
   try {
     const event = await constructEvent(
-      process.env.PAYUS_WEBHOOK_SECRET!,
+      process.env.CLAUS_WEBHOOK_SECRET!,
       raw,
-      request.headers.get("payus-signature"),
+      request.headers.get("claus-signature"),
     );
     if (event.type === "checkout.paid") await fulfil(event.data.reference);
   } catch (error) {
@@ -58,7 +58,7 @@ at-least-once, so use `data.id` or your own `reference` to ignore repeats.
 ## Reading one back
 
 ```ts
-const latest = await payus.getCheckout(checkout.id);
+const latest = await claus.getCheckout(checkout.id);
 latest.status; // "open" | "partially_paid" | "paid" | "void"
 ```
 

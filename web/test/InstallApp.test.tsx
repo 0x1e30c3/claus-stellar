@@ -32,19 +32,19 @@ function installEvent(prompt = vi.fn(async () => {}), outcome = "accepted") {
   return { event, prompt };
 }
 
-describe("Install Payus", () => {
+describe("Install Claus", () => {
   it("offers the browser prompt only after it becomes available", async () => {
     render(<InstallApp />);
     expect(
-      screen.queryByRole("button", { name: "Install Payus" }),
+      screen.queryByRole("button", { name: "Install Claus" }),
     ).not.toBeInTheDocument();
     const { event, prompt } = installEvent();
     expect(event.defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Install Payus" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install Claus" }));
     await waitFor(() => expect(prompt).toHaveBeenCalledOnce());
     await waitFor(() =>
       expect(
-        screen.queryByRole("button", { name: "Install Payus" }),
+        screen.queryByRole("button", { name: "Install Claus" }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -58,9 +58,9 @@ describe("Install Payus", () => {
     render(<InstallApp />);
     installEvent();
     expect(
-      screen.queryByRole("button", { name: "Install Payus" }),
+      screen.queryByRole("button", { name: "Install Claus" }),
     ).not.toBeInTheDocument();
-    expect(Object.keys(localStorage)).toEqual(["payus:pwa-install-dismissed"]);
+    expect(Object.keys(localStorage)).toEqual(["claus:pwa-install-dismissed"]);
   });
   it("shows manual iPhone installation instructions", () => {
     Object.defineProperty(navigator, "userAgent", {
@@ -70,7 +70,7 @@ describe("Install Payus", () => {
     render(<InstallApp />);
     expect(screen.getByText(/Add to Home Screen/)).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: "Install Payus" }),
+      screen.queryByRole("button", { name: "Install Claus" }),
     ).not.toBeInTheDocument();
   });
   it("hides installation suggestions in standalone mode", () => {
@@ -81,7 +81,7 @@ describe("Install Payus", () => {
     render(<InstallApp />);
     installEvent();
     expect(
-      screen.queryByText("Payus on your home screen"),
+      screen.queryByText("Claus on your home screen"),
     ).not.toBeInTheDocument();
   });
   it("recovers from a rejected browser prompt", async () => {
@@ -91,8 +91,8 @@ describe("Install Payus", () => {
         throw new Error("not allowed");
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Install Payus" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install Claus" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/browser menu/);
-    expect(screen.getByRole("button", { name: "Install Payus" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Install Claus" })).toBeEnabled();
   });
 });

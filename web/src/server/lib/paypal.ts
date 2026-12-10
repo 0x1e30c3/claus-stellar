@@ -382,7 +382,7 @@ export async function probePayoutsAccess(): Promise<PayoutsAccess> {
 }
 
 /** A batch id of the right shape that no account will ever have issued. */
-const PROBE_BATCH = "PAYUS_PROBE_0000000000";
+const PROBE_BATCH = "CLAUS_PROBE_0000000000";
 
 /** PayPal's own words, when it bothered to send any. */
 function paypalMessage(error: PaypalApiError): string {

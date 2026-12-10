@@ -15,11 +15,11 @@ import {
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 // ---- API keys --------------------------------------------------------------
-// Format: payus_sk_<12 hex id>_<secret>. Only sha256(key) is stored.
+// Format: claus_sk_<12 hex id>_<secret>. Only sha256(key) is stored.
 
 export async function createApiKey(owner: string, name: string) {
   const id = randomBytes(6).toString("hex");
-  const key = `payus_sk_${id}_${randomBytes(24).toString("base64url")}`;
+  const key = `claus_sk_${id}_${randomBytes(24).toString("base64url")}`;
   const now = new Date();
   await getDb()
     .insert(apiKeys)
@@ -44,7 +44,7 @@ export async function listApiKeys(owner: string) {
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    preview: `payus_sk_${row.id}_…`,
+    preview: `claus_sk_${row.id}_…`,
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
   }));
@@ -70,7 +70,7 @@ export async function authenticateApiKey(
   header: string | null,
 ): Promise<{ owner: string; keyId: string } | null> {
   const key = header?.match(
-    /^Bearer (payus_sk_([0-9a-f]{12})_[A-Za-z0-9_-]{32})$/,
+    /^Bearer (claus_sk_([0-9a-f]{12})_[A-Za-z0-9_-]{32})$/,
   );
   if (!key) return null;
   const db = getDb();
@@ -212,7 +212,7 @@ export async function deliverEvent(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "User-Agent": "Payus-Webhooks/1",
+          "User-Agent": "Claus-Webhooks/1",
           [SIGNATURE_HEADER]: signWebhook(hook.secret, body),
         },
         body,

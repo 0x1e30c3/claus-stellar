@@ -1,9 +1,9 @@
-// The Payus API from a server of your own. No dependencies: `fetch` and
+// The Claus API from a server of your own. No dependencies: `fetch` and
 // Web Crypto are both standard in Node 18+, Bun, Deno and the edge
 // runtimes, so this works wherever your code already runs.
 //
 // Two things it deliberately does not do. It never runs in a browser with
-// a real key — `payus_sk_…` is a secret, and a secret in a page is a
+// a real key — `claus_sk_…` is a secret, and a secret in a page is a
 // published secret — and it never tells you an event is genuine without
 // checking the signature over the *raw* body.
 
@@ -47,15 +47,15 @@ export type WebhookEvent = {
   data: Checkout;
 };
 
-/** An error Payus itself reported, with the code it used. */
-export class PayusError extends Error {
+/** An error Claus itself reported, with the code it used. */
+export class ClausError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
   ) {
     super(message);
-    this.name = "PayusError";
+    this.name = "ClausError";
   }
 }
 
@@ -67,23 +67,23 @@ export class SignatureError extends Error {
   }
 }
 
-export type PayusOptions = {
-  /** Your secret key: `payus_sk_…`. Server side only. */
+export type ClausOptions = {
+  /** Your secret key: `claus_sk_…`. Server side only. */
   apiKey: string;
-  /** Where Payus is hosted, e.g. "https://pay.example.com". */
+  /** Where Claus is hosted, e.g. "https://pay.example.com". */
   baseUrl: string;
   /** Defaults to the global `fetch`; pass your own to log or retry. */
   fetch?: typeof fetch;
 };
 
-export class Payus {
+export class Claus {
   readonly #apiKey: string;
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
 
-  constructor(options: PayusOptions) {
-    if (!options.apiKey) throw new Error("A Payus API key is required.");
-    if (!options.baseUrl) throw new Error("A Payus baseUrl is required.");
+  constructor(options: ClausOptions) {
+    if (!options.apiKey) throw new Error("A Claus API key is required.");
+    if (!options.baseUrl) throw new Error("A Claus baseUrl is required.");
     this.#apiKey = options.apiKey;
     this.#baseUrl = options.baseUrl.replace(/\/$/, "");
     this.#fetch = options.fetch ?? globalThis.fetch;
@@ -120,10 +120,10 @@ export class Payus {
     if (!response.ok) {
       const error = (parsed as { error?: { code?: string; message?: string } })
         ?.error;
-      throw new PayusError(
+      throw new ClausError(
         response.status,
         error?.code ?? "error",
-        error?.message ?? `Payus answered ${response.status}`,
+        error?.message ?? `Claus answered ${response.status}`,
       );
     }
     return parsed as T;
@@ -165,7 +165,7 @@ export type VerifyOptions = {
 };
 
 /**
- * Whether a delivery really came from your Payus account.
+ * Whether a delivery really came from your Claus account.
  *
  * `rawBody` has to be the bytes as received — a re-serialised object is a
  * different string and will not verify, which is the usual reason this

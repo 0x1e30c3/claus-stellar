@@ -6,7 +6,7 @@ import {
 } from "./helpers/pgTestDb";
 
 // Real-Postgres test of recurring invoices and reminders. Runs when a local
-// server is reachable (PAYUS_TEST_DATABASE_URL, default
+// server is reachable (CLAUS_TEST_DATABASE_URL, default
 // postgres://localhost:5432/postgres) and skips otherwise. Uses its own
 // throwaway database.
 const available = await postgresAvailable();

@@ -70,9 +70,9 @@ describe("a real session wins over a demo cookie", () => {
     const cookie = demoCookieValue("demo-a7f3k2zz");
 
     const withBoth = await createTRPCContext({
-      req: new Request("http://payus.test/api/trpc/x", {
+      req: new Request("http://claus.test/api/trpc/x", {
         headers: {
-          cookie: `payus-demo=${encodeURIComponent(cookie)}`,
+          cookie: `claus-demo=${encodeURIComponent(cookie)}`,
           authorization: "Bearer not-a-real-token",
         },
       }),
@@ -83,8 +83,8 @@ describe("a real session wins over a demo cookie", () => {
     expect(withBoth.privyUserId).toBeNull();
 
     const cookieOnly = await createTRPCContext({
-      req: new Request("http://payus.test/api/trpc/x", {
-        headers: { cookie: `payus-demo=${encodeURIComponent(cookie)}` },
+      req: new Request("http://claus.test/api/trpc/x", {
+        headers: { cookie: `claus-demo=${encodeURIComponent(cookie)}` },
       }),
     });
     expect(cookieOnly.demo).toBe(true);

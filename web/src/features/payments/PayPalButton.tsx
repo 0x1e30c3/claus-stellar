@@ -104,7 +104,7 @@ export function PayPalButton({
   /**
    * The button's own colours, where the surface has its own. A storefront
    * is the merchant's page, not ours, so it passes its `--shop-*` palette
-   * and this button stops being a Payus button on someone else's shop.
+   * and this button stops being a Claus button on someone else's shop.
    */
   className?: string;
   /** Opens the order on our server and returns PayPal's order id. */
@@ -243,7 +243,7 @@ export function PayPalButton({
           rather than on each page, so every surface that takes a payment
           says the same thing. */}
       <p className="text-center text-[11px] tracking-[0.1em] uppercase opacity-60">
-        Opens PayPal · Payus never sees your card
+        Opens PayPal · Claus never sees your card
       </p>
       {error ? (
         <p className="text-sm font-medium" role="alert">

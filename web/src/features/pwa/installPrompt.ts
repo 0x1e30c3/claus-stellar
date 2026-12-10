@@ -4,14 +4,14 @@ export interface InstallEvent extends Event {
 }
 
 /** Shared with InstallApp: the user already said no to our own card. */
-export const INSTALL_DISMISSED_KEY = "payus:pwa-install-dismissed";
+export const INSTALL_DISMISSED_KEY = "claus:pwa-install-dismissed";
 
 let pending: InstallEvent | null = null;
 
 /**
  * True when Chrome should keep its own install UI. Calling preventDefault()
  * suppresses it, so we only do that while our card can actually appear: once
- * the user dismisses the card (or Payus already runs installed) suppressing the
+ * the user dismisses the card (or Claus already runs installed) suppressing the
  * browser's banner would leave no way to install at all.
  */
 function browserHandlesInstall() {

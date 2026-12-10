@@ -35,7 +35,7 @@ await fs.writeFile(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#faf7f0">
-  <title>Payus is offline</title>
+  <title>Claus is offline</title>
   <style>
     *{box-sizing:border-box}body{margin:0;background:#faf7f0;color:#151310;font-family:system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
     main{width:100%;max-width:400px}img{width:78px;height:78px;image-rendering:pixelated}h1{font-size:clamp(28px,6vw,36px);font-weight:500;letter-spacing:-.035em;margin:28px 0 12px}p{font-size:16px;line-height:1.65;color:#635e54;margin:0 0 24px}.note{border-top:1px solid #d8d2c7;padding-top:20px;margin-top:32px;font-size:14px}button{min-height:48px;border:0;border-radius:999px;padding:0 24px;background:#151310;color:#fffdf8;font:600 14px system-ui;cursor:pointer}button:focus-visible{outline:2px solid #151310;outline-offset:4px}
@@ -43,7 +43,7 @@ await fs.writeFile(
 </head>
 <body>
   <main>
-    <img src="data:image/svg+xml;base64,${source.toString("base64")}" alt="Payus mascot" width="78" height="78">
+    <img src="data:image/svg+xml;base64,${source.toString("base64")}" alt="Claus mascot" width="78" height="78">
     <h1>You're offline</h1>
     <p>Reconnect to see your balance and continue your payments.</p>
     <button type="button" id="retry">Try again</button>

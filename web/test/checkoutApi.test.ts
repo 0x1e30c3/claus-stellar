@@ -73,7 +73,7 @@ describe.skipIf(!available)("checkout API (Postgres)", () => {
         }
         received.push({
           body,
-          signature: String(req.headers["payus-signature"]),
+          signature: String(req.headers["claus-signature"]),
         });
         res.writeHead(200).end("ok");
       });
@@ -90,7 +90,7 @@ describe.skipIf(!available)("checkout API (Postgres)", () => {
 
   const post = (key: string | null, body: unknown) =>
     checkoutsRoute.POST(
-      new Request("http://payus.test/api/v1/checkouts", {
+      new Request("http://claus.test/api/v1/checkouts", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -102,7 +102,7 @@ describe.skipIf(!available)("checkout API (Postgres)", () => {
 
   it("authenticates keys and stops revoked ones", async () => {
     const { key, id } = await dev.createApiKey("shop", "test");
-    expect(key).toMatch(/^payus_sk_[0-9a-f]{12}_[A-Za-z0-9_-]{32}$/);
+    expect(key).toMatch(/^claus_sk_[0-9a-f]{12}_[A-Za-z0-9_-]{32}$/);
     expect(await dev.authenticateApiKey(`Bearer ${key}`)).toMatchObject({
       owner: "shop",
     });
@@ -141,7 +141,7 @@ describe.skipIf(!available)("checkout API (Postgres)", () => {
     expect(checkout.url).toMatch(/\/i\/[A-Za-z0-9_-]{32}$/);
 
     const got = await checkoutRoute.GET(
-      new Request(`http://payus.test/api/v1/checkouts/${checkout.id}`, {
+      new Request(`http://claus.test/api/v1/checkouts/${checkout.id}`, {
         headers: { Authorization: `Bearer ${key}` },
       }),
       { params: Promise.resolve({ id: checkout.id }) },

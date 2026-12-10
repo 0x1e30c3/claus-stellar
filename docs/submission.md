@@ -1,4 +1,4 @@
-# Payus — hackathon submission
+# Claus — hackathon submission
 
 > **Live demo:** [payus-plum.vercel.app](https://payus-plum.vercel.app) ·
 > **Source:** [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) ·
@@ -42,7 +42,7 @@ to be useful here *and* harmless?
 
 ## What it does
 
-Payus is a payments app with **twelve seats at one table**. Six are plain
+Claus is a payments app with **twelve seats at one table**. Six are plain
 deterministic code and they are the ones on the money path. Six are Claude,
 and every one of them writes something down and stops.
 
@@ -285,5 +285,5 @@ the bin when the evidence went against them. Both replacements are simpler.
   upgrade of Vitest. It ships nothing to production, so it waited.
 
 What is **not** next: custody, yield and treasury, or an embedded wallet.
-Payus moves money between PayPal accounts and a ledger. Holding someone
+Claus moves money between PayPal accounts and a ledger. Holding someone
 else's funds is a different promise, with a different licence behind it.

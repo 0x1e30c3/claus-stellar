@@ -25,7 +25,7 @@ describe("cron authorisation", () => {
 
   const ask = (authorization?: string) =>
     cronAuthorized(
-      new Request("https://payus.test/api/cron/outbox", {
+      new Request("https://claus.test/api/cron/outbox", {
         headers: authorization ? { authorization } : {},
       }),
     );

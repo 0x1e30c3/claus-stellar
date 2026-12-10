@@ -28,7 +28,7 @@ export const demoPrivyUserId = (username: string) => `demo:${username}`;
  */
 export function demoMaster(username: string): Uint8Array {
   const master = new Uint8Array(32);
-  const name = new TextEncoder().encode(`payus.demo.${username}`);
+  const name = new TextEncoder().encode(`claus.demo.${username}`);
   for (let i = 0; i < master.length; i += 1)
     master[i] = (name[i % name.length] + i * 31) % 256;
   return master;
@@ -51,7 +51,7 @@ export const DEMO_PREFIX = "demo-";
 
 /** Named here rather than beside the signing, which is server-only: the
  * middleware runs on the edge and may not import that file. */
-export const DEMO_COOKIE = "payus-demo";
+export const DEMO_COOKIE = "claus-demo";
 
 export const publicDemo = () => env.NEXT_PUBLIC_PUBLIC_DEMO === "true";
 

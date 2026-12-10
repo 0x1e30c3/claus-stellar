@@ -1,4 +1,4 @@
-# Rencana kerja — Payus
+# Rencana kerja — Claus
 
 > Dibuat 1 Nov 2026. Target: PayPal AI Hackathon, batas kirim **12 Nov 2026
 > 12:00 PST** (13 Nov 03:00 WIB). Sisa waktu efektif: 11 hari.
@@ -49,7 +49,7 @@ dan klaimnya tetap jujur.
 - [x] `git init` + commit awal
 - [x] Mongo → Postgres + Drizzle, seluruh modul diport
 - [x] Postgres lokal menyala (`postgresql@17` via brew, keg-only: binary-nya
-      perlu ditambahkan ke PATH), `createdb payus`, migrasi terpasang
+      perlu ditambahkan ke PATH), `createdb claus`, migrasi terpasang
 - [x] 4 file test DB yang dulu skip sekarang jalan — dan langsung menemukan
       dua bug port yang tak pernah terlihat oleh typecheck:
       `isUniqueViolation` tidak melihat kode `23505` karena Drizzle
@@ -346,7 +346,7 @@ KYC, custody.
 | ~~`reportPayment` tanpa pemanggil~~ | ✅ Fase 1 (worker outbox + `applyInvoicePayment`) |
 | ~~5 layar dashboard placeholder~~ | ✅ 2 Nov |
 | ~~Tidak ada UI pembuatan API key~~ | ✅ 2 Nov (Developers → API keys, persis seperti docs/api.md) |
-| ~~`features/embed/bridge.ts` yatim~~ | ✅ dipasang lewat `EmbedBridge` di tiap halaman embed; `payus:paid` kini benar-benar terkirim |
+| ~~`features/embed/bridge.ts` yatim~~ | ✅ dipasang lewat `EmbedBridge` di tiap halaman embed; `claus:paid` kini benar-benar terkirim |
 | ~~13 modul yatim (`invoicePdf`, `csv`, `download`, `PaymentQrDialog`, dll.)~~ | ✅ 3 Nov — `invoicePdf`/`csv`/`download` dipakai laporan settlement, `PaymentQrDialog` dipasang di halaman Links; `tooltip`, `coin-icon`, `sidebar`, `sticky-banner` dihapus, begitu juga dependensi `gsap`, `@gsap/react`, `@lucasmarkes/hairline` yang tak pernah diimpor |
 | ~~`.gitbook.yaml` menunjuk `docs/SUMMARY.md` yang tidak ada~~ | ✅ 3 Nov — `docs/README.md` + `docs/SUMMARY.md` ditulis |
 | ~~Test DB belum pernah dijalankan hijau~~ | ✅ Hari 0 (146 test, nol skip) |

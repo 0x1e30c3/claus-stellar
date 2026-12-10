@@ -68,7 +68,7 @@ const RESERVED = new Set([
   "admin",
   "dashboard",
   "settings",
-  "payus",
+  "claus",
   "about",
   "help",
   "support",

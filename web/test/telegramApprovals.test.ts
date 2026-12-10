@@ -106,7 +106,7 @@ describe.skipIf(!available)("telegram approvals (Postgres)", () => {
 
   const post = (body: unknown, secret = "shared-secret") =>
     route.POST(
-      new Request("http://payus.test/api/webhooks/telegram", {
+      new Request("http://claus.test/api/webhooks/telegram", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -284,7 +284,7 @@ describe.skipIf(!available)("telegram approvals (Postgres)", () => {
 
     // Telegram appends @thebot in groups; the command still has to work.
     sent.messages.length = 0;
-    await startWith(100, "/status@payus1_bot");
+    await startWith(100, "/status@claus1_bot");
     expect(sent.messages.some(heading)).toBe(true);
   });
 

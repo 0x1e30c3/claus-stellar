@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="theme-product contents" data-product-theme="">
         <DashboardBackground compact>
           <div
-            id="payus-embed-root"
+            id="claus-embed-root"
             className="mx-auto grid w-full max-w-xl gap-4 p-3"
           >
             {children}
@@ -142,10 +142,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   there is no history to go back to, which is every payer
                   opening this from an email — and without a first child the
                   mark fell into column one and sat off to the left. */}
-              <Link href="/" aria-label="Payus home" className="col-start-2">
+              <Link href="/" aria-label="Claus home" className="col-start-2">
                 <Image
-                  src="/assets/payus-white.svg"
-                  alt="Payus"
+                  src="/assets/claus-white.svg"
+                  alt="Claus"
                   width={40}
                   height={40}
                   className="size-16"

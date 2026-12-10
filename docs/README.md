@@ -1,4 +1,4 @@
-# Payus
+# Claus
 
 Payments on PayPal that a team of agents can operate, where every agent
 proposes and a deterministic Guardian decides.
@@ -8,7 +8,7 @@ These are the working documents:
 - **[Setting it up](setup.md)** — what to install, which keys to get, and
   how to deploy it.
 - **[Accepting payments](api.md)** — the widget, the checkout API, signed
-  webhooks and the `@payus/js` library.
+  webhooks and the `@claus/js` library.
 - **[The plan](plan.md)** — what was built, in what order, and the
   decisions taken along the way. Written as it happened.
 - **[The submission](submission.md)** — the hackathon write-up: why this

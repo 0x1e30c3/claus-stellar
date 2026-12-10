@@ -48,7 +48,7 @@ describe("PWA registration", () => {
     });
     fireEvent(window, event);
     render(<InstallApp />);
-    expect(screen.getByRole("button", { name: "Install Payus" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Install Claus" })).toBeVisible();
   });
   it("lets the browser show its own install banner once the card is dismissed", () => {
     localStorage.setItem(INSTALL_DISMISSED_KEY, "1");

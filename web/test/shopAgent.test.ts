@@ -24,8 +24,8 @@ import { shopFindings } from "../src/features/storefront/findings";
 // which is the whole reason this file can run on every commit.
 
 const LINKS = new Map([
-  ["link-coffee", "https://payus.test/pay/lana/coffee"],
-  ["this-shop", "https://payus.test/shop/kopi-senja"],
+  ["link-coffee", "https://claus.test/pay/lana/coffee"],
+  ["this-shop", "https://claus.test/shop/kopi-senja"],
 ]);
 
 const page = (...blocks: AgentBlock[]) => ({ blocks });
@@ -38,7 +38,7 @@ describe("what an agent may write", () => {
     ).blocks;
     expect(block).toMatchObject({
       kind: "cta",
-      href: "https://payus.test/pay/lana/coffee",
+      href: "https://claus.test/pay/lana/coffee",
       text: "Buy a bag",
     });
   });
@@ -88,7 +88,7 @@ describe("what an agent may write", () => {
     ).blocks;
     expect(block).toMatchObject({
       kind: "cta",
-      href: "https://payus.test/pay/lana/coffee",
+      href: "https://claus.test/pay/lana/coffee",
       text: "Buy",
     });
     // With nowhere at all to send it, that is a refusal, not a guess.
@@ -416,7 +416,7 @@ describe("what is wrong with a shop", () => {
           {
             id: "a",
             kind: "cta",
-            href: "https://payus.test/pay/lana/coffee",
+            href: "https://claus.test/pay/lana/coffee",
             text: "Buy",
           },
         ]),

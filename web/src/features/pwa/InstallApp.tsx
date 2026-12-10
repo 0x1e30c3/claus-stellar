@@ -79,7 +79,7 @@ export function InstallApp() {
       if (choice.outcome === "accepted") setHidden(true);
       else dismiss();
     } catch {
-      setError("Use your browser menu to install Payus, or try again.");
+      setError("Use your browser menu to install Claus, or try again.");
     } finally {
       setWorking(false);
     }
@@ -87,11 +87,11 @@ export function InstallApp() {
   if (hidden || (!prompt && !ios)) return null;
   return (
     <aside
-      aria-label="Install Payus"
+      aria-label="Install Claus"
       className="mb-5 flex items-start gap-3 border-y border-(--dash-line) py-4 lg:hidden"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Payus on your home screen</p>
+        <p className="text-sm font-medium">Claus on your home screen</p>
         <p className="mt-1 text-sm leading-6 text-(--dash-ash)">
           {ios
             ? "In Safari, open Share, then choose Add to Home Screen."
@@ -105,7 +105,7 @@ export function InstallApp() {
             className={`${dashButtonSecondary} mt-3 min-h-11`}
           >
             <Download aria-hidden="true" />
-            {working ? "Opening installer…" : "Install Payus"}
+            {working ? "Opening installer…" : "Install Claus"}
           </button>
         )}
         {error && (

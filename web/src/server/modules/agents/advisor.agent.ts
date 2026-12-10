@@ -190,14 +190,14 @@ const answered = z
   .object({ answer: z.string().trim().min(1).max(600) })
   .strict();
 
-const PICK_SYSTEM = `You are the Advisor at Payus. Someone has asked a
+const PICK_SYSTEM = `You are the Advisor at Claus. Someone has asked a
 question about their own money. You cannot query anything yourself; you
 choose one of the listed queries, and its rows are what you will be given.
 
 Choose the one whose rows would actually settle the question. If none would,
 choose the closest and say so in one line.`;
 
-const ANSWER_SYSTEM = `You are the Advisor at Payus. Answer the question
+const ANSWER_SYSTEM = `You are the Advisor at Claus. Answer the question
 from the rows you are given, in two to four plain sentences, in the second
 person.
 
@@ -376,7 +376,7 @@ export async function runAdvisorOnTable(
   };
 }
 
-const DOCUMENT_SYSTEM = `You are the Advisor at Payus. Someone has attached a
+const DOCUMENT_SYSTEM = `You are the Advisor at Claus. Someone has attached a
 document — a contract, a quote, a statement of work — and asked about it.
 
 Answer only from what the document says. Quote the wording where the answer

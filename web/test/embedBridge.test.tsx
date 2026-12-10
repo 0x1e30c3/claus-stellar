@@ -70,7 +70,7 @@ describe("embed bridge", () => {
     const spy = vi
       .spyOn(window, "postMessage")
       .mockImplementation((data) => sent.push(data));
-    postToParent({ type: "payus:ready" });
+    postToParent({ type: "claus:ready" });
     expect(sent).toEqual([]);
     spy.mockRestore();
   });
@@ -78,16 +78,16 @@ describe("embed bridge", () => {
   it("announces itself and sends a height as soon as it mounts", () => {
     render(<EmbedBridge />);
     const types = frame.sent.map((message) => message.data.type);
-    expect(types[0]).toBe("payus:ready");
-    expect(types).toContain("payus:resize");
+    expect(types[0]).toBe("claus:ready");
+    expect(types).toContain("claus:resize");
 
     const resize = frame.sent.find(
-      (message) => message.data.type === "payus:resize",
+      (message) => message.data.type === "claus:resize",
     );
     // A number, whatever happy-dom measures it as: the contract with
     // embed.js is the shape, and it clamps the value itself.
     expect(
-      resize?.data.type === "payus:resize" && resize.data.height,
+      resize?.data.type === "claus:resize" && resize.data.height,
     ).toBeTypeOf("number");
   });
 
@@ -96,7 +96,7 @@ describe("embed bridge", () => {
     // ever grows: the document is at least as tall as the iframe, so a
     // height measured from it can never come back down.
     const root = document.createElement("div");
-    root.id = "payus-embed-root";
+    root.id = "claus-embed-root";
     document.body.append(root);
 
     render(<EmbedBridge />);
@@ -111,10 +111,10 @@ describe("embed bridge", () => {
 
   it("carries status and never a figure or an address", () => {
     const events: EmbedEvent[] = [
-      { type: "payus:ready" },
-      { type: "payus:resize", height: 418 },
-      { type: "payus:payer-says-paid" },
-      { type: "payus:paid", invoice: "INV-001" },
+      { type: "claus:ready" },
+      { type: "claus:resize", height: 418 },
+      { type: "claus:payer-says-paid" },
+      { type: "claus:paid", invoice: "INV-001" },
     ];
     for (const event of events) postToParent(event);
 
@@ -123,16 +123,16 @@ describe("embed bridge", () => {
     // never ride along is money or a person.
     expect(body).not.toMatch(/amount|minor|currency|email|@/i);
     expect(frame.sent.map((message) => message.data.type)).toEqual([
-      "payus:ready",
-      "payus:resize",
-      "payus:payer-says-paid",
-      "payus:paid",
+      "claus:ready",
+      "claus:resize",
+      "claus:payer-says-paid",
+      "claus:paid",
     ]);
   });
 
   it("posts to any origin, because the parent is the one that checks", () => {
-    postToParent({ type: "payus:ready" });
-    // embed.js verifies the message came from Payus; this side cannot know
+    postToParent({ type: "claus:ready" });
+    // embed.js verifies the message came from Claus; this side cannot know
     // the embedding origin, and narrowing it here would only break the
     // widget on every site that is not the one guessed.
     expect(frame.sent.at(-1)?.origin).toBe("*");

@@ -152,7 +152,7 @@ const reply = z
   })
   .strict();
 
-const SYSTEM = `You are the Collector at Payus. You write the follow-up
+const SYSTEM = `You are the Collector at Claus. You write the follow-up
 letter for an invoice that has gone quiet, for the owner of the account to
 send under their own name.
 

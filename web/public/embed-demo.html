@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Payus widget demo</title>
+<title>Claus widget demo</title>
 <style>
   :root { color-scheme: light; --ink: #151310; --paper: #faf7f0; --ash: #6b665c; }
   body { margin: 0; font: 16px/1.55 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
@@ -19,12 +19,12 @@
 <main>
   <p class="muted">Demo shop · not a real store</p>
   <h1>Hand-ground coffee, 250 g</h1>
-  <p>This is any website. It added Payus with one <code>&lt;script&gt;</code> tag. The payment
+  <p>This is any website. It added Claus with one <code>&lt;script&gt;</code> tag. The payment
     goes straight from the buyer to the seller: this page
     never sees the amount, the buyer or the seller's balance.</p>
 
   <div class="card">
-    <div id="payus-slot" data-payus-pay></div>
+    <div id="claus-slot" data-claus-pay></div>
     <p class="muted">Events from the widget:</p>
     <div id="log"></div>
   </div>
@@ -33,7 +33,7 @@
   // Configure the widget from the query string (?to=dinar&link=…), as the
   // dashboard's "Try it" link does.
   const params = new URLSearchParams(location.search);
-  const slot = document.getElementById("payus-slot");
+  const slot = document.getElementById("claus-slot");
   for (const key of ["to", "link", "invoice", "amount", "mode", "theme", "label"]) {
     const value = params.get(key);
     if (value) slot.dataset[key] = key === "to" ? `@${value.replace(/^@/, "")}` : value;
@@ -41,7 +41,7 @@
   if (!slot.dataset.to && !slot.dataset.invoice)
     slot.textContent = "Add ?to=<username> to this page's URL to try the widget.";
   const log = document.getElementById("log");
-  for (const type of ["payus:ready", "payus:payer-says-paid", "payus:paid", "payus:close"])
+  for (const type of ["claus:ready", "claus:payer-says-paid", "claus:paid", "claus:close"])
     document.addEventListener(type, (e) => {
       log.textContent += `${new Date().toLocaleTimeString()}  ${type} ${JSON.stringify(e.detail)}\n`;
     });

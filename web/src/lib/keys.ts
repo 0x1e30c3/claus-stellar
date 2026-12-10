@@ -7,7 +7,7 @@ import { bytesToHex, hexToBytes } from "./crypto";
 import { BadPinError } from "./pin-errors";
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
-const MASTER_INFO = utf8("payus.master.v1");
+const MASTER_INFO = utf8("claus.master.v1");
 const MASTER_LEN = 32;
 
 export type KdfParams = { m: number; t: number; p: number };

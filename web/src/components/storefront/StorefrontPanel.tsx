@@ -113,7 +113,7 @@ export function StorefrontPage({
 
       <footer className="mx-auto w-full max-w-3xl border-t border-(--shop-line) px-6 py-8">
         <p className="text-[11px] font-semibold tracking-[0.18em] text-(--shop-muted) uppercase">
-          Paid securely with PayPal · Powered by Payus
+          Paid securely with PayPal · Powered by Claus
         </p>
       </footer>
     </Shell>
@@ -285,7 +285,7 @@ function Item({
                   currency={currency}
                   disabled={!payable}
                   // The shop's own colours: this page belongs to the
-                  // merchant, and a Payus-coloured button on it would be
+                  // merchant, and a Claus-coloured button on it would be
                   // the one thing on the page that is not theirs.
                   className="bg-(--shop-accent) text-(--shop-accent-text) hover:opacity-90"
                   // A greyed button with no reason beside it is a dead

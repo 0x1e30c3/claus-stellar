@@ -228,7 +228,7 @@ function WebhookPanel({
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://api.yourshop.com/payus"
+                placeholder="https://api.yourshop.com/claus"
                 required
               />
             </Field>
@@ -266,7 +266,7 @@ function WebhookPanel({
               </div>
             </div>
             <p className="text-sm text-(--dash-ash)">
-              Verify the <code>Payus-Signature</code> header against the raw
+              Verify the <code>Claus-Signature</code> header against the raw
               body with this secret before trusting an event.
             </p>
             <div className="flex flex-wrap gap-3">

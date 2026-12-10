@@ -1,10 +1,10 @@
-// Local webhook receiver for testing Payus's Checkout API.
+// Local webhook receiver for testing Claus's Checkout API.
 //
 //   node web/scripts/webhook-receiver.mjs <whsec_…> [port]
 //
 // Set the webhook URL in /developers to http://localhost:<port>/hook (default
 // 4000). Every event is printed with VALID/INVALID after checking its
-// Payus-Signature exactly as a merchant server should (HMAC-SHA256 over
+// Claus-Signature exactly as a merchant server should (HMAC-SHA256 over
 // "<t>.<raw body>", timestamps older than 5 minutes rejected).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -41,7 +41,7 @@ createServer((req, res) => {
     body += chunk;
   });
   req.on("end", () => {
-    const valid = verify(body, req.headers["payus-signature"]);
+    const valid = verify(body, req.headers["claus-signature"]);
     let event = {};
     try {
       event = JSON.parse(body);

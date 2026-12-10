@@ -10,7 +10,7 @@ import {
 import { DitherField } from "../landing/DitherField";
 
 type DashboardMode = "light" | "dark";
-const STORAGE_KEY = "payus.dashboard.mode";
+const STORAGE_KEY = "claus.dashboard.mode";
 
 // Both colours come from the same family as the page, so the field reads as
 // paper grain rather than a pattern: the base is --dash-bg exactly (a base

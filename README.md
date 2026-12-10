@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="web/public/assets/payus-white.svg" />
-    <img src="web/public/assets/payus.svg" alt="Payus" width="120" />
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/assets/claus-white.svg" />
+    <img src="web/public/assets/claus.svg" alt="Claus" width="120" />
   </picture>
 </p>
 
-<h1 align="center">Payus</h1>
+<h1 align="center">Claus</h1>
 
 <p align="center">
   Get paid with a username, a link, an invoice or a widget — and let a team of AI agents do the paperwork around the money without ever being the thing that moves it.
@@ -23,7 +23,7 @@
 
 ---
 
-Payus is a payments app with **twelve seats at one table**. Six of them are plain
+Claus is a payments app with **twelve seats at one table**. Six of them are plain
 deterministic code and they are the ones on the money path: taking the payment,
 reading the capture back from PayPal, posting double entry, signing your webhook,
 issuing the recurring invoice, refusing what breaks a rule. The other six are
@@ -56,7 +56,7 @@ label is never dressed up as a real payout.
 
 ---
 
-## What makes Payus different
+## What makes Claus different
 
 ### Who this is for
 
@@ -300,7 +300,7 @@ release is the one thing in this list exercised only against PayPal's error path
 ### What is deliberately not here
 
 Yield and treasury, subscriptions, multi-currency, KYC, custody, and an embedded wallet.
-Payus moves money between PayPal accounts and a ledger; holding someone's funds is a
+Claus moves money between PayPal accounts and a ledger; holding someone's funds is a
 different promise and a different licence.
 
 Without a model configured the six thinking seats are simply **off and say so**. The
@@ -372,7 +372,7 @@ rail is unaffected.
 ```mermaid
 sequenceDiagram
     participant Payer
-    participant App as Payus
+    participant App as Claus
     participant PP as PayPal
     participant L as Ledger
     participant M as Your server
@@ -411,7 +411,7 @@ flowchart LR
     style MP fill:#003087,color:#fff
 ```
 
-Every arrow that leaves Payus ends at the owner's own PayPal account or back at the
+Every arrow that leaves Claus ends at the owner's own PayPal account or back at the
 payer. There is no third destination, and the Guardian sits on the only one of those
 two an agent can ever propose.
 
@@ -425,7 +425,7 @@ web/src/server/       tRPC modules (router → service → schema → errors),
 web/src/app/          App Router: the dashboard group, the canvas group,
                       public pay/invoice/shop pages, embed pages, REST + cron
 web/src/components/   screens, the canvas, the landing's editorial language
-packages/js/          @payus/js — dependency-free, fetch + Web Crypto
+packages/js/          @claus/js — dependency-free, fetch + Web Crypto
 ```
 
 ---
@@ -591,8 +591,8 @@ read positive; `rawBalance()` is debit − credit for when you want the truth un
 | `GET /api/health` | public | 200 only when the database answers too |
 | `/api/trpc/*` | Privy access token | The dashboard's own API |
 
-Webhooks we send are signed Stripe-style: `Payus-Signature: t=…,v1=…`, with retries
-and a delivery log you can read. [`@payus/js`](packages/js) verifies them —
+Webhooks we send are signed Stripe-style: `Claus-Signature: t=…,v1=…`, with retries
+and a delivery log you can read. [`@claus/js`](packages/js) verifies them —
 dependency-free, `fetch` and Web Crypto only, amounts never floats, and
 `constructEvent` **throws** rather than returning null, because acting on an
 unverified event is the one mistake worth designing against. `web/test/sdk.test.ts`
@@ -661,7 +661,7 @@ lands, `PAYPAL_PAYOUTS_ENABLED=true` is the whole change.
 | Doc | What's in it |
 |---|---|
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
-| [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@payus/js` |
+| [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
 | [The plan](docs/plan.md) | What was built, in what order, and the decisions taken — written as it happened |
 | [The submission](docs/submission.md) | The hackathon write-up: the inspiration, what broke, and what the failures taught |
 | [`CLAUDE.md`](CLAUDE.md) | The map for anyone, or anything, changing this code |

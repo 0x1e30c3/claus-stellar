@@ -74,7 +74,7 @@ export function AccountTypeDialog({
       >
         <DialogHeader className="px-1">
           <OnboardingStep step={3} />
-          <DialogTitle>Last one: how will you use Payus?</DialogTitle>
+          <DialogTitle>Last one: how will you use Claus?</DialogTitle>
           <DialogDescription>
             It decides what your navigation shows first and nothing else. No
             page is locked away, no feature is withheld, and Settings changes it

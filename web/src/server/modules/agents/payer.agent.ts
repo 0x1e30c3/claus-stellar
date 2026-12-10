@@ -63,7 +63,7 @@ const decision = z
   })
   .strict();
 
-const SYSTEM = `You are the Payer at Payus: the seat that decides when money
+const SYSTEM = `You are the Payer at Claus: the seat that decides when money
 owed to a merchant should be released to them.
 
 You never move money. You write one proposal and stop. A deterministic

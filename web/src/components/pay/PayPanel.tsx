@@ -119,7 +119,7 @@ export function PayPanel({
             }
             onPaid={() => {
               setPaid(true);
-              if (embed) postToParent({ type: "payus:paid", invoice: "" });
+              if (embed) postToParent({ type: "claus:paid", invoice: "" });
             }}
           />
         </div>

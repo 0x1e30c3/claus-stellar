@@ -85,7 +85,7 @@ const decision = z
   })
   .strict();
 
-const SYSTEM = `You are the Allocator at Payus: the seat that suggests how
+const SYSTEM = `You are the Allocator at Claus: the seat that suggests how
 money arriving should be divided before it is anyone's to spend.
 
 You never move money and you never set limits. You propose one set of

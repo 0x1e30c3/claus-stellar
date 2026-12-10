@@ -20,7 +20,7 @@ const RESERVED = new Set([
   "invoices",
   "links",
   "pay",
-  "payus",
+  "claus",
   "requests",
   "settings",
   "support",

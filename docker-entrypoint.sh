@@ -5,7 +5,7 @@
 set -e
 
 if [ "${RUN_MIGRATIONS:-true}" = "true" ] && [ -n "$DATABASE_URL" ]; then
-  echo "payus: applying migrations"
+  echo "claus: applying migrations"
   node /app/web/scripts/migrate.mjs
 fi
 

@@ -1,5 +1,5 @@
 {
-  "name": "payus",
+  "name": "claus",
   "private": true,
   "packageManager": "pnpm@10.4.1",
   "scripts": {
@@ -7,7 +7,7 @@
     "build": "pnpm --filter web build",
     "build:local": "pnpm --filter web build:local",
     "lint": "pnpm --filter web lint",
-    "build:sdk": "pnpm --filter @payus/js build"
+    "build:sdk": "pnpm --filter @claus/js build"
   },
   "workspaces": [
     "web",

@@ -49,7 +49,7 @@ describe("DashboardBackground", () => {
 
     expect(screen.getByRole("button", { name: "dark" })).toBeInTheDocument();
     expect(document.documentElement.dataset.dashMode).toBe("dark");
-    expect(window.localStorage.getItem("payus.dashboard.mode")).toBe("dark");
+    expect(window.localStorage.getItem("claus.dashboard.mode")).toBe("dark");
   });
 
   // The landing's two grounds, swapped: #f5f3ea (--color-ed-cream) and

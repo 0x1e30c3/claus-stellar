@@ -1,6 +1,6 @@
 # Accepting payments on your site
 
-Two ways to take payments outside the Payus dashboard.
+Two ways to take payments outside the Claus dashboard.
 
 > **Status:** the payment rail itself is being rebuilt. The pages, the
 > checkout objects, the widget and the signed webhooks below all work; what
@@ -20,7 +20,7 @@ rail, which is being rebuilt.
 ## Website widget
 
 ```html
-<script src="https://YOUR-PAYUS/embed.js" async
+<script src="https://YOUR-CLAUS/embed.js" async
         data-to="@yourname" data-link="coffee"></script>
 ```
 
@@ -35,23 +35,23 @@ rail, which is being rebuilt.
 | `data-theme` | `light` or `dark` |
 
 Several widgets on one page: put the attributes on any element with
-`data-payus-pay` and load `embed.js` once.
+`data-claus-pay` and load `embed.js` once.
 
 Events bubble to `document` as `CustomEvent`s:
 
 | Event | When |
 |---|---|
-| `payus:ready` | the widget loaded |
-| `payus:payer-says-paid` | the payer pressed "I've paid" (a claim, not a confirmation) |
-| `payus:paid` | an invoice/checkout was confirmed paid (`detail.invoice`) |
-| `payus:close` | the dialog closed |
+| `claus:ready` | the widget loaded |
+| `claus:payer-says-paid` | the payer pressed "I've paid" (a claim, not a confirmation) |
+| `claus:paid` | an invoice/checkout was confirmed paid (`detail.invoice`) |
+| `claus:close` | the dialog closed |
 
 `/embed-demo.html?to=yourname` shows it on a sample shop page.
 
 ## Checkout API
 
 Create a key in **Developers → API keys**. Send it as
-`Authorization: Bearer payus_sk_…` from your server only.
+`Authorization: Bearer claus_sk_…` from your server only.
 
 ### Create a checkout
 
@@ -83,8 +83,8 @@ now. Returns `201` with a checkout:
   "paid_minor": "0",
   "reference": "order_1042",
   "description": "Coffee x2",
-  "url": "https://YOUR-PAYUS/i/…",
-  "embed_url": "https://YOUR-PAYUS/embed/i/…",
+  "url": "https://YOUR-CLAUS/i/…",
+  "embed_url": "https://YOUR-CLAUS/embed/i/…",
   "created_at": "2026-10-15T10:00:00.000Z",
   "paid_reported_at": null
 }
@@ -123,7 +123,7 @@ Types: `checkout.paid` (API checkouts), `invoice.paid` (dashboard invoices)
 and `test`. A failed delivery is retried twice (after 2 s and 8 s); the last
 20 deliveries are listed in the dashboard.
 
-Every request has a `Payus-Signature: t=<unix seconds>,v1=<hex>` header, where
+Every request has a `Claus-Signature: t=<unix seconds>,v1=<hex>` header, where
 `v1 = HMAC-SHA256(secret, "<t>.<raw body>")`. Verify it before trusting the
 event, and reject timestamps more than 5 minutes old:
 
@@ -144,19 +144,19 @@ duplicates.
 
 ## The library
 
-`@payus/js` (in `packages/js`) is the same two things with the mistakes
+`@claus/js` (in `packages/js`) is the same two things with the mistakes
 taken out: no dependencies, amounts never floats, and `constructEvent`
 *throws* rather than returning null, because the one error worth preventing
 is acting on an event nobody verified.
 
 ```ts
-import { Payus, constructEvent } from "@payus/js";
+import { Claus, constructEvent } from "@claus/js";
 
-const payus = new Payus({ apiKey: process.env.PAYUS_SECRET_KEY!, baseUrl });
-const checkout = await payus.createCheckout({ amount: "25.00", reference: "order_1042" });
+const claus = new Claus({ apiKey: process.env.CLAUS_SECRET_KEY!, baseUrl });
+const checkout = await claus.createCheckout({ amount: "25.00", reference: "order_1042" });
 
 // …and in your webhook route, with the raw body, not a parsed object:
-const event = await constructEvent(secret, raw, request.headers.get("payus-signature"));
+const event = await constructEvent(secret, raw, request.headers.get("claus-signature"));
 ```
 
 Its tests verify a signature produced by *this server's* own signer, so the

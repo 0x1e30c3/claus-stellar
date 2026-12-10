@@ -76,7 +76,7 @@ export function TransactionsScreen() {
             disabled={rows.length === 0}
             onClick={() =>
               api.current?.exportDataAsCsv({
-                fileName: `payus-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
+                fileName: `claus-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
               })
             }
           >

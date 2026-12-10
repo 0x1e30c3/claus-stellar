@@ -141,7 +141,7 @@ export async function releasePayout(
         destination: input.destination,
         amountMinor: input.amountMinor,
         currency,
-        note: `Payus release for @${owner}`,
+        note: `Claus release for @${owner}`,
       });
       providerBatch = sent.batchId;
     } catch (cause) {

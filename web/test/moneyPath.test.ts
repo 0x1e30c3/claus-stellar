@@ -126,7 +126,7 @@ describe.skipIf(!available)("money path (Postgres)", () => {
 
   const deliver = (eventId: string, captureId: string) =>
     webhookRoute.POST(
-      new Request("http://payus.test/api/webhooks/paypal", {
+      new Request("http://claus.test/api/webhooks/paypal", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -220,7 +220,7 @@ describe.skipIf(!available)("money path (Postgres)", () => {
     approve(order.orderId, "CAP-2", 4000n, 100n);
 
     const response = await captureRoute.POST(
-      new Request("http://payus.test/api/payments/paypal/orders/x/capture", {
+      new Request("http://claus.test/api/payments/paypal/orders/x/capture", {
         method: "POST",
       }),
       { params: Promise.resolve({ orderId: order.orderId }) },

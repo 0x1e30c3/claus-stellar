@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   constructEvent,
-  Payus,
-  PayusError,
+  Claus,
+  ClausError,
   SignatureError,
   verifyWebhook,
 } from "../../packages/js/src/index";
@@ -23,7 +23,7 @@ const event = JSON.stringify({
   data: { id: "chk_1", object: "checkout", reference: "order_1042" },
 });
 
-describe("@payus/js · webhooks", () => {
+describe("@claus/js · webhooks", () => {
   it("verifies exactly what this server signs", async () => {
     const header = signWebhook(SECRET, event, NOW);
     expect(await verifyWebhook(SECRET, event, header, { now: NOW })).toBe(true);
@@ -57,7 +57,7 @@ describe("@payus/js · webhooks", () => {
   });
 });
 
-describe("@payus/js · checkouts", () => {
+describe("@claus/js · checkouts", () => {
   const checkout = {
     id: "chk_1",
     object: "checkout",
@@ -72,7 +72,7 @@ describe("@payus/js · checkouts", () => {
         expect(String(url)).toBe("https://pay.test/api/v1/checkouts");
         expect(init?.method).toBe("POST");
         const headers = (init?.headers ?? {}) as Record<string, string>;
-        expect(headers.authorization).toBe("Bearer payus_sk_test");
+        expect(headers.authorization).toBe("Bearer claus_sk_test");
         expect(JSON.parse(String(init?.body))).toMatchObject({
           amount: "25.00",
         });
@@ -80,13 +80,13 @@ describe("@payus/js · checkouts", () => {
       },
     );
 
-    const payus = new Payus({
-      apiKey: "payus_sk_test",
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
       // A trailing slash is the kind of thing that should not matter.
       baseUrl: "https://pay.test/",
       fetch: fetchMock as unknown as typeof fetch,
     });
-    const made = await payus.createCheckout({
+    const made = await claus.createCheckout({
       amount: "25.00",
       reference: "order_1042",
     });
@@ -95,8 +95,8 @@ describe("@payus/js · checkouts", () => {
   });
 
   it("turns the API's own error into one you can read", async () => {
-    const payus = new Payus({
-      apiKey: "payus_sk_test",
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
       baseUrl: "https://pay.test",
       fetch: (async () =>
         new Response(
@@ -106,33 +106,33 @@ describe("@payus/js · checkouts", () => {
           { status: 400 },
         )) as unknown as typeof fetch,
     });
-    await expect(payus.createCheckout({ amount: "" })).rejects.toMatchObject({
-      name: "PayusError",
+    await expect(claus.createCheckout({ amount: "" })).rejects.toMatchObject({
+      name: "ClausError",
       status: 400,
       code: "invalid_request",
       message: "Enter an amount.",
     });
-    expect(new PayusError(400, "x", "y")).toBeInstanceOf(Error);
+    expect(new ClausError(400, "x", "y")).toBeInstanceOf(Error);
   });
 
   it("escapes the id it is given rather than pasting it into a URL", async () => {
     const seen: string[] = [];
-    const payus = new Payus({
-      apiKey: "payus_sk_test",
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
       baseUrl: "https://pay.test",
       fetch: (async (url: string) => {
         seen.push(String(url));
         return new Response(JSON.stringify(checkout), { status: 200 });
       }) as unknown as typeof fetch,
     });
-    await payus.getCheckout("../../admin");
+    await claus.getCheckout("../../admin");
     expect(seen[0]).toBe("https://pay.test/api/v1/checkouts/..%2F..%2Fadmin");
   });
 
   it("will not start without a key or a host", () => {
     expect(
-      () => new Payus({ apiKey: "", baseUrl: "https://pay.test" }),
+      () => new Claus({ apiKey: "", baseUrl: "https://pay.test" }),
     ).toThrow(/API key/);
-    expect(() => new Payus({ apiKey: "k", baseUrl: "" })).toThrow(/baseUrl/);
+    expect(() => new Claus({ apiKey: "k", baseUrl: "" })).toThrow(/baseUrl/);
   });
 });

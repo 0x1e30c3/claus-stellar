@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Payus",
-    short_name: "Payus",
+    name: "Claus",
+    short_name: "Claus",
     description: "Payment links, invoices and checkout.",
     start_url: "/dashboard",
     scope: "/",

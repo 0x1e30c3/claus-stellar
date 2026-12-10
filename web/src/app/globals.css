@@ -988,7 +988,7 @@ body:has(.landing-paper) {
   --hairline-stroke: 1;
 }
 
-/* Payus mascot. steps() keeps the motion as chunky as the pixels. */
+/* Claus mascot. steps() keeps the motion as chunky as the pixels. */
 .mascot .mascot-cat {
   transform-origin: 50% 100%;
 }

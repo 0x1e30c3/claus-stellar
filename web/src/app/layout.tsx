@@ -13,9 +13,9 @@ import { ServiceWorkerRegistration } from "../features/pwa/ServiceWorkerRegistra
 import { TRPCReactProvider } from "../trpc/react";
 
 export const metadata: Metadata = {
-  title: "Payus",
+  title: "Claus",
   description: "Get paid with a link or an invoice.",
-  appleWebApp: { capable: true, title: "Payus", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Claus", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

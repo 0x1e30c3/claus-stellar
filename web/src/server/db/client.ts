@@ -18,7 +18,7 @@ function connectionString(): string {
   const env = getServerEnv();
   if (env.NODE_ENV === "production" && !env.DATABASE_URL)
     throw new Error("DATABASE_URL must be configured in production.");
-  return env.DATABASE_URL || "postgres://localhost:5432/payus";
+  return env.DATABASE_URL || "postgres://localhost:5432/claus";
 }
 
 function newPool(): Pool {

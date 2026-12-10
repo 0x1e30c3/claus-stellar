@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InvoicePanel } from "../../../components/invoices/InvoicePanel";
 
 export const metadata: Metadata = {
-  title: "Invoice | Payus",
+  title: "Invoice | Claus",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

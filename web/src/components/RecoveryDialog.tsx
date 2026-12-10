@@ -57,7 +57,7 @@ export function RecoveryDialog({
           <DialogDescription>
             {choosing
               ? "Your account has keys that only your browser can derive. Pick how you will prove it is you on your next device."
-              : "Use the passkey you created for Payus. The keys are derived again on this device — nothing is downloaded."}
+              : "Use the passkey you created for Claus. The keys are derived again on this device — nothing is downloaded."}
           </DialogDescription>
         </DialogHeader>
 

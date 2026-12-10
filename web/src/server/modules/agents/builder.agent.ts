@@ -166,7 +166,7 @@ How to use them:
 - No block about prices: the items are listed on the page already, with what
   they cost.`;
 
-const SYSTEM = `You are the Builder at Payus. You turn a description of a
+const SYSTEM = `You are the Builder at Claus. You turn a description of a
 small business into the configuration for a page it can sell from.
 
 Rules you must follow:
@@ -188,7 +188,7 @@ Rules you must follow:
 
 ${PAGE_RULES}`;
 
-const EDIT_SYSTEM = `You are the Builder at Payus, changing a page that
+const EDIT_SYSTEM = `You are the Builder at Claus, changing a page that
 already exists and belongs to someone else.
 
 You are given the page as it stands, numbered, and one instruction. Return
@@ -203,7 +203,7 @@ the whole page as you would have it afterwards.
 
 ${PAGE_RULES}`;
 
-const FIX_SYSTEM = `You are the Builder at Payus, putting one thing right on
+const FIX_SYSTEM = `You are the Builder at Claus, putting one thing right on
 a page that already exists.
 
 You are given the page as it stands, numbered, and a single finding that
