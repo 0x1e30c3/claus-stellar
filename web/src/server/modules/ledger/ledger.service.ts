@@ -43,7 +43,6 @@ const sum = (values: bigint[]) => values.reduce((a, b) => a + b, 0n);
 /** Accounts that belong to the platform rather than to one user. */
 const PLATFORM_KINDS = new Set([
   "platform_fee",
-  "paypal_cash",
   "stellar_usdc",
   "stellar_escrow",
 ]);

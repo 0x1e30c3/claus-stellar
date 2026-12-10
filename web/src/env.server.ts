@@ -47,17 +47,6 @@ export const serverEnvSchema = z.object({
   TELEGRAM_WEBHOOK_SECRET: optionalString,
   EMAIL_FROM: optionalString,
   APP_URL: optionalString,
-  // PayPal REST. `sandbox` unless deliberately pointed at live.
-  PAYPAL_ENV: enumVar(["sandbox", "live"]).transform(
-    (value) => value ?? "sandbox",
-  ),
-  PAYPAL_CLIENT_ID: optionalString,
-  PAYPAL_CLIENT_SECRET: optionalString,
-  // From the webhook you registered; without it no event is trusted.
-  PAYPAL_WEBHOOK_ID: optionalString,
-  // "true" once Payouts is approved on the PayPal account. Until then a
-  // release is recorded as simulated and labelled in the UI.
-  PAYPAL_PAYOUTS_ENABLED: optionalString,
   // Without it the agents are switched off; the rail works regardless.
   ANTHROPIC_API_KEY: optionalString,
   /**
@@ -126,11 +115,6 @@ export function getServerEnv() {
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
     EMAIL_FROM: process.env.EMAIL_FROM,
     APP_URL: process.env.APP_URL,
-    PAYPAL_ENV: process.env.PAYPAL_ENV,
-    PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
-    PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
-    PAYPAL_WEBHOOK_ID: process.env.PAYPAL_WEBHOOK_ID,
-    PAYPAL_PAYOUTS_ENABLED: process.env.PAYPAL_PAYOUTS_ENABLED,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     ANTHROPIC_BACKEND: process.env.ANTHROPIC_BACKEND,
     BEDROCK_AWS_REGION: process.env.BEDROCK_AWS_REGION,

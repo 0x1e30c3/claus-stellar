@@ -29,9 +29,9 @@ export function EditorialLanding() {
           <Chapter
             id="rail"
             film="arrive"
-            tag="Orders v2"
+            tag="Soroban"
             title={"It arrives,\nand it arrives once."}
-            body="The payer approves an order and PayPal confirms it twice — once to the browser, once by webhook. Both land in the same place, and the second one changes nothing. The amounts are never taken from the message: they are read back from PayPal before a single entry is written."
+            body="The payer signs one USDC payment in their own wallet, and a Soroban contract splits it into the merchant's pots on arrival. The browser and the watcher both report it; both land in the same place, and the second one changes nothing. The amounts are never taken from the message: they are read back from the chain before a single entry is written."
           />
           <Chapter
             id="agents"

@@ -134,7 +134,7 @@ export async function renderSettlementPdf(data: ReportData) {
   doc.setFont("helvetica", "normal");
   doc.setTextColor(PALETTE.ash);
   const lines = [
-    `PayPal cash moved by ${money(data.reconciliation.cashMovementMinor)}.`,
+    `USDC on Stellar moved by ${money(data.reconciliation.cashMovementMinor)}.`,
     `Taken less fees, refunds and payouts comes to ${money(data.reconciliation.expectedMinor)}.`,
     data.reconciliation.balanced
       ? "The two agree: every posting in this period is accounted for above."
@@ -148,7 +148,7 @@ export async function renderSettlementPdf(data: ReportData) {
   if (BigInt(data.totals.simulatedOutMinor) > 0n) {
     y += 6;
     doc.text(
-      `${money(data.totals.simulatedOutMinor)} of the releases were simulated: recorded, but not sent, because Payouts is not approved on this PayPal account.`,
+      `${money(data.totals.simulatedOutMinor)} of the releases were simulated: recorded, but no money left the contract.`,
       MARGIN,
       y,
     );

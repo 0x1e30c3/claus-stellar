@@ -133,7 +133,7 @@ describe("storefront canvas", () => {
     ).toBeTruthy();
     expect(screen.getByText("@shop")).toBeTruthy();
     // Nothing is payable in a draft, so there is a label and no button.
-    expect(screen.getByText("Pay with PayPal").tagName).toBe("P");
+    expect(screen.getByText("Pay with USDC").tagName).toBe("P");
   });
 
   it("shows the sanitised copy, never the buffer", async () => {

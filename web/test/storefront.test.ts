@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTestDb,
   type IsolatedDb,
@@ -9,22 +9,6 @@ import {
 // so what is tested is the part that decides whether an answer may be
 // stored — which is the schema the hand editor is held to as well.
 const available = await postgresAvailable();
-
-// Only PayPal is stubbed: every bound below is checked by our own code
-// against the stored item, which is the thing being tested.
-vi.mock("../src/server/lib/paypal", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../src/server/lib/paypal")>();
-  return {
-    ...actual,
-    paypalConfigured: () => true,
-    createOrder: async (input: { paymentId: string }) => ({
-      orderId: `ORDER-${input.paymentId}`,
-      status: "CREATED",
-      approveUrl: null,
-    }),
-  };
-});
 
 describe.skipIf(!available)("storefront (Postgres)", () => {
   let store: typeof import("../src/server/modules/storefront/storefront.service");
@@ -584,27 +568,31 @@ describe.skipIf(!available)("storefront (Postgres)", () => {
       gone = live?.products[2]?.id ?? "";
     });
 
+    // Every bound is checked by our own code against the stored item, in
+    // the invoice every rail starts from; nothing here is stubbed.
+    const buy = async (
+      input: Parameters<typeof payments.storefrontInvoice>[0],
+    ) => (await payments.storefrontInvoice(input)).invoice;
+
     it("sells what is for sale", async () => {
-      const order = await payments.startStorefrontOrder({
+      const order = await buy({
         slug,
         productId: fixed,
         quantity: 2,
       });
-      expect(order.amountMinor).toBe("4000"); // two mugs
+      expect(order.totalMinor).toBe("4000"); // two mugs
     });
 
     it("refuses what is sold out", async () => {
-      await expect(
-        payments.startStorefrontOrder({ slug, productId: gone }),
-      ).rejects.toThrow(/sold out/);
+      await expect(buy({ slug, productId: gone })).rejects.toThrow(/sold out/);
     });
 
     it("refuses more than the item's own limit, whatever is asked for", async () => {
       await expect(
-        payments.startStorefrontOrder({ slug, productId: fixed, quantity: 4 }),
+        buy({ slug, productId: fixed, quantity: 4 }),
       ).rejects.toThrow(/at most 3/);
       await expect(
-        payments.startStorefrontOrder({
+        buy({
           slug,
           productId: fixed,
           quantity: 999,
@@ -613,40 +601,40 @@ describe.skipIf(!available)("storefront (Postgres)", () => {
     });
 
     it("ignores a count on an item that is not sold by the number", async () => {
-      const order = await payments.startStorefrontOrder({
+      const order = await buy({
         slug,
         productId: open,
         amount: "5.00",
         quantity: 50,
       });
-      expect(order.amountMinor).toBe("500"); // one, not fifty
+      expect(order.totalMinor).toBe("500"); // one, not fifty
     });
 
     it("holds a payer-named amount to the shop's bounds", async () => {
       await expect(
-        payments.startStorefrontOrder({
+        buy({
           slug,
           productId: open,
           amount: "1.00",
         }),
       ).rejects.toThrow(/least for this is \$2\.00/);
       await expect(
-        payments.startStorefrontOrder({
+        buy({
           slug,
           productId: open,
           amount: "500.00",
         }),
       ).rejects.toThrow(/most for this is \$50\.00/);
-      await expect(
-        payments.startStorefrontOrder({ slug, productId: open, amount: "0" }),
-      ).rejects.toThrow(/least for this|like 25\.00/);
+      await expect(buy({ slug, productId: open, amount: "0" })).rejects.toThrow(
+        /least for this|like 25\.00/,
+      );
     });
 
     it("refuses an amount that is not money at all", async () => {
       for (const amount of ["", "abc", "-5", "1.005", "1e9"])
-        await expect(
-          payments.startStorefrontOrder({ slug, productId: open, amount }),
-        ).rejects.toThrow(/like 25\.00|least for this/);
+        await expect(buy({ slug, productId: open, amount })).rejects.toThrow(
+          /like 25\.00|least for this/,
+        );
     });
 
     it("caps any single order, however it is reached", async () => {
@@ -677,14 +665,14 @@ describe.skipIf(!available)("storefront (Postgres)", () => {
 
       // One is fine; two passes $100,000.00 and is refused.
       await expect(
-        payments.startStorefrontOrder({
+        buy({
           slug: "big-ticket",
           productId: crate,
           quantity: 1,
         }),
-      ).resolves.toMatchObject({ amountMinor: "6000000" });
+      ).resolves.toMatchObject({ totalMinor: "6000000" });
       await expect(
-        payments.startStorefrontOrder({
+        buy({
           slug: "big-ticket",
           productId: crate,
           quantity: 2,
@@ -693,12 +681,12 @@ describe.skipIf(!available)("storefront (Postgres)", () => {
     });
 
     it("refuses an item that is not on this shop", async () => {
-      await expect(
-        payments.startStorefrontOrder({ slug, productId: "deadbeef" }),
-      ).rejects.toThrow(/No such item/);
-      await expect(
-        payments.startStorefrontOrder({ slug: "no-shop", productId: fixed }),
-      ).rejects.toThrow(/No such item/);
+      await expect(buy({ slug, productId: "deadbeef" })).rejects.toThrow(
+        /No such item/,
+      );
+      await expect(buy({ slug: "no-shop", productId: fixed })).rejects.toThrow(
+        /No such item/,
+      );
     });
   });
 });

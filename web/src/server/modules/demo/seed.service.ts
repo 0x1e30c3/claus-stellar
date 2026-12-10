@@ -14,10 +14,6 @@ import { createRule, listRules } from "@/server/modules/ledger/split.service";
 import { createLink } from "@/server/modules/paymentLinks/paymentLinks.service";
 import { recordCapture } from "@/server/modules/payments/payments.service";
 import {
-  listRefunds,
-  recordRefund,
-} from "@/server/modules/payments/refunds.service";
-import {
   createStorefront,
   listStorefronts,
   setPublished,
@@ -35,9 +31,7 @@ const day = (offset: number) =>
  * The one number the demo's money comes from. Everything else is derived by
  * the real code, not written down here:
  *
- *   taken          DEMO_PAID
- *   PayPal's fee   DEMO_FEE_MINOR
- *   refunded       DEMO_REFUND_MINOR, reversed in proportion from the pots
+ *   taken          DEMO_PAID, in USDC (no fee: the payer pays the network in XLM)
  *   tax set aside  10% of what settled   (the split rule below)
  *   savings pot     5% of what settled
  *   yours          whatever is left
@@ -47,8 +41,6 @@ const day = (offset: number) =>
  * account, so clear the demo data first (see docs/setup.md) to re-run it.
  */
 const DEMO_PAID = "1000";
-const DEMO_FEE_MINOR = 4_650n;
-const DEMO_REFUND_MINOR = 20_000n;
 
 /**
  * Fills one demo account with something to look at.
@@ -98,45 +90,31 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
       recurrence: "none",
     });
     // The capture is written the way the rail writes one, so the ledger,
-    // the split and the invoice status all follow from the same code.
+    // the split and the invoice status all follow from the same code. It is
+    // a sample — no transaction on chain — and its id says so
+    // (`stellar:demo-…`), which is what the reconciliation leaves out.
     await getDb()
       .insert(payments)
       .values({
         id: newId(),
         invoiceId: paid.id,
         owner,
-        provider: "paypal",
-        orderId: `DEMO-${paid.id}`,
+        provider: "stellar",
+        orderId: `stellar:demo-${paid.id}`,
         status: "created",
         amountMinor: paid.totalMinor,
         currency: paid.currency,
       });
     await recordCapture({
-      captureId: `DEMOCAP-${paid.id}`,
-      orderId: `DEMO-${paid.id}`,
+      provider: "stellar",
+      captureId: `stellar:demo-${paid.id}`,
+      orderId: `stellar:demo-${paid.id}`,
       paymentId: null,
       status: "COMPLETED",
       grossMinor: BigInt(paid.totalMinor),
-      feeMinor: DEMO_FEE_MINOR,
+      feeMinor: 0n,
       currency: paid.currency,
     });
-
-    // Part of it came back. The demo is more honest with a refund in it:
-    // it shows the split being reversed in proportion, and gives the
-    // settlement report and the Advisor something real to read.
-    if ((await listRefunds(owner)).length === 0)
-      await recordRefund(
-        {
-          refundId: `DEMOREF-${paid.id}`,
-          captureId: `DEMOCAP-${paid.id}`,
-          status: "COMPLETED",
-          grossMinor: DEMO_REFUND_MINOR,
-          feeReturnedMinor: 0n,
-          netMinor: DEMO_REFUND_MINOR,
-          currency: paid.currency,
-        },
-        { source: "owner", reason: "Two days of the retainer unused" },
-      );
 
     await createInvoice(owner, {
       number: "INV-002",
@@ -157,7 +135,7 @@ export async function seedDemoAccount(owner: string): Promise<string[]> {
       items: [line("Support, September", "400")],
       recurrence: "monthly",
     });
-    made.push("3 invoices, one paid through the rail and partly refunded");
+    made.push("3 invoices, one paid through the rail");
   }
 
   try {

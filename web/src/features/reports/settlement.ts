@@ -21,13 +21,13 @@ export type Entry = {
 export type DayTotals = {
   /** Gross taken from payers. */
   takenMinor: bigint;
-  /** What PayPal kept, less anything it gave back on a refund. */
+  /** What a processor kept, less anything it gave back (zero on Stellar). */
   feesMinor: bigint;
   /** Gross handed back to payers. */
   refundedMinor: bigint;
   /** Moved out to the merchant for real. */
   paidOutMinor: bigint;
-  /** Recorded as a payout but not actually sent (Payouts not approved). */
+  /** Recorded as a payout but not actually sent (a simulated off-ramp). */
   simulatedOutMinor: bigint;
   /** Credited to tax and envelopes, net of anything taken back. */
   setAsideMinor: bigint;
@@ -81,10 +81,9 @@ const kindOf = (account: string) => account.split(":")[0];
 
 /**
  * Accounts that hold real money somewhere a statement can be read from:
- * the PayPal balance, the USDC the router contract holds, and the escrow
- * pass-through. The reconciliation compares their movement as one.
+ * the USDC the router contract holds, and the escrow pass-through. The reconciliation compares their movement as one.
  */
-const CASH = new Set(["paypal_cash", "stellar_usdc", "stellar_escrow"]);
+const CASH = new Set(["stellar_usdc", "stellar_escrow"]);
 
 /** Groups the entries by day and reconciles the period as a whole. */
 export function settlementReport(

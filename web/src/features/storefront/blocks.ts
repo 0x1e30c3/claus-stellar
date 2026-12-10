@@ -292,7 +292,7 @@ export function blankBlock(kind: BlockKind): Block {
         kind,
         items: [
           { title: "Choose", text: "Pick what you want from the list." },
-          { title: "Pay", text: "Through PayPal, on the same page." },
+          { title: "Pay", text: "In USDC from your wallet, on the same page." },
           { title: "Collect", text: "We send a receipt the moment it clears." },
         ],
       };

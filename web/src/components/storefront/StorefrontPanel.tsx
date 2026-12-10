@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatMinor } from "@/features/invoices/money";
-import { PayPalButton, post } from "@/features/payments/PayPalButton";
+import { post } from "@/features/payments/post";
 import {
   EscrowCheckout,
   type EscrowResult,
@@ -122,7 +122,7 @@ export function StorefrontPage({
 
       <footer className="mx-auto w-full max-w-3xl border-t border-(--shop-line) px-6 py-8">
         <p className="text-[11px] font-semibold tracking-[0.18em] text-(--shop-muted) uppercase">
-          Paid securely with PayPal or USDC on Stellar · Powered by Claus
+          Paid in USDC on Stellar · Powered by Claus
         </p>
       </footer>
     </Shell>
@@ -298,8 +298,8 @@ function Item({
 
               {!preview && product.escrow ? (
                 // Sold through escrow: the buyer's USDC waits in a Trustless
-                // Work contract until they say it arrived, so neither the
-                // PayPal button nor the split rail applies.
+                // Work contract until they say it arrived, so the split
+                // contract does not apply.
                 <EscrowCheckout
                   network={rail.data?.network ?? "testnet"}
                   disabled={!payable || !rail.data?.enabled}
@@ -327,42 +327,15 @@ function Item({
                 <>
                   {preview ? (
                     <p className="rounded-xl border border-dashed border-(--shop-line) px-4 py-3 text-center text-sm text-(--shop-muted)">
-                      Pay with PayPal
+                      Pay with USDC
                     </p>
-                  ) : (
-                    <PayPalButton
-                      currency={currency}
-                      disabled={!payable}
-                      // The shop's own colours: this page belongs to the
-                      // merchant, and a Claus-coloured button on it would be
-                      // the one thing on the page that is not theirs.
-                      className="bg-(--shop-accent) text-(--shop-accent-text) hover:opacity-90"
-                      // A greyed button with no reason beside it is a dead
-                      // end; say what is missing instead.
-                      label={
-                        product.soldOut
-                          ? "Sold out"
-                          : !payable && openAmount
-                            ? "Enter an amount"
-                            : total !== null
-                              ? `Pay ${formatMinor(total, currency)}`
-                              : "Pay"
-                      }
-                      createOrder={async () =>
-                        (
-                          await post("/api/payments/paypal/storefront", {
-                            slug,
-                            productId: product.id,
-                            amount: openAmount ? amount.trim() : undefined,
-                            quantity: product.quantity ? count : undefined,
-                          })
-                        ).orderId as string
-                      }
-                      onPaid={() => setPaid(true)}
-                    />
-                  )}
+                  ) : null}
                   {preview || product.soldOut ? null : (
+                    // The shop's own colours: this page belongs to the
+                    // merchant, and a Claus-coloured button on it would be the
+                    // one thing on the page that is not theirs.
                     <StellarPayButton
+                      className="bg-(--shop-accent) text-(--shop-accent-text) hover:opacity-90"
                       username={owner}
                       disabled={!payable}
                       label={

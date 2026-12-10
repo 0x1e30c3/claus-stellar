@@ -15,7 +15,7 @@ const entries = [
     kind: "payment.captured",
     ref: "invoice:INV-1",
     memo: null,
-    account: "paypal_cash",
+    account: "stellar_usdc",
     debitMinor: "14500",
     creditMinor: "0",
     currency: "USD",
@@ -65,7 +65,7 @@ describe("transactions grid", () => {
     // both a row and both footers — three $150.00 — and the rest is settled
     // by the time it is true.
     await waitFor(() => expect(screen.getAllByText("$150.00")).toHaveLength(3));
-    expect(screen.getByText("paypal_cash")).toBeInTheDocument();
+    expect(screen.getByText("stellar_usdc")).toBeInTheDocument();
     expect(screen.getByText("psp_fee")).toBeInTheDocument();
     expect(screen.getByText("in_flight:shop")).toBeInTheDocument();
     expect(screen.getByText("$145.00")).toBeInTheDocument();

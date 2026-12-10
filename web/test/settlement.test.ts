@@ -6,9 +6,9 @@ import {
 } from "./helpers/pgTestDb";
 
 // Splitting what arrived and releasing what is owed, against a real Postgres
-// (skipped when none is reachable). PayPal is not involved: Payouts is left
-// disabled, which is the state the sandbox is in until it is approved, so a
-// release is recorded as simulated.
+// (skipped when none is reachable). A release is decided here and waits as
+// `pending` for the owner's wallet to sign the withdrawal; nothing is posted
+// until the chain says the money moved (see stellarPayment.test.ts).
 const available = await postgresAvailable();
 
 describe.skipIf(!available)("settlement and payout (Postgres)", () => {
@@ -22,7 +22,6 @@ describe.skipIf(!available)("settlement and payout (Postgres)", () => {
   beforeAll(async () => {
     temp = await createTestDb();
     process.env.DATABASE_URL = temp.url;
-    process.env.PAYPAL_PAYOUTS_ENABLED = "";
     db = await import("../src/server/db/client");
     ledger = await import("../src/server/modules/ledger/ledger.service");
     split = await import("../src/server/modules/ledger/split.service");
@@ -42,7 +41,7 @@ describe.skipIf(!available)("settlement and payout (Postgres)", () => {
     await ledger.post(
       { id: `capture:${id}`, kind: "payment.captured", owner },
       [
-        { account: ledger.account.paypalCash(), debitMinor: gross },
+        { account: ledger.account.stellarUsdc(), debitMinor: gross },
         { account: ledger.account.inFlight(owner), creditMinor: gross },
       ],
     );
@@ -132,70 +131,84 @@ describe.skipIf(!available)("settlement and payout (Postgres)", () => {
     expect(await ledger.trialBalance()).toBe(0n);
   });
 
-  it("refuses to release more than is owed", async () => {
+  const DEST = "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU";
+
+  it("refuses to release more than is owed, nothing, or to something that is not an address", async () => {
     const payable = await payouts.payableMinor("plain");
     await expect(
       payouts.releasePayout("plain", {
         amountMinor: payable + 1n,
-        destination: "shop@example.com",
+        destination: DEST,
         intentKey: "too-much-1",
       }),
     ).rejects.toThrow(/more than is owed/);
     await expect(
       payouts.releasePayout("plain", {
         amountMinor: 0n,
-        destination: "shop@example.com",
+        destination: DEST,
         intentKey: "nothing-1",
       }),
     ).rejects.toThrow(/above zero/);
+    await expect(
+      payouts.releasePayout("plain", {
+        amountMinor: 100n,
+        destination: "shop@example.com",
+        intentKey: "email-1",
+      }),
+    ).rejects.toThrow(/Stellar address/);
   });
 
-  it("records a release, labelled as simulated while Payouts is off", async () => {
+  it("records a release as pending, and posts nothing until it is signed", async () => {
     const released = await payouts.releasePayout("plain", {
       amountMinor: 4_000n,
-      destination: "Shop@Example.com",
+      destination: DEST,
       intentKey: "release-attempt-1",
     });
     expect(released).toMatchObject({
-      status: "simulated",
+      status: "pending",
+      rail: "stellar",
       amountMinor: "4000",
-      batchId: null,
+      txHash: null,
     });
     expect(released.senderBatchId).toMatch(/^po_[0-9a-f]{24}$/);
 
+    // Still owed in the books — no money has moved — but spoken for.
     expect(await ledger.balance(ledger.account.merchantPayable("plain"))).toBe(
-      6_000n,
+      10_000n,
     );
+    expect(await payouts.payableMinor("plain")).toBe(6_000n);
     expect(await ledger.trialBalance()).toBe(0n);
   });
 
-  it("treats the same attempt as a retry, not a second payout", async () => {
+  it("treats the same attempt as a retry, not a second release", async () => {
     const first = await payouts.listPayouts("plain");
     const again = await payouts.releasePayout("plain", {
       amountMinor: 4_000n,
-      destination: "shop@example.com", // the case differs; the intent does not
+      destination: DEST,
       intentKey: "release-attempt-1",
     });
-    expect(again.senderBatchId).toBe(first[0].senderBatchId);
+    expect(again.id).toBe(first[0].id);
     expect(await payouts.listPayouts("plain")).toHaveLength(1);
-    expect(await ledger.balance(ledger.account.merchantPayable("plain"))).toBe(
-      6_000n,
-    );
-    expect(await ledger.trialBalance()).toBe(0n);
+    expect(await payouts.payableMinor("plain")).toBe(6_000n);
   });
 
-  it("releases again for a deliberate second attempt", async () => {
+  it("releases again for a deliberate second attempt, and counts what is pending", async () => {
     const before = await payouts.listPayouts("plain");
     const second = await payouts.releasePayout("plain", {
       amountMinor: 4_000n,
-      destination: "shop@example.com",
+      destination: DEST,
       intentKey: "release-attempt-2",
     });
     expect(second.senderBatchId).not.toBe(before[0].senderBatchId);
     expect(await payouts.listPayouts("plain")).toHaveLength(2);
-    expect(await ledger.balance(ledger.account.merchantPayable("plain"))).toBe(
-      2_000n,
-    );
-    expect(await ledger.trialBalance()).toBe(0n);
+    expect(await payouts.payableMinor("plain")).toBe(2_000n);
+    // A third would pass the books' balance only if pending were ignored.
+    await expect(
+      payouts.releasePayout("plain", {
+        amountMinor: 4_000n,
+        destination: DEST,
+        intentKey: "release-attempt-3",
+      }),
+    ).rejects.toThrow(/waiting for your signature/);
   });
 });

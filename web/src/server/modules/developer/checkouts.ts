@@ -4,7 +4,6 @@ import { and, desc, eq } from "drizzle-orm";
 import { toDecimal } from "../../../features/invoices/money";
 import type { InvoiceView } from "../../../features/invoices/types";
 import { getDb, invoices, payments, stellarAccounts } from "../../db/client";
-import { paypalConfigured } from "../../lib/paypal";
 import { createInvoice, publicInvoice } from "../invoices/invoices.service";
 import { stellarConfig } from "../stellar/stellar.config";
 import type {
@@ -20,7 +19,7 @@ export type CheckoutFacts = Pick<
 >;
 
 const NO_FACTS: CheckoutFacts = {
-  rails: ["paypal"],
+  rails: [],
   stellar: null,
   payments: [],
 };
@@ -84,9 +83,7 @@ export async function checkoutFor(
         .where(eq(stellarAccounts.owner, invoice.username))
         .limit(1)
     : [];
-  const rails: CheckoutRail[] = [];
-  if (paypalConfigured()) rails.push("paypal");
-  if (c && activated) rails.push("stellar");
+  const rails: CheckoutRail[] = c && activated ? ["stellar"] : [];
   const rows = await db
     .select()
     .from(payments)
@@ -102,7 +99,7 @@ export async function checkoutFor(
       row.captureId
         ? [
             {
-              rail: row.provider,
+              rail: row.provider === "escrow" ? "escrow" : "stellar",
               reference: row.captureId,
               amount_minor: row.capturedMinor ?? row.amountMinor,
               tx_hash:

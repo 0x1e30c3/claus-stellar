@@ -9,8 +9,8 @@ import {
   stellarOff,
 } from "../shared";
 
-// Paying a payment link in USDC: the same fresh invoice the PayPal route
-// writes, then the Stellar payment for it.
+// Paying a payment link in USDC: a fresh invoice for the link, then the
+// Stellar payment for it.
 export const dynamic = "force-dynamic";
 
 const body = z

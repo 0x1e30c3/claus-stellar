@@ -10,7 +10,8 @@ const PANELS = [
   "src/components/invoices/InvoicePanel.tsx",
   "src/components/pay/PayPanel.tsx",
   "src/components/storefront/StorefrontPanel.tsx",
-  "src/features/payments/PayPalButton.tsx",
+  "src/features/payments/stellar/StellarPayButton.tsx",
+  "src/features/payments/stellar/EscrowCheckout.tsx",
 ];
 
 describe("public pages", () => {

@@ -95,7 +95,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     name: "recent_payments",
-    about: "Money that has come in: what was taken and what PayPal kept.",
+    about: "Money that has come in: what was taken, in USDC on Stellar.",
     run: async (owner) => {
       const rows = await recentPayments(owner);
       return {

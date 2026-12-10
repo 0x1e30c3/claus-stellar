@@ -11,8 +11,9 @@ export type InvoiceLine = {
 /**
  * One payment that actually landed, as the payer can check it.
  *
- * `reference` is PayPal's own capture id — the same string in the payer's
- * PayPal receipt — which is what makes this proof rather than a sentence.
+ * `reference` is the Stellar transaction hash — the same string the payer's
+ * wallet shows and any explorer finds — which is what makes this proof
+ * rather than a sentence.
  * It is not a secret: whoever holds the invoice token already holds the
  * invoice, and the payer has this id in their own account either way.
  */

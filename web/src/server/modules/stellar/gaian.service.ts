@@ -17,11 +17,10 @@ import { StellarOffError } from "./stellar.errors";
 // there on chain → `POST /orders/{id}/verify {transactionHash}`. Its v2 docs
 // (developer.gaian.network, read 2026-12-08) list no Stellar chain, and the
 // sandbox sample is VietQR only, so there is no Stellar USDC route to call.
-// Rather than invent one, this records the off-ramp as **simulated**, the
-// way an unapproved PayPal payout is: the quote is real arithmetic at
-// Reflector's rate, and nothing else happens.
+// Rather than invent one, this records the off-ramp as **simulated**: the
+// quote is real arithmetic at Reflector's rate, and nothing else happens.
 //
-// Unlike a simulated PayPal payout, nothing is posted to the ledger: no
+// Nothing is posted to the ledger: no
 // money left the contract, so the books must keep agreeing with the chain.
 // The payouts row (status `simulated`, rail `gaian`) and the audit entry are
 // the record, and every screen that shows it says "simulated".

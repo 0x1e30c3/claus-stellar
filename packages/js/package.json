@@ -23,5 +23,5 @@
   "devDependencies": {
     "typescript": "^5.7.2"
   },
-  "keywords": ["claus", "payments", "paypal", "checkout"]
+  "keywords": ["claus", "payments", "stellar", "usdc", "soroban", "checkout"]
 }

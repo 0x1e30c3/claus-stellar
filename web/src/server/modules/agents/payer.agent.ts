@@ -1,7 +1,9 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { formatMinor } from "../../../features/invoices/money";
 import { newId } from "../../../lib/ids";
+import { getDb, stellarAccounts } from "../../db/client";
 import {
   askForJson,
   ClaudeNotConfiguredError,
@@ -86,7 +88,12 @@ Rules you must follow:
 export type PayerFacts = {
   owner: string;
   payableMinor: bigint;
-  destinations: { address: string; lastPaidMinor: string; at: string }[];
+  /**
+   * The addresses it may name: the owner's own activated wallet, and any
+   * address a release has actually been paid to. A release still waiting
+   * for a signature does not make an address known.
+   */
+  destinations: Destination[];
   limits: {
     perPaymentMinor: bigint;
     perDayMinor: bigint;
@@ -94,23 +101,40 @@ export type PayerFacts = {
   };
 };
 
+type Destination = {
+  address: string;
+  own: boolean;
+  lastPaidMinor: string | null;
+  at: string | null;
+};
+
 /** Everything the Payer is allowed to know, read fresh from the ledger. */
 export async function payerFacts(owner: string): Promise<PayerFacts> {
-  const [payable, sent, policy] = await Promise.all([
+  const [payable, sent, policy, [wallet]] = await Promise.all([
     payableMinor(owner),
     listPayouts(owner),
     policyFor(owner),
+    getDb()
+      .select({ address: stellarAccounts.address })
+      .from(stellarAccounts)
+      .where(eq(stellarAccounts.owner, owner))
+      .limit(1),
   ]);
-  const seen = new Map<
-    string,
-    { address: string; lastPaidMinor: string; at: string }
-  >();
+  const seen = new Map<string, Destination>();
+  if (wallet)
+    seen.set(wallet.address.toLowerCase(), {
+      address: wallet.address,
+      own: true,
+      lastPaidMinor: null,
+      at: null,
+    });
   for (const payout of sent) {
-    if (payout.status === "failed") continue;
+    if (payout.status !== "paid") continue;
     const key = payout.destination.toLowerCase();
     if (!seen.has(key))
       seen.set(key, {
         address: payout.destination,
+        own: false,
         lastPaidMinor: payout.amountMinor,
         at: payout.createdAt.slice(0, 10),
       });
@@ -135,10 +159,13 @@ export function payerPrompt(facts: PayerFacts): string {
     "",
     "Known destinations (you may use only these):",
     ...(facts.destinations.length === 0
-      ? ["  none — this merchant has never been paid out"]
-      : facts.destinations.map(
-          (d) =>
-            `  ${d.address} — last received ${formatMinor(BigInt(d.lastPaidMinor))} on ${d.at}`,
+      ? [
+          "  none — this merchant has not turned on USDC and has never been paid out",
+        ]
+      : facts.destinations.map((d) =>
+          d.own
+            ? `  ${d.address} — the merchant's own wallet`
+            : `  ${d.address} — last received ${formatMinor(BigInt(d.lastPaidMinor ?? "0"))} on ${d.at}`,
         )),
     "",
     "The owner's limits, for context:",

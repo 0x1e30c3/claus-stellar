@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // down with a 500 in production, for a variable that was not even in use.
 
 const KEYS = [
-  "PAYPAL_ENV",
+  "STELLAR_NETWORK",
   "ANTHROPIC_BACKEND",
   "NODE_ENV",
   "DATABASE_URL",
@@ -18,7 +18,10 @@ const KEYS = [
 
 describe("server env", () => {
   let before: Partial<Record<(typeof KEYS)[number], string | undefined>>;
-  let getServerEnv: () => { PAYPAL_ENV: string; ANTHROPIC_BACKEND?: string };
+  let getServerEnv: () => {
+    STELLAR_NETWORK: string;
+    ANTHROPIC_BACKEND?: string;
+  };
 
   beforeEach(async () => {
     before = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
@@ -33,36 +36,36 @@ describe("server env", () => {
   });
 
   it("treats an empty box as an unset one", () => {
-    process.env.PAYPAL_ENV = "";
+    process.env.STELLAR_NETWORK = "";
     process.env.ANTHROPIC_BACKEND = "";
     expect(() => getServerEnv()).not.toThrow();
     // And the default still applies, rather than the empty string winning.
-    expect(getServerEnv().PAYPAL_ENV).toBe("sandbox");
+    expect(getServerEnv().STELLAR_NETWORK).toBe("testnet");
     expect(getServerEnv().ANTHROPIC_BACKEND).toBeUndefined();
   });
 
   it("forgives a capital and a stray space, which a paste brings along", () => {
-    process.env.PAYPAL_ENV = " Sandbox ";
-    expect(getServerEnv().PAYPAL_ENV).toBe("sandbox");
+    process.env.STELLAR_NETWORK = " Testnet ";
+    expect(getServerEnv().STELLAR_NETWORK).toBe("testnet");
     process.env.ANTHROPIC_BACKEND = "BEDROCK";
     expect(getServerEnv().ANTHROPIC_BACKEND).toBe("bedrock");
   });
 
   it("still refuses a value that means something else", () => {
     // Forgiving the shape of a value is not the same as forgiving the
-    // value: `PAYPAL_ENV=production` must not quietly become sandbox.
-    process.env.PAYPAL_ENV = "production";
+    // value: `STELLAR_NETWORK=production` must not quietly become testnet.
+    process.env.STELLAR_NETWORK = "production";
     expect(() => getServerEnv()).toThrow();
   });
 
-  it("reads live when live is what it says", () => {
-    process.env.PAYPAL_ENV = "live";
-    expect(getServerEnv().PAYPAL_ENV).toBe("live");
+  it("reads mainnet when mainnet is what it says", () => {
+    process.env.STELLAR_NETWORK = "mainnet";
+    expect(getServerEnv().STELLAR_NETWORK).toBe("mainnet");
   });
 
   it("does not throw with nothing set at all", () => {
     for (const key of KEYS) delete process.env[key];
     expect(() => getServerEnv()).not.toThrow();
-    expect(getServerEnv().PAYPAL_ENV).toBe("sandbox");
+    expect(getServerEnv().STELLAR_NETWORK).toBe("testnet");
   });
 });

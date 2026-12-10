@@ -27,21 +27,23 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
     }),
   });
 
+  const WALLET = "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU";
+  const STRANGER = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
+
   beforeAll(async () => {
     temp = await createTestDb();
     process.env.DATABASE_URL = temp.url;
-    process.env.PAYPAL_PAYOUTS_ENABLED = "";
     db = await import("../src/server/db/client");
     payer = await import("../src/server/modules/agents/payer.agent");
     guardian = await import("../src/server/modules/guardian/guardian.service");
     ledger = await import("../src/server/modules/ledger/ledger.service");
     payouts = await import("../src/server/modules/payments/payouts.service");
 
-    // $1,000.00 owed to @shop, and one destination it has been paid at.
+    // $1,000.00 owed to @shop, and its own activated wallet to release to.
     await ledger.post(
       { id: "capture:A1", kind: "payment.captured", owner: "shop" },
       [
-        { account: ledger.account.paypalCash(), debitMinor: 100_000n },
+        { account: ledger.account.stellarUsdc(), debitMinor: 100_000n },
         {
           account: ledger.account.merchantPayable("shop"),
           creditMinor: 100_000n,
@@ -53,10 +55,18 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
       approveAboveMinor: "20000", // ask above $200.00
       newRecipientNeedsApproval: false,
     });
+    await db.getDb().insert(db.stellarAccounts).values({
+      owner: "shop",
+      address: WALLET,
+      rulesHash: "r",
+      activationTx: "t",
+    });
+    // A release waiting for a signature: spoken for, and not a known
+    // address — only a paid one, or the owner's own wallet, is.
     await payouts.releasePayout("shop", {
       amountMinor: 1_000n,
-      destination: "shop@example.com",
-      intentKey: "seed-known-destination",
+      destination: STRANGER,
+      intentKey: "seed-pending",
     });
   });
 
@@ -70,12 +80,11 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
     const prompt = payer.payerPrompt(facts);
     expect(facts.payableMinor).toBe(99_000n);
     expect(prompt).toContain("$990.00");
-    expect(prompt).toContain("shop@example.com");
+    expect(prompt).toContain(`${WALLET} — the merchant's own wallet`);
+    expect(prompt).not.toContain(STRANGER);
     expect(prompt).toContain("refused above $500.00 per payment");
     // The addresses it may use are listed; nothing else is.
-    expect(facts.destinations.map((d) => d.address)).toEqual([
-      "shop@example.com",
-    ]);
+    expect(facts.destinations.map((d) => d.address)).toEqual([WALLET]);
   });
 
   it("carries out a proposal that is inside the limits", async () => {
@@ -84,7 +93,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
       answering({
         act: "payout",
         amountMinor: "15000",
-        destination: "shop@example.com",
+        destination: WALLET,
         reason:
           "You have been paid and nothing is owed out, so this is clear to send.",
       }),
@@ -104,7 +113,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
       answering({
         act: "payout",
         amountMinor: "30000",
-        destination: "shop@example.com",
+        destination: WALLET,
         reason: "This is more than you usually release at once.",
       }),
     );
@@ -119,7 +128,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
         answering({
           act: "payout",
           amountMinor: "60000",
-          destination: "shop@example.com",
+          destination: WALLET,
           reason: "Clearing the whole balance.",
         }),
       ),
@@ -169,7 +178,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
         "shop",
         answering({
           act: "payout",
-          destination: "shop@example.com",
+          destination: WALLET,
           reason: "Release the balance.",
         }),
       ),
@@ -183,7 +192,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
         answering({
           act: "transfer",
           amountMinor: "1000",
-          destination: "shop@example.com",
+          destination: WALLET,
           reason: "Moving it across.",
         }),
       ),
@@ -198,7 +207,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
           answering({
             act: "payout",
             amountMinor,
-            destination: "shop@example.com",
+            destination: WALLET,
             reason: "Release this.",
           }),
         ),
@@ -212,7 +221,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
         answering({
           act: "payout",
           amountMinor: "1000",
-          destination: "shop@example.com",
+          destination: WALLET,
           reason: "",
         }),
       ),
@@ -230,7 +239,7 @@ describe.skipIf(!available)("payer agent (Postgres)", () => {
         answering({
           act: "payout",
           amountMinor: "1000",
-          destination: "guess@example.com",
+          destination: STRANGER,
           reason: "Trying the likely address.",
         }),
       ),

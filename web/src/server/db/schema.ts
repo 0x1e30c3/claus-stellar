@@ -262,8 +262,7 @@ export type AccountKind =
   | "platform_fee"
   | "tax_reserve"
   | "merchant_payable"
-  | "paypal_cash" // asset: balance held at PayPal
-  | "psp_fee" // expense: what PayPal keeps
+  | "psp_fee" // expense: what a processor keeps (none on Stellar today)
   | "stellar_usdc" // asset: USDC the claus_router contract holds for us
   | "stellar_escrow" // asset: USDC released straight to a merchant from a Trustless Work escrow
   | "external"; // a source or sink outside this system
@@ -321,21 +320,21 @@ export const ledgerEntries = pgTable(
 );
 
 export type PaymentStatus = "created" | "captured" | "failed";
-export type PaymentProvider = "paypal" | "stellar" | "escrow";
+export type PaymentProvider = "stellar" | "escrow";
 
 /**
- * One attempt to pay through a provider. `orderId` is unique, so a PayPal
- * order always maps back to exactly one invoice; `captureId` is unique, so
+ * One attempt to pay. `orderId` is unique, so a started payment always
+ * maps back to exactly one invoice; `captureId` is unique, so
  * the same capture is never counted twice.
  */
 export const payments = pgTable(
   "payments",
   {
-    id: text("id").primaryKey(), // sent to the provider as custom_id
+    id: text("id").primaryKey(), // the contract's payment id
     invoiceId: text("invoice_id").notNull(),
     owner: text("owner").notNull(), // username being paid
     provider: text("provider").$type<PaymentProvider>().notNull(),
-    // PayPal's order id; for Stellar `stellar:<paymentId>` (the column is NOT NULL UNIQUE).
+    // `stellar:<paymentId>`, or the escrow's own key (NOT NULL UNIQUE).
     orderId: text("order_id").notNull().unique(),
     captureId: text("capture_id").unique(),
     status: text("status").$type<PaymentStatus>().notNull(),
@@ -360,7 +359,7 @@ export const payments = pgTable(
  */
 export const webhookEvents = pgTable("webhook_events", {
   eventId: text("event_id").primaryKey(),
-  provider: text("provider").notNull(), // "paypal"
+  provider: text("provider").notNull(), // "stellar" | "escrow"
   eventType: text("event_type").notNull(),
   payload: jsonb("payload").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true })
@@ -422,9 +421,9 @@ export const splitRules = pgTable(
 );
 
 /**
- * Money given back to a payer. One row per PayPal refund, keyed by PayPal's
- * own refund id, so a webhook redelivery and a retry both land on the same
- * row and the ledger is touched once.
+ * Money given back to a payer. One row per refund transaction, keyed by
+ * `stellar:<hash>`, so the browser and the watcher reporting it both land
+ * on the same row and the ledger is touched once.
  */
 /**
  * A Telegram chat an owner approves from. One row per owner: the code is
@@ -452,18 +451,18 @@ export const refunds = pgTable(
     paymentId: text("payment_id").notNull(),
     invoiceId: text("invoice_id").notNull(),
     captureId: text("capture_id").notNull(),
-    /** PayPal's refund id. The reason a replay changes nothing. */
+    /** `stellar:<hash>`. The reason a replay changes nothing. */
     refundId: text("refund_id").notNull().unique(),
     /** Gross handed back to the payer. */
     amountMinor: minor("amount_minor").notNull(),
-    /** What PayPal gave back of its own fee, which is often nothing. */
+    /** Fee returned to us on the refund; zero on Stellar. */
     feeReturnedMinor: minor("fee_returned_minor").notNull(),
     currency: text("currency").notNull(),
-    /** Who asked: the owner here, or PayPal's dashboard. */
-    source: text("source").$type<"owner" | "paypal">().notNull(),
+    /** Who asked: the owner here, or seen first on chain by the watcher. */
+    source: text("source").$type<"owner" | "chain">().notNull(),
     /**
      * The attempt this came from, when it started here. A retry of one
-     * attempt finds this row instead of asking PayPal for a second refund.
+     * attempt finds this row instead of making a second refund.
      */
     intentKey: text("intent_key"),
     reason: text("reason"),
@@ -480,13 +479,13 @@ export const refunds = pgTable(
 );
 
 export type PayoutStatus = "pending" | "paid" | "failed" | "simulated";
-export type PayoutRail = "paypal" | "stellar" | "gaian";
+export type PayoutRail = "stellar" | "gaian";
 
 /**
- * Money released to the merchant. `senderBatchId` is derived from the intent
- * (who, how much, and the ledger position it was requested at), so asking
- * twice for the same payout cannot send twice — PayPal replays the batch and
- * our ledger refuses the second posting.
+ * Money released to the merchant. `senderBatchId` is derived from the whole
+ * intent (who, how much, where, and the attempt), so asking twice for the
+ * same release records it once; the withdrawal that carries it out is
+ * posted under its transaction hash, which the ledger refuses twice.
  */
 export const payouts = pgTable(
   "payouts",
@@ -494,13 +493,13 @@ export const payouts = pgTable(
     id: text("id").primaryKey(),
     owner: text("owner").notNull(),
     senderBatchId: text("sender_batch_id").notNull().unique(),
-    destination: text("destination").notNull(), // PayPal email
+    destination: text("destination").notNull(), // Stellar address (G…)
     amountMinor: minor("amount_minor").notNull(),
     currency: text("currency").notNull(),
     status: text("status").$type<PayoutStatus>().notNull(),
-    /** PayPal's batch id, once it has one. */
+    /** Unused since PayPal was removed; kept so old rows still read. */
     batchId: text("batch_id"),
-    /** Which road it left by. Null on rows written before Stellar (PayPal). */
+    /** Which road it left by. Null only on rows from before Stellar. */
     rail: text("rail").$type<PayoutRail>(),
     /** Stellar only: the withdraw transaction. */
     txHash: text("tx_hash"),

@@ -71,7 +71,6 @@ describe.skipIf(!available)("telegram approvals (Postgres)", () => {
   beforeAll(async () => {
     temp = await createTestDb();
     process.env.DATABASE_URL = temp.url;
-    process.env.PAYPAL_PAYOUTS_ENABLED = "";
     db = await import("../src/server/db/client");
     route = await import("../src/app/api/webhooks/telegram/route");
     telegram = await import(
@@ -84,7 +83,7 @@ describe.skipIf(!available)("telegram approvals (Postgres)", () => {
       await ledger.post(
         { id: `capture:T-${owner}`, kind: "payment.captured", owner },
         [
-          { account: ledger.account.paypalCash(), debitMinor: 100_000n },
+          { account: ledger.account.stellarUsdc(), debitMinor: 100_000n },
           {
             account: ledger.account.merchantPayable(owner),
             creditMinor: 100_000n,
@@ -125,7 +124,7 @@ describe.skipIf(!available)("telegram approvals (Postgres)", () => {
       payload: {
         amountMinor: "5000",
         currency: "USD",
-        destination: `${owner}@example.com`,
+        destination: "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU",
         intentKey,
       },
     });

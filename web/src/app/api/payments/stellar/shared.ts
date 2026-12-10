@@ -12,12 +12,22 @@ import {
   TxFailedError,
   TxPendingError,
 } from "@/server/modules/stellar/stellar.errors";
-import { clientKey, payError } from "../paypal/shared";
 
 // The Stellar rail's public routes share one way of saying no: every domain
 // error is a sentence with its own status, and anything else is a 500.
 
-export { clientKey, payError };
+export const payError = (status: number, code: string, message: string) =>
+  Response.json({ error: { code, message } }, { status });
+
+/** A per-payer bucket for rate limiting: the proxy's client address. */
+export function clientKey(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  return (
+    forwarded?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
 
 export const address = z
   .string()

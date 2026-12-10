@@ -134,6 +134,7 @@ describe.skipIf(!available)("Stellar rail (Postgres)", () => {
   let split: typeof import("../src/server/modules/ledger/split.service");
   let ledger: typeof import("../src/server/modules/ledger/ledger.service");
   let stellar: typeof import("../src/server/modules/stellar/stellar.service");
+  let payouts: typeof import("../src/server/modules/payments/payouts.service");
   let errors: typeof import("../src/server/modules/stellar/stellar.errors");
   let temp: IsolatedDb;
   const owner = "warung";
@@ -148,6 +149,7 @@ describe.skipIf(!available)("Stellar rail (Postgres)", () => {
     split = await import("../src/server/modules/ledger/split.service");
     ledger = await import("../src/server/modules/ledger/ledger.service");
     stellar = await import("../src/server/modules/stellar/stellar.service");
+    payouts = await import("../src/server/modules/payments/payouts.service");
     errors = await import("../src/server/modules/stellar/stellar.errors");
   });
 
@@ -504,6 +506,70 @@ describe.skipIf(!available)("Stellar rail (Postgres)", () => {
     await expect(
       stellar.completeWithdraw(owner, "signed"),
     ).rejects.toBeInstanceOf(errors.ChainMismatchError);
+  });
+
+  it("carries out a decided release only with the withdrawal it waits for", async () => {
+    const payable = await bal(ledger.account.merchantPayable(owner));
+    const release = await payouts.releasePayout(owner, {
+      amountMinor: 1200n,
+      destination: OTHER,
+      intentKey: "release-to-other",
+    });
+    expect(release.status).toBe("pending");
+    // Nothing moved yet.
+    expect(await bal(ledger.account.merchantPayable(owner))).toBe(payable);
+
+    // A withdrawal to a different address is not this release.
+    state.call = {
+      source: MERCHANT,
+      contractId: ROUTER,
+      fn: "withdraw",
+      args: [MERCHANT, ["Payable"], MERCHANT, 120_000_000n],
+    };
+    await expect(
+      stellar.completePayout(owner, release.id, "signed"),
+    ).rejects.toBeInstanceOf(errors.ChainMismatchError);
+
+    // The one it waits for: what is theirs, to that address, that amount.
+    state.call = {
+      source: MERCHANT,
+      contractId: ROUTER,
+      fn: "withdraw",
+      args: [MERCHANT, ["Payable"], OTHER, 120_000_000n],
+    };
+    state.nextHash = h(40);
+    state.txStatus.set(h(40), "SUCCESS");
+    state.events.set(h(40), [
+      event(h(40), ["withdrawn", MERCHANT], {
+        amount: 120_000_000n,
+        target: ["Payable"],
+        to: OTHER,
+      }),
+    ]);
+    const done = await stellar.completePayout(owner, release.id, "signed");
+    expect(done.status).toBe("paid");
+
+    // The same row became paid; no second row was written for the hash.
+    const rows = await db
+      .getDb()
+      .select()
+      .from(db.payouts)
+      .where(eq(db.payouts.destination, OTHER));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: release.id,
+      status: "paid",
+      txHash: h(40),
+    });
+    expect(await bal(ledger.account.merchantPayable(owner))).toBe(
+      payable - 1200n,
+    );
+    expect(await ledger.trialBalance()).toBe(0n);
+
+    // And it cannot be signed again.
+    await expect(
+      stellar.completePayout(owner, release.id, "signed"),
+    ).rejects.toThrow(/No release of yours/);
   });
 
   it("mirrors a refund out of the pots the contract says, and the invoice is owed again", async () => {

@@ -236,7 +236,7 @@ export function SettlementPanel({ owner }: { owner: string }) {
                 role="status"
               >
                 {data.reconciliation.balanced
-                  ? `Reconciled: PayPal cash moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))}, which is exactly what taken less fees, refunds and payouts comes to.`
+                  ? `Reconciled: USDC on Stellar moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))}, which is exactly what taken less fees, refunds and payouts comes to.`
                   : `Off by ${formatMinor(BigInt(data.reconciliation.differenceMinor))}: cash moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))} and these categories account for ${formatMinor(BigInt(data.reconciliation.expectedMinor))}. Something posted that this report has no category for.`}
               </p>
             </>

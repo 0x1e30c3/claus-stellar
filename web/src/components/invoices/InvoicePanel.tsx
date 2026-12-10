@@ -5,7 +5,7 @@ import { useState } from "react";
 import { postToParent } from "@/features/embed/bridge";
 import { formatMinor, toMinor } from "@/features/invoices/money";
 import type { InvoiceView } from "@/features/invoices/types";
-import { PayPalButton, post } from "@/features/payments/PayPalButton";
+import { post } from "@/features/payments/post";
 import { EscrowRelease } from "@/features/payments/stellar/EscrowCheckout";
 import {
   type StellarOrder,
@@ -105,26 +105,11 @@ export function InvoicePanel({
           }}
         />
       ) : null}
-      {inv.status === "pending" && !escrow.data ? (
-        <PayPalButton
-          currency={inv.currency}
-          // Our own button, so it can say what it will take.
-          label={`Pay ${inv.totalFormatted}`}
-          createOrder={async () =>
-            (await post("/api/payments/paypal/orders", { token }))
-              .orderId as string
-          }
-          onPaid={() => {
-            void utils.invoices.public.invalidate({ token });
-            // The framing site is told, so it can close the dialog or
-            // advance its own checkout.
-            if (embed) postToParent({ type: "claus:paid", invoice: token });
-          }}
-        />
-      ) : null}
-      {inv.status === "pending" && !escrow.data ? (
+      {escrow.data ? null : inv.status === "pending" ? (
         <StellarPayButton
           username={inv.username}
+          // The framing site is told when it lands, so it can close the
+          // dialog or advance its own checkout.
           label={`Pay ${inv.totalFormatted} in USDC`}
           start={async (payer) =>
             (await post("/api/payments/stellar/orders", {
@@ -153,8 +138,8 @@ export function InvoicePanel({
  *
  * "Paid in full. Thank you." is a sentence, not proof. This is the same
  * fact with the things that make it checkable: what was taken, when, and
- * PayPal's own capture reference — the string that is also in the payer's
- * PayPal receipt, so the two can be held against each other.
+ * the Stellar transaction hash — the string the payer's wallet also shows,
+ * and any explorer can look up — so the two can be held against each other.
  *
  * The download is the invoice renderer, which already titles itself a
  * Payment Receipt once the invoice is paid.
@@ -207,8 +192,8 @@ function Receipt({ invoice }: { invoice: InvoiceView }) {
             <div className="flex justify-between gap-4">
               <dt className="shrink-0 text-(--dash-ash)">Reference</dt>
               {/* Selectable and whole: a reference you cannot copy is a
-                  reference you cannot check against your own PayPal
-                  receipt, which is the only thing that makes it proof. */}
+                  reference you cannot check against your wallet or
+                  an explorer, which is the only thing that makes it proof. */}
               <dd className="min-w-0 font-mono text-[12px] break-all select-all">
                 {receipt.reference}
               </dd>
@@ -216,7 +201,7 @@ function Receipt({ invoice }: { invoice: InvoiceView }) {
           </div>
         ))}
         {invoice.receipts.length === 0 ? (
-          // Marked paid by the owner rather than captured through PayPal:
+          // Marked paid by the owner rather than paid on chain:
           // there is no reference to show, and inventing one would be the
           // opposite of a receipt.
           <p className="text-(--dash-ash)">

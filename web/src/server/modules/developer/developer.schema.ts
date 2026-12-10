@@ -55,17 +55,17 @@ export type CheckoutView = {
   embed_url: string;
   created_at: string;
   paid_reported_at: string | null;
-  /** How this checkout can be paid: the hosted page offers each of these. */
+  /** `["stellar"]` once the merchant takes USDC; empty until then. */
   rails: CheckoutRail[];
   /** Set when the merchant takes USDC on Stellar. */
   stellar: { network: "testnet" | "mainnet"; contract_id: string } | null;
   /** Each captured payment, newest first; `tx_hash` is set for Stellar. */
   payments: {
-    rail: "paypal" | "stellar" | "escrow";
+    rail: "stellar" | "escrow";
     reference: string;
     amount_minor: string;
     tx_hash: string | null;
   }[];
 };
 
-export type CheckoutRail = "paypal" | "stellar";
+export type CheckoutRail = "stellar";

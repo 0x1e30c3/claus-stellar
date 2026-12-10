@@ -70,7 +70,7 @@ describe("putting a statement against the books", () => {
     ["date", "description", "amount"],
     [
       { date: "2026-11-01", description: "Acme Supply", amount: "1500.00" },
-      { date: "2026-11-02", description: "PayPal fee", amount: "-46.50" },
+      { date: "2026-11-02", description: "Bank fee", amount: "-46.50" },
       { date: "2026-11-04", description: "Office rent", amount: "-350.00" },
     ],
   ).lines;

@@ -29,25 +29,25 @@ describe.skipIf(!available)("ledger (Postgres)", () => {
 
   const capture = (id: string, amount: bigint, owner = "shop") =>
     ledger.post({ id, kind: "payment.captured", owner, ref: `invoice:${id}` }, [
-      { account: ledger.account.paypalCash(), debitMinor: amount },
+      { account: ledger.account.stellarUsdc(), debitMinor: amount },
       { account: ledger.account.inFlight(owner), creditMinor: amount },
     ]);
 
   it("refuses postings that do not balance", async () => {
     await expect(
       ledger.post({ id: "bad-1", kind: "test" }, [
-        { account: ledger.account.paypalCash(), debitMinor: 1000n },
+        { account: ledger.account.stellarUsdc(), debitMinor: 1000n },
         { account: ledger.account.inFlight("shop"), creditMinor: 999n },
       ]),
     ).rejects.toThrow(/unbalanced/i);
-    expect(await ledger.rawBalance(ledger.account.paypalCash())).toBe(0n);
+    expect(await ledger.rawBalance(ledger.account.stellarUsdc())).toBe(0n);
   });
 
   it("refuses a posting that is both a debit and a credit, or neither", async () => {
     await expect(
       ledger.post({ id: "bad-2", kind: "test" }, [
         {
-          account: ledger.account.paypalCash(),
+          account: ledger.account.stellarUsdc(),
           debitMinor: 100n,
           creditMinor: 100n,
         },
@@ -56,7 +56,7 @@ describe.skipIf(!available)("ledger (Postgres)", () => {
     ).rejects.toThrow(/either a debit or a credit/);
     await expect(
       ledger.post({ id: "bad-3", kind: "test" }, [
-        { account: ledger.account.paypalCash() },
+        { account: ledger.account.stellarUsdc() },
         { account: ledger.account.inFlight("shop"), creditMinor: 100n },
       ]),
     ).rejects.toThrow(/either a debit or a credit/);
@@ -74,16 +74,16 @@ describe.skipIf(!available)("ledger (Postgres)", () => {
   it("posts a transaction id exactly once", async () => {
     expect(await capture("capture:A", 2500n)).toEqual({ posted: true });
     expect(await capture("capture:A", 2500n)).toEqual({ posted: false });
-    expect(await ledger.balance(ledger.account.paypalCash())).toBe(2500n);
+    expect(await ledger.balance(ledger.account.stellarUsdc())).toBe(2500n);
     expect(await ledger.balance(ledger.account.inFlight("shop"))).toBe(2500n);
     expect(await ledger.entriesOf("capture:A")).toHaveLength(2);
   });
 
   it("reads assets and liabilities both as positive numbers", async () => {
     await capture("capture:B", 1000n, "cafe");
-    // paypal_cash is an asset: it grows with debits.
-    expect(await ledger.rawBalance(ledger.account.paypalCash())).toBe(3500n);
-    expect(await ledger.balance(ledger.account.paypalCash())).toBe(3500n);
+    // stellar_usdc is an asset: it grows with debits.
+    expect(await ledger.rawBalance(ledger.account.stellarUsdc())).toBe(3500n);
+    expect(await ledger.balance(ledger.account.stellarUsdc())).toBe(3500n);
     // in_flight is a liability: it grows with credits, and still reads +.
     expect(await ledger.rawBalance(ledger.account.inFlight("cafe"))).toBe(
       -1000n,
@@ -110,9 +110,9 @@ describe.skipIf(!available)("ledger (Postgres)", () => {
     expect(rows).toHaveLength(2); // one capture, two postings
     expect(rows.map((r) => r.account).sort()).toEqual([
       "in_flight:cafe",
-      "paypal_cash",
+      "stellar_usdc",
     ]);
-    // paypal_cash is a platform account, but it is part of cafe's
+    // stellar_usdc is a platform account, but it is part of cafe's
     // transaction, so hiding it would show half a posting.
     expect(rows.every((r) => r.txnId === "capture:B")).toBe(true);
     expect(rows.every((r) => r.kind === "payment.captured")).toBe(true);

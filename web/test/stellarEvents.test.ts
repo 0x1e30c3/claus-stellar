@@ -114,7 +114,7 @@ describe("whyNotOurs", () => {
       /Claus contract/,
     );
     expect(
-      whyNotOurs(paid, { ...expected, provider: "paypal" }, ROUTER, ROUTER),
+      whyNotOurs(paid, { ...expected, provider: "escrow" }, ROUTER, ROUTER),
     ).toMatch(/Stellar rail/);
     expect(
       whyNotOurs(paid, { ...expected, paymentId: "other" }, ROUTER, ROUTER),

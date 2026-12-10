@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { post } from "@/features/payments/PayPalButton";
+import { post } from "@/features/payments/post";
 import type { StellarNetwork } from "@/features/stellar/explorer";
 import { cn } from "@/lib/utils";
 import { connectWallet, signXdr } from "./wallet";

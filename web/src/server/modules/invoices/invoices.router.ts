@@ -6,7 +6,6 @@ import {
   invoiceToken,
   invoiceUpdateInput,
 } from "../../../features/invoices/input";
-import { toMinor } from "../../../features/invoices/money";
 import { MAX_UPLOAD_CHARS } from "../../../features/uploads/table";
 import {
   createTRPCRouter,
@@ -18,7 +17,6 @@ import {
   listRefundsForInvoice,
   RefundRefusedError,
   refundablePayments,
-  startRefund,
 } from "../payments/refunds.service";
 import { requireUsername } from "../profiles/profiles.service";
 import { readImport } from "./import.service";
@@ -193,35 +191,6 @@ export const invoicesRouter = createTRPCRouter({
         refunds: await listRefundsForInvoice(owner, input.id),
       };
     }),
-
-  /**
-   * Gives money back. The owner's own action: the Guardian guards what the
-   * agents propose, not what the person whose money it is decides.
-   */
-  refund: protectedProcedure
-    .input(
-      z
-        .object({
-          paymentId: z.string().min(8).max(32),
-          /** Leave out for everything still refundable on that payment. */
-          amount: z
-            .string()
-            .regex(/^\d{1,12}(\.\d{1,2})?$/)
-            .optional(),
-          reason: z.string().trim().max(200).optional(),
-          /** Held by the form for one attempt, so a retry cannot pay twice. */
-          intentKey: z.string().min(8).max(64),
-        })
-        .strict(),
-    )
-    .mutation(async ({ ctx, input }) =>
-      startRefund(await requireUsername(ctx.privyUserId), {
-        paymentId: input.paymentId,
-        amountMinor: input.amount ? toMinor(input.amount) : undefined,
-        reason: input.reason,
-        intentKey: input.intentKey,
-      }).catch(mapError),
-    ),
 
   public: publicProcedure
     .input(z.object({ token: invoiceToken }).strict())

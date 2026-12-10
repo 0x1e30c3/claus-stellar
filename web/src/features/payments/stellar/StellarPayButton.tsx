@@ -1,20 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { post } from "@/features/payments/PayPalButton";
+import { post } from "@/features/payments/post";
 import { type StellarNetwork, txUrl } from "@/features/stellar/explorer";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/react";
 import { connectWallet, signXdr, txHash } from "./wallet";
 
-// The second rail: USDC on Stellar, through claus_router. The payer
+// Paying: USDC on Stellar, through claus_router. The payer
 // connects their own wallet, the server builds the `pay` transaction for
 // what is still owed, the wallet signs it, and the server sends it and reads
 // the result back from the chain. The contract divides the money on arrival
 // — tax, pots, platform fee — before the merchant ever holds it.
 //
-// It renders nothing for a merchant who has not turned the rail on, so a
-// page can always place it under the PayPal button.
+// It is the only way to pay, so for a merchant who has not turned the rail
+// on it says so instead of rendering a button that cannot work.
 
 export type StellarOrder = {
   paymentId: string;
@@ -99,7 +99,16 @@ export function StellarPayButton({
     network: StellarNetwork;
   } | null>(null);
 
-  if (!rail.data?.enabled || !rail.data.network) return null;
+  if (rail.isLoading) return null;
+  // The only rail, so a merchant who has not turned it on is said, not hidden:
+  // an empty space where the button should be reads as a broken page.
+  if (!rail.data?.enabled || !rail.data.network)
+    return (
+      <p className="rounded-xl border border-current/15 p-4 text-sm">
+        @{username} does not take payments yet. They turn on USDC payments from
+        their dashboard.
+      </p>
+    );
   const network = rail.data.network;
 
   const pay = async () => {

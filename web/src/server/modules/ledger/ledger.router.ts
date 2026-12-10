@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { DEFAULT_CURRENCY, toMinor } from "../../../features/invoices/money";
-import { probePayoutsAccess } from "../../lib/paypal";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { mapGuardianError } from "../guardian/guardian.router";
 import { proposePayout } from "../guardian/guardian.service";
@@ -178,18 +177,6 @@ export const ledgerRouter = createTRPCRouter({
   ),
 
   /**
-   * Whether PayPal will actually let this account send money, asked of
-   * PayPal rather than assumed from a flag. The release dialog says so
-   * before the owner presses the button, not after.
-   */
-  payoutsAccess: protectedProcedure.query(() =>
-    probePayoutsAccess().catch((error: unknown) => ({
-      state: "unknown" as const,
-      reason: error instanceof Error ? error.message : String(error),
-    })),
-  ),
-
-  /**
    * Asks to send what is owed. This writes a proposal and lets the Guardian
    * decide it — the owner's own button takes the same road the agents will.
    */
@@ -197,7 +184,13 @@ export const ledgerRouter = createTRPCRouter({
     .input(
       z.object({
         amount: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/),
-        destination: z.string().trim().email().max(200),
+        destination: z
+          .string()
+          .trim()
+          .regex(
+            /^G[A-Z2-7]{55}$/,
+            "Release to a Stellar address (G…, 56 characters).",
+          ),
         /** Held by the form for one attempt, so a retry cannot pay twice. */
         intentKey: z.string().min(8).max(64),
       }),

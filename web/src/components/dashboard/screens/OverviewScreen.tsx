@@ -83,7 +83,7 @@ export function OverviewScreen({ username }: { username: string }) {
           {!data || data.accounts.length === 0 ? (
             <EmptyState title="No entries yet">
               The first payment you take writes the first lines here: cash in,
-              PayPal&rsquo;s fee out, the rest owed onward to you.
+              the split taken out, the rest owed onward to you.
             </EmptyState>
           ) : (
             <Ledger className="border-0 border-t border-(--dash-line-solid)">
@@ -110,7 +110,7 @@ export function OverviewScreen({ username }: { username: string }) {
 
         <Panel
           title="Recent payments"
-          hint="What PayPal confirmed, and what it kept."
+          hint="What the chain confirmed, in USDC."
         >
           {!data || data.payments.length === 0 ? (
             <EmptyState

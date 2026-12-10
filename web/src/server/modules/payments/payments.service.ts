@@ -11,82 +11,25 @@ import type { Allocation } from "../../../features/split/evaluate";
 import { MAX_QUANTITY } from "../../../features/storefront/config";
 import { newId } from "../../../lib/ids";
 import { getDb, invoices, payments } from "../../db/client";
-import * as paypal from "../../lib/paypal";
-import { createInvoice, publicInvoice } from "../invoices/invoices.service";
+import { createInvoice } from "../invoices/invoices.service";
 import { account, type Posting, post } from "../ledger/ledger.service";
 import { settleCapture } from "../ledger/settlement.service";
 import { enqueue } from "../outbox/outbox.service";
 import { topics } from "../outbox/topics";
 import { resolveLink } from "../paymentLinks/paymentLinks.service";
 import { publishedProduct } from "../storefront/storefront.service";
-import { applyInvoicePayment, appOrigin } from "./applyPayment";
+import { applyInvoicePayment } from "./applyPayment";
 import {
   InvoiceNotPayableError,
   PaymentNotFoundError,
 } from "./payments.errors";
 import { capturedTotal, refundedForInvoice, settledForInvoice } from "./totals";
 
-// A payment lives in three steps: an order the payer approves, a capture
-// PayPal confirms, and a posting that moves the money in our ledger. Only
-// the last step is allowed to change what anyone is owed, and it is keyed by
-// the capture id, so the capture route and the webhook may both run it.
-
-/** Starts a PayPal order for what is still due on this invoice. */
-export async function startPaypalOrder(invoiceToken: string): Promise<{
-  paymentId: string;
-  orderId: string;
-  approveUrl: string | null;
-  amountMinor: string;
-  currency: string;
-}> {
-  const invoice = await publicInvoice(invoiceToken);
-  if (!invoice) throw new PaymentNotFoundError("No such invoice.");
-  if (invoice.status !== "pending")
-    throw new InvoiceNotPayableError(
-      `This invoice is already ${invoice.status}.`,
-    );
-  const due = BigInt(invoice.totalMinor) - BigInt(invoice.paidMinor);
-  if (due <= 0n)
-    throw new InvoiceNotPayableError("Nothing is left to pay on this invoice.");
-
-  const paymentId = newId();
-  const order = await paypal.createOrder({
-    paymentId,
-    amountMinor: due,
-    currency: invoice.currency,
-    description: invoice.notes || `Invoice ${invoice.number}`,
-    invoiceNumber: invoice.number,
-    returnUrl: `${appOrigin()}/i/${invoice.token}?paid=1`,
-    cancelUrl: `${appOrigin()}/i/${invoice.token}`,
-  });
-  await getDb().insert(payments).values({
-    id: paymentId,
-    invoiceId: invoice.id,
-    owner: invoice.username,
-    provider: "paypal",
-    orderId: order.orderId,
-    status: "created",
-    amountMinor: due.toString(),
-    currency: invoice.currency,
-  });
-  return {
-    paymentId,
-    orderId: order.orderId,
-    approveUrl: order.approveUrl,
-    amountMinor: due.toString(),
-    currency: invoice.currency,
-  };
-}
-
-/**
- * Paying a payment link. A link is not a bill, so one is written the moment
- * someone decides to pay: the invoice carries the amount, the link that
- * produced it, and from there it is an ordinary payment.
- */
-export async function startLinkOrder(input: LinkOrderInput) {
-  const invoice = await linkInvoice(input);
-  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
-}
+// A payment arrives on Stellar: the payer's wallet signs `claus_router.pay`
+// (or funds a Trustless Work escrow), the chain confirms it, and the posting
+// here moves the money in our ledger. Only that last step may change what
+// anyone is owed, and it is keyed by the transaction, so the browser's
+// submit, the confirm retry and the event watcher may all run it.
 
 export type LinkOrderInput = {
   owner: string;
@@ -136,16 +79,6 @@ export async function linkInvoice(input: LinkOrderInput) {
     reference: `link:${link.slug}`,
   });
   return invoice;
-}
-
-/**
- * Paying for one item on a storefront. Like a payment link, the invoice is
- * written at the moment someone decides to pay, so a storefront sale settles
- * down exactly the same path as everything else.
- */
-export async function startStorefrontOrder(input: StorefrontOrderInput) {
-  const { invoice } = await storefrontInvoice(input);
-  return { ...(await startPaypalOrder(invoice.token)), token: invoice.token };
 }
 
 export type StorefrontOrderInput = {
@@ -238,14 +171,6 @@ export async function storefrontInvoice(input: StorefrontOrderInput) {
   return { invoice, storefront, product };
 }
 
-/** Captures an approved order and records the result. */
-export async function capturePaypalOrder(orderId: string) {
-  const row = await paymentByOrder(orderId);
-  if (!row) throw new PaymentNotFoundError("No such order.");
-  const capture = await paypal.captureOrder(orderId);
-  return recordCapture(capture);
-}
-
 export async function paymentByOrder(orderId: string) {
   const [row] = await getDb()
     .select()
@@ -256,29 +181,32 @@ export async function paymentByOrder(orderId: string) {
 }
 
 /**
- * What any rail hands the one writer. PayPal's capture is the original
- * shape; the Stellar rail adds which rail it was and the split the contract
- * already made, so the books mirror the chain instead of re-deciding it.
+ * What a rail hands the one writer: a confirmed payment, read back from the
+ * chain, with the split the contract already made so the books mirror it
+ * instead of re-deciding it.
  */
-export type CaptureInput = paypal.Capture & {
-  provider?: "paypal" | "stellar" | "escrow";
-  /** The split as it already happened, in cents (Stellar). */
+export type CaptureInput = {
+  provider: "stellar" | "escrow";
+  /** `stellar:<tx hash>` or `escrow:<contract id>`: the ledger's idempotency key. */
+  captureId: string;
+  orderId: string | null;
+  paymentId: string | null;
+  status: "COMPLETED" | "PENDING";
+  grossMinor: bigint;
+  /** Network fees are paid by the payer in XLM, so this is 0 on Stellar. */
+  feeMinor: bigint;
+  currency: string;
+  /** The split as it already happened, in cents. */
   allocations?: Allocation[];
 };
 
 const cashAccount = (provider: CaptureInput["provider"]) =>
-  provider === "stellar"
-    ? account.stellarUsdc()
-    : provider === "escrow"
-      ? account.stellarEscrow()
-      : account.paypalCash();
+  provider === "escrow" ? account.stellarEscrow() : account.stellarUsdc();
 
 const captureMemo = (capture: CaptureInput) =>
-  capture.provider === "stellar"
-    ? `Stellar tx ${capture.captureId.replace(/^stellar:/, "")}`
-    : capture.provider === "escrow"
-      ? `Trustless Work escrow ${capture.captureId.replace(/^escrow:/, "")}`
-      : `PayPal capture ${capture.captureId}`;
+  capture.provider === "escrow"
+    ? `Trustless Work escrow ${capture.captureId.replace(/^escrow:/, "")}`
+    : `Stellar tx ${capture.captureId.replace(/^stellar:/, "")}`;
 
 /**
  * The money path's only writer. Posts the capture to the ledger, marks the
@@ -305,8 +233,8 @@ export async function recordCapture(capture: CaptureInput): Promise<{
     );
 
   const net = capture.grossMinor - capture.feeMinor;
-  // The payer's money lands at PayPal minus their fee; the gross becomes a
-  // liability towards the merchant until it is split and paid out.
+  // The payer's USDC lands in the contract (or the escrow); the gross becomes
+  // a liability towards the merchant until it is split and withdrawn.
   const { posted } = await post(
     {
       id: `capture:${capture.captureId}`,

@@ -37,10 +37,12 @@ import {
 } from "./stellar.errors";
 import {
   completeActivation,
+  completePayout,
   completeRefund,
   completeVault,
   completeWithdraw,
   prepareActivation,
+  preparePayout,
   prepareRefund,
   prepareVault,
   prepareWithdraw,
@@ -145,6 +147,21 @@ export const stellarRouter = createTRPCRouter({
     .input(signed)
     .mutation(async ({ ctx, input }) =>
       speak(async () => completeWithdraw(await owner(ctx), input.signedXdr)),
+    ),
+
+  /** A release waiting for the owner's signature: its withdrawal, unsigned. */
+  preparePayout: protectedProcedure
+    .input(z.object({ payoutId: z.string().min(4).max(64) }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => preparePayout(await owner(ctx), input.payoutId)),
+    ),
+
+  completePayout: protectedProcedure
+    .input(signed.extend({ payoutId: z.string().min(4).max(64) }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () =>
+        completePayout(await owner(ctx), input.payoutId, input.signedXdr),
+      ),
     ),
 
   prepareVault: protectedProcedure

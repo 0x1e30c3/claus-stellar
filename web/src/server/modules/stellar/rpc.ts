@@ -21,8 +21,8 @@ import {
 } from "./stellar.errors";
 
 // Everything that talks to the network, in one file, so the tests can stub
-// exactly this and run the rest of the rail for real — the way
-// `moneyPath.test.ts` stubs only `server/lib/paypal.ts`.
+// exactly this and run the rest of the rail — verification, the ledger,
+// idempotency, the invoice — for real.
 
 let cached: { url: string; server: rpc.Server } | null = null;
 

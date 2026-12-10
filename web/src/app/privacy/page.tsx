@@ -36,14 +36,15 @@ export default function PrivacyPage() {
           server.
         </p>
         <p className="text-[15px] leading-relaxed text-ed-cream/75">
-          Processors in use: Privy for login, PayPal for payments, a Postgres
-          database for application data, and Resend for email notifications if
-          you turn them on. Card details never reach us — the payer enters them
-          at PayPal.
+          Services in use: Privy for login, the Stellar network for payments (a
+          public ledger: a payment&rsquo;s addresses and amount are visible to
+          anyone), a Postgres database for application data, and Resend for
+          email notifications if you turn them on. We never hold a key to your
+          wallet — every payment is signed in the payer&rsquo;s own wallet.
         </p>
         <p className="text-[15px] leading-relaxed text-ed-cream/75">
           This policy will be expanded before anyone is charged real money.
-          Today {APP_NAME} runs against the PayPal sandbox.
+          Today {APP_NAME} runs on the Stellar testnet.
         </p>
       </main>
       {/* A landmark of its own: on the landing this bar sits inside the

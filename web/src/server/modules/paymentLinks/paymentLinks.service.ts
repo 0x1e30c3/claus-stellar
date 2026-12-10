@@ -19,7 +19,7 @@ import type {
   UpdateLinkInput,
 } from "./paymentLinks.schema";
 
-/** Single currency for now; PayPal-era money is priced per account. */
+/** Settled in USDC, so links are priced in USD (1 USDC = 1 USD). */
 const DEFAULT_CURRENCY = "USD";
 
 const toOutput = (row: PaymentLinkRow): LinkOutput => ({

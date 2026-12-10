@@ -24,7 +24,7 @@ const e = (
 
 /** $100 taken, $1 fee, split 25% to tax. */
 const capture = (day: string, owner = "lana"): Entry[] => [
-  e(day, "payment.captured", "paypal_cash", 9_900n, 0n),
+  e(day, "payment.captured", "stellar_usdc", 9_900n, 0n),
   e(day, "payment.captured", "psp_fee", 100n, 0n),
   e(day, "payment.captured", `in_flight:${owner}`, 0n, 10_000n),
   e(day, "settlement", `in_flight:${owner}`, 10_000n, 0n),
@@ -53,10 +53,10 @@ describe("settlement report", () => {
       // $40 back, no fee returned: the pots give it up in proportion.
       e("2026-11-02", "refund", "tax_reserve:lana", 1_000n, 0n),
       e("2026-11-02", "refund", "merchant_payable:lana", 3_000n, 0n),
-      e("2026-11-02", "refund", "paypal_cash", 0n, 4_000n),
+      e("2026-11-02", "refund", "stellar_usdc", 0n, 4_000n),
       // $45 released for real.
       e("2026-11-03", "payout", "merchant_payable:lana", 4_500n, 0n),
-      e("2026-11-03", "payout", "paypal_cash", 0n, 4_500n),
+      e("2026-11-03", "payout", "stellar_usdc", 0n, 4_500n),
     ];
     const report = settlementReport(entries, {
       from: "2026-11-01",
@@ -81,7 +81,7 @@ describe("settlement report", () => {
     const entries: Entry[] = [
       ...capture("2026-11-01"),
       e("2026-11-01", "payout.simulated", "merchant_payable:lana", 7_500n, 0n),
-      e("2026-11-01", "payout.simulated", "paypal_cash", 0n, 7_500n),
+      e("2026-11-01", "payout.simulated", "stellar_usdc", 0n, 7_500n),
     ];
     const report = settlementReport(entries, {
       from: "2026-11-01",
@@ -97,7 +97,7 @@ describe("settlement report", () => {
     // here explains it. Showing the difference is the whole point.
     const entries: Entry[] = [
       ...capture("2026-11-01"),
-      e("2026-11-01", "mystery", "paypal_cash", 500n, 0n),
+      e("2026-11-01", "mystery", "stellar_usdc", 500n, 0n),
       e("2026-11-01", "mystery", "external", 0n, 500n),
     ];
     const report = settlementReport(entries, {

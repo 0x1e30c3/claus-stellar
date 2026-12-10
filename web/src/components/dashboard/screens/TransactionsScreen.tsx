@@ -92,8 +92,8 @@ export function TransactionsScreen() {
         </div>
       ) : rows.length === 0 ? (
         <EmptyState title="No postings yet">
-          The first payment you take writes the first lines here: cash in,
-          PayPal&rsquo;s fee out, the rest owed onward to you.
+          The first payment you take writes the first lines here: cash in, the
+          split taken out, the rest owed onward to you.
         </EmptyState>
       ) : (
         <>

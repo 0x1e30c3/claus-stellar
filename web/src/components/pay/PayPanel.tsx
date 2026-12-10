@@ -7,7 +7,7 @@ import {
 } from "@/features/payments/stellar/StellarPayButton";
 import { postToParent } from "../../features/embed/bridge";
 import { toDecimal } from "../../features/invoices/money";
-import { PayPalButton, post } from "../../features/payments/PayPalButton";
+import { post } from "../../features/payments/post";
 import { trpc } from "../../trpc/react";
 import { Card } from "../ui/card";
 import { Input } from "../ui/input";
@@ -96,39 +96,12 @@ export function PayPanel({
               />
             </label>
           ) : null}
-          <PayPalButton
-            currency={link.data.currency}
-            disabled={!payable}
-            // A fixed-price link can name its amount; an open one cannot
-            // until the payer has typed one, and a button that promises a
-            // figure it does not have is worse than a plain one.
-            // A greyed button with no reason beside it, next to a field
-            // showing a placeholder that looks filled, is a dead end. Say
-            // what is missing.
-            label={
-              !payable && openAmount
-                ? "Enter an amount"
-                : fixed
-                  ? `Pay ${fixed}`
-                  : "Pay"
-            }
-            createOrder={async () =>
-              (
-                await post("/api/payments/paypal/links", {
-                  owner: username,
-                  slug: link.data?.slug,
-                  amount: openAmount ? amount.trim() : undefined,
-                })
-              ).orderId as string
-            }
-            onPaid={() => {
-              setPaid(true);
-              if (embed) postToParent({ type: "claus:paid", invoice: "" });
-            }}
-          />
           <StellarPayButton
             username={username}
             disabled={!payable}
+            // A fixed-price link can name its amount; an open one cannot until
+            // the payer has typed one. A greyed button with no reason beside
+            // it is a dead end, so say what is missing.
             label={
               !payable && openAmount
                 ? "Enter an amount"

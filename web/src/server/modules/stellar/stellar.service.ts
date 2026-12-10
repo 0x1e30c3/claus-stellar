@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, like, sql } from "drizzle-orm";
 import type { Allocation } from "../../../features/split/evaluate";
 import {
   type ChainAllocation,
@@ -30,6 +30,7 @@ import {
   auditLog,
   getDb,
   isUniqueViolation,
+  ledgerEntries,
   payments,
   payouts,
   refunds,
@@ -395,7 +396,7 @@ export async function submitStellarPayment(
   signedXdr: string,
 ) {
   const row = await paymentRow(paymentId);
-  if (!row || row.provider !== "stellar")
+  if (row?.provider !== "stellar")
     throw new PaymentNotFoundError("No such Stellar payment.");
   if (row.status === "captured") return confirmedResult(row.id);
   const merchant = await activation(row.owner);
@@ -613,30 +614,74 @@ async function applyWithdrawn(
       { account: account.stellarUsdc(), creditMinor: cents },
     ],
   );
+  await settlePayoutRow(owner, hash, event, cents);
+  return { posted, owner, cents };
+}
+
+/**
+ * The payouts row for a withdrawal. A release decided earlier (by the owner
+ * or an approved proposal) waits as `pending` for exactly this: same owner,
+ * same address, same amount, out of what is theirs. The oldest such row is
+ * the one carried out. A withdrawal nobody released first gets a row of its
+ * own. Either road, whoever reads the event first — the browser or the
+ * watcher — one transaction makes one paid row.
+ */
+async function settlePayoutRow(
+  owner: string,
+  hash: string,
+  event: WithdrawnEvent,
+  cents: bigint,
+) {
+  const db = getDb();
+  const [done] = await db
+    .select()
+    .from(payouts)
+    .where(eq(payouts.txHash, hash))
+    .limit(1);
+  if (done) return;
+  if (event.target === "merchant_payable") {
+    const [waiting] = await db
+      .select()
+      .from(payouts)
+      .where(
+        and(
+          eq(payouts.owner, owner),
+          eq(payouts.status, "pending"),
+          eq(payouts.destination, event.to),
+          eq(payouts.amountMinor, cents.toString()),
+        ),
+      )
+      .orderBy(asc(payouts.createdAt))
+      .limit(1);
+    if (waiting) {
+      await db
+        .update(payouts)
+        .set({ status: "paid", txHash: hash, updatedAt: new Date() })
+        .where(and(eq(payouts.id, waiting.id), eq(payouts.status, "pending")));
+      return;
+    }
+  }
   try {
-    await getDb()
-      .insert(payouts)
-      .values({
-        id: newId(),
-        owner,
-        senderBatchId: `stellar:${hash}`,
-        destination: event.to,
-        amountMinor: cents.toString(),
-        currency: "USD",
-        status: "paid",
-        rail: "stellar",
-        txHash: hash,
-      });
+    await db.insert(payouts).values({
+      id: newId(),
+      owner,
+      senderBatchId: `stellar:${hash}`,
+      destination: event.to,
+      amountMinor: cents.toString(),
+      currency: "USD",
+      status: "paid",
+      rail: "stellar",
+      txHash: hash,
+    });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
   }
-  return { posted, owner, cents };
 }
 
 /** Money went back to a payer, out of the pots the contract says it came from. */
 async function applyRefunded(hash: string, event: RefundedEvent) {
   const payment = await paymentRow(event.paymentId);
-  if (!payment || payment.provider !== "stellar" || !payment.captureId)
+  if (payment?.provider !== "stellar" || !payment.captureId)
     throw new ChainMismatchError(
       `Refund of ${event.paymentId}, which is not one of ours.`,
     );
@@ -831,7 +876,25 @@ export async function reconcile() {
     routerUsdc(),
     chainPlatformBalance(),
   ]);
-  const ledger = await balance(account.stellarUsdc());
+  // A demo account's sample payment is posted like a real one so its
+  // screens have something to show, but it never touched the contract; it
+  // is left out here (`capture:stellar:demo-…`) or every real merchant would
+  // see a difference that is not there.
+  const [[demo], total] = await Promise.all([
+    getDb()
+      .select({
+        net: sql<string>`coalesce(sum(${ledgerEntries.debitMinor} - ${ledgerEntries.creditMinor}), 0)`,
+      })
+      .from(ledgerEntries)
+      .where(
+        and(
+          eq(ledgerEntries.account, account.stellarUsdc()),
+          like(ledgerEntries.txnId, "capture:stellar:demo-%"),
+        ),
+      ),
+    balance(account.stellarUsdc()),
+  ]);
+  const ledger = total - BigInt(demo?.net ?? "0");
   const chainMinor = unitsToCents(held - (held % 100_000n));
   return {
     chainMinor: chainMinor.toString(),
@@ -892,6 +955,59 @@ async function sendOwners(owner: string, signedXdr: string, fn: string) {
     );
   const hash = await submit(signedXdr);
   return { hash, events: await confirmedEvents(hash), call };
+}
+
+/** The withdrawal a pending release waits for, for the owner's wallet to sign. */
+export async function preparePayout(owner: string, payoutId: string) {
+  const [row] = await getDb()
+    .select()
+    .from(payouts)
+    .where(and(eq(payouts.id, payoutId), eq(payouts.owner, owner)))
+    .limit(1);
+  if (row?.status !== "pending")
+    throw new PaymentNotFoundError("No release of yours is waiting for that.");
+  return prepareWithdraw(owner, {
+    target: "merchant_payable",
+    amountMinor: BigInt(row.amountMinor),
+    to: row.destination,
+  });
+}
+
+/**
+ * Sends the signed withdrawal for a pending release, after checking it is
+ * that release — what is yours, to that address, that amount — and reads it
+ * back. The release becomes `paid` when the event is mirrored.
+ */
+export async function completePayout(
+  owner: string,
+  payoutId: string,
+  signedXdr: string,
+) {
+  const [row] = await getDb()
+    .select()
+    .from(payouts)
+    .where(and(eq(payouts.id, payoutId), eq(payouts.owner, owner)))
+    .limit(1);
+  if (row?.status !== "pending")
+    throw new PaymentNotFoundError("No release of yours is waiting for that.");
+  const call = decodeCall(signedXdr);
+  const [, target, to, units] = call.args as [string, unknown, string, bigint];
+  if (
+    !Array.isArray(target) ||
+    target[0] !== "Payable" ||
+    to !== row.destination ||
+    units !== centsToUnits(BigInt(row.amountMinor))
+  )
+    throw new ChainMismatchError(
+      "That withdrawal is not the release that was approved.",
+    );
+  const result = await completeWithdraw(owner, signedXdr);
+  const [after] = await getDb()
+    .select()
+    .from(payouts)
+    .where(eq(payouts.id, row.id))
+    .limit(1);
+  return { ...result, status: after?.status ?? "pending" };
 }
 
 export async function completeWithdraw(owner: string, signedXdr: string) {

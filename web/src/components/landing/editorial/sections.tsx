@@ -34,12 +34,13 @@ export function Hero() {
       <div className="relative border-t border-ed-cream/15 px-6 pt-8 pb-10 md:px-10 lg:pl-[260px]">
         <Star className="top-0 left-0" />
         <p className="max-w-md text-[15px] leading-relaxed text-ed-cream/85">
-          A payment arrives through PayPal and posts itself — debited, credited,
-          balanced, once. Agents propose what should happen next; a rule engine,
-          not a model, decides whether it happens at all.
+          A USDC payment arrives on Stellar, splits itself in a Soroban contract
+          and posts itself — debited, credited, balanced, once. Agents propose
+          what should happen next; a rule engine, not a model, decides whether
+          it happens at all.
         </p>
         <p className={cn(mono, "mt-8 text-ed-cream/50")}>
-          PayPal AI Hackathon 2026 · Sandbox · Built in the open
+          Build Your Bridge · Stellar testnet · Built in the open
         </p>
       </div>
     </section>
@@ -117,8 +118,7 @@ const KINDS: { label: string; tagline: string; rule: string; href: string }[] =
 
 /** What a capture actually writes — the example is the code's own arithmetic. */
 const ENTRIES: { account: string; debit?: string; credit?: string }[] = [
-  { account: "paypal_cash", debit: "145.00" },
-  { account: "psp_fee", debit: "5.00" },
+  { account: "stellar_usdc", debit: "150.00" },
   { account: "in_flight:acme", credit: "150.00" },
 ];
 
@@ -173,9 +173,9 @@ export function Ways() {
         <Reveal>
           <p className={cn(mono, "text-ed-cream/45")}>What a payment writes</p>
           <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ed-cream/80">
-            Nothing here is a mock-up. One sandbox capture of $150.00, with
-            PayPal keeping $5.00, posts these three lines and no others. The
-            debits equal the credits, or the write never happens.
+            Nothing here is a mock-up. One testnet payment of 150.00 USDC, read
+            back from the chain, posts these two lines and no others. The debits
+            equal the credits, or the write never happens.
           </p>
         </Reveal>
         <Reveal delay={0.15}>
@@ -414,8 +414,8 @@ const TERMS: { title: string; body: string; note: string }[] = [
   },
   {
     title: "And the part\nthat is not built.",
-    body: "Sending a payout needs a permission PayPal grants per account. Until it is granted, a release is recorded as simulated and labelled as such on every screen it appears on — never as money that moved.",
-    note: "A payout goes to a PayPal account, identified by its email. It is not a transfer to a bank: moving a balance to a local account is a step the recipient takes inside PayPal, and this does not pretend otherwise. The money here is sandbox money.",
+    body: "Cashing out to a bank. The off-ramp partner's sandbox has no Stellar USDC route yet, so a cash-out is quoted at a real Reflector rate and recorded as simulated — labelled as such on every screen it appears on, never as money that moved.",
+    note: "A release goes to a Stellar address and is signed in the merchant's own wallet; the server holds no key that could send it. Moving USDC on to a bank is the part that is simulated, and nothing pretends otherwise.",
   },
 ];
 
@@ -460,15 +460,15 @@ export function Terms() {
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Is this real money?",
-    a: "No. Claus runs against the PayPal sandbox with test accounts, built for the PayPal AI Hackathon 2026.",
+    a: "No. Claus runs on the Stellar testnet with test USDC, built for Build Your Bridge.",
   },
   {
     q: "What can an agent actually do?",
     a: "Write a proposal. That is the whole list. A deterministic engine decides whether it runs, and an approval is tied to the hash of the exact proposal it approved.",
   },
   {
-    q: "What if PayPal sends the same event twice?",
-    a: "Nothing happens twice. The event is stored under its own id, and the ledger refuses a second posting of the same capture. A redelivery is answered 200 and dropped.",
+    q: "What if the same payment is reported twice?",
+    a: "Nothing happens twice. The browser and the watcher both report a payment, and the ledger posts it under the transaction's own hash, so the second report finds it already there and writes nothing.",
   },
   {
     q: "Where do the numbers in a report come from?",
@@ -480,7 +480,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can it pay out to my bank account?",
-    a: "No. A release sends to a PayPal account, identified by its email address. Getting that balance into a local bank is a step you take inside PayPal, and there is no bank integration here pretending otherwise. Until PayPal grants the payouts permission on the account, a release is recorded as simulated and labelled that way everywhere it shows.",
+    a: "Not for real yet. A release goes to a Stellar address in USDC, signed by your own wallet. The bank cash-out is shown with a live exchange rate and recorded as simulated, labelled that way everywhere it shows, because the partner's sandbox has no route for it.",
   },
   {
     q: "What happens when a payment is refunded?",
@@ -564,7 +564,7 @@ export function FooterBar() {
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-4 border-t border-ed-cream/15 bg-black/60 px-6 py-5 text-ed-cream md:px-10 lg:px-14">
       <p className={cn(mono, "text-ed-cream/60")}>
-        Claus · PayPal AI Hackathon 2026
+        Claus · Build Your Bridge 2026
       </p>
       <div className={cn(mono, "flex gap-6 text-ed-cream/60")}>
         <Link href="/developers" className="hover:text-ed-cream">

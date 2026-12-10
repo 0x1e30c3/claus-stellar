@@ -14,6 +14,7 @@ import { FX_CURRENCIES, type FxCurrency } from "@/features/stellar/fx";
 import { trpc } from "@/trpc/react";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
 import { Cell, EmptyState, ErrorNote, Ledger, Money, Panel } from "./kit";
+import { useSignPayout } from "./ReleaseDialog";
 
 // The merchant's side of the Stellar rail. Turning it on is signing your own
 // split rules onto claus_router; from then on a USDC payment is divided by
@@ -62,12 +63,12 @@ export function StellarPanel() {
     return (
       <Panel
         title="USDC on Stellar"
-        hint="A second rail, split on arrival by a Soroban contract."
+        hint="How you get paid: USDC, split on arrival by a Soroban contract."
       >
         <EmptyState title="Not set up on this deployment">
           Set <code>CLAUS_ROUTER_CONTRACT_ID</code> and{" "}
-          <code>STELLAR_READ_ACCOUNT</code> to turn the Stellar rail on. PayPal
-          is unaffected.
+          <code>STELLAR_READ_ACCOUNT</code> to turn payments on. Until then
+          invoices can be sent and marked paid by hand, but nobody can pay one.
         </EmptyState>
       </Panel>
     );
@@ -279,6 +280,7 @@ function Active({
             )}
           </p>
           <Actions network={network} address={address} pots={b.pots} />
+          <PendingReleases />
           <Escrows network={network} address={address} />
         </>
       ) : null}
@@ -869,5 +871,57 @@ function ToBank({
         ) : null}
       </div>
     </form>
+  );
+}
+
+/**
+ * Releases the Guardian has approved — the owner's own, or an agent's — that
+ * wait for the one thing the server cannot do: the owner's signature on the
+ * withdrawal. Until then nothing has moved.
+ */
+function PendingReleases() {
+  const list = trpc.ledger.payouts.useQuery(undefined, { retry: false });
+  const sign = useSignPayout();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rows = (list.data ?? []).filter((p) => p.status === "pending");
+  if (rows.length === 0) return null;
+  const go = async (id: string) => {
+    setBusy(id);
+    setError(null);
+    try {
+      await sign(id);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="grid gap-3 border-t border-(--dash-line) p-5">
+      <p className={label}>Releases waiting for your signature</p>
+      <ul className="grid gap-2">
+        {rows.map((p) => (
+          <li
+            key={p.id}
+            className="flex flex-wrap items-center justify-between gap-3 text-sm"
+          >
+            <span>
+              <Money minor={p.amountMinor} /> to{" "}
+              <span className="font-mono">{short(p.destination)}</span>
+            </span>
+            <button
+              type="button"
+              className={dashButtonPrimary}
+              disabled={busy !== null}
+              onClick={() => go(p.id)}
+            >
+              {busy === p.id ? "Waiting for your wallet…" : "Sign and send"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+    </div>
   );
 }

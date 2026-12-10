@@ -62,12 +62,13 @@ const order = {
 };
 
 describe("StellarPayButton", () => {
-  it("renders nothing for a merchant who does not take USDC", () => {
+  it("says so, with no button, for a merchant who does not take payments yet", () => {
+    // USDC is the only rail: an empty space where the button was would be a
+    // dead end with no reason given.
     rail.data = { enabled: false, network: null };
-    const { container } = render(
-      <StellarPayButton username="shop" start={async () => order} />,
-    );
-    expect(container.innerHTML).toBe("");
+    render(<StellarPayButton username="shop" start={async () => order} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/@shop does not take payments yet/)).toBeTruthy();
   });
 
   it("connects, starts for that address, signs what the server built, and submits it", async () => {

@@ -1,13 +1,10 @@
 import "server-only";
 import type { Allocation } from "../../../features/split/evaluate";
-import { getCapture, getRefund } from "../../lib/paypal";
 import { settleCapture } from "../ledger/settlement.service";
-import { recordCapture } from "../payments/payments.service";
-import { recordRefund } from "../payments/refunds.service";
 import { topics } from "./topics";
 
 // One handler per topic. A handler must be safe to run again: the worker
-// retries after a crash, and a provider may deliver the same event twice.
+// retries after a crash, and the same work may be queued twice.
 
 export type Handler = (payload: Record<string, unknown>) => Promise<unknown>;
 
@@ -32,18 +29,6 @@ function chainAllocations(value: unknown): Allocation[] | undefined {
 }
 
 export const handlers: Record<string, Handler> = {
-  // The webhook body is only a hint: the authoritative amounts come from the
-  // capture itself, so a forged or stale body cannot move money.
-  [topics.captureCompleted]: async (payload) =>
-    recordCapture(await getCapture(str(payload, "captureId"))),
-
-  // Same rule as a capture: PayPal's own record of the refund is the only
-  // thing trusted for the amounts.
-  [topics.refundCompleted]: async (payload) =>
-    recordRefund(await getRefund(str(payload, "refundId")), {
-      source: "paypal",
-    }),
-
   // Settling again is harmless: the posting id comes from the capture.
   [topics.settleCapture]: async (payload) =>
     settleCapture({

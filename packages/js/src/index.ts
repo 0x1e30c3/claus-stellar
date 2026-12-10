@@ -29,12 +29,12 @@ export type Checkout = {
    * How it can be paid. The hosted page at `url` already offers every rail
    * listed, so nothing about the redirect changes.
    */
-  rails: Array<"paypal" | "stellar">;
+  rails: Array<"stellar">;
   /** Set when the merchant takes USDC on Stellar through claus_router. */
   stellar: { network: StellarNetwork; contract_id: string } | null;
   /** Each captured payment, newest first. `tx_hash` is set for Stellar. */
   payments: Array<{
-    rail: "paypal" | "stellar" | "escrow";
+    rail: "stellar" | "escrow";
     reference: string;
     amount_minor: string;
     tx_hash: string | null;

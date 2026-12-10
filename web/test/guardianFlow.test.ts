@@ -20,7 +20,6 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
   beforeAll(async () => {
     temp = await createTestDb();
     process.env.DATABASE_URL = temp.url;
-    process.env.PAYPAL_PAYOUTS_ENABLED = "";
     db = await import("../src/server/db/client");
     guardian = await import("../src/server/modules/guardian/guardian.service");
     ledger = await import("../src/server/modules/ledger/ledger.service");
@@ -30,7 +29,7 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
     await ledger.post(
       { id: "capture:G1", kind: "payment.captured", owner: "shop" },
       [
-        { account: ledger.account.paypalCash(), debitMinor: 100_000n },
+        { account: ledger.account.stellarUsdc(), debitMinor: 100_000n },
         {
           account: ledger.account.merchantPayable("shop"),
           creditMinor: 100_000n,
@@ -44,13 +43,15 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
     await temp?.dispose();
   });
 
+  const DEST = "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU";
+
   const ask = (over: Partial<Record<string, string>> = {}) =>
     guardian.proposePayout({
       owner: "shop",
       payload: {
         amountMinor: "1000",
         currency: "USD",
-        destination: "shop@example.com",
+        destination: DEST,
         intentKey: "attempt-1",
         ...over,
       },
@@ -66,10 +67,14 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
 
     const sent = await payouts.listPayouts("shop");
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ status: "simulated", amountMinor: "1000" });
+    // Carried out means released: it waits for the owner's wallet to sign
+    // the withdrawal, and until then it is spoken for but not yet moved.
+    expect(sent[0]).toMatchObject({ status: "pending", amountMinor: "1000" });
+    expect(proposal.payoutId).toBe(sent[0].id);
     expect(await ledger.balance(ledger.account.merchantPayable("shop"))).toBe(
-      99_000n,
+      100_000n,
     );
+    expect(await payouts.payableMinor("shop")).toBe(99_000n);
 
     const trail = await guardian.auditTrail("shop");
     expect(trail.map((entry) => entry.action)).toEqual(
@@ -133,7 +138,7 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
     const amended = await guardian.amendProposal("shop", proposal.id, {
       amountMinor: "9000", // the digit that matters
       currency: "USD",
-      destination: "shop@example.com",
+      destination: DEST,
       intentKey: "amended",
     });
     expect(amended.hash).not.toBe(proposal.hash);
@@ -167,7 +172,7 @@ describe.skipIf(!available)("guardian (Postgres)", () => {
     await guardian.amendProposal("shop", proposal.id, {
       amountMinor: "9900",
       currency: "USD",
-      destination: "shop@example.com",
+      destination: DEST,
       intentKey: "raced",
     });
     await db

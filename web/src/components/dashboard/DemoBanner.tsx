@@ -24,7 +24,7 @@ export function DemoBanner() {
       </span>
       {" · "}
       Your own sandbox{username ? ` (@${username})` : ""}, filled with made-up
-      money. PayPal is in test mode, nothing is sent, and no email leaves.
+      money. Nothing touches the chain, and no email leaves.
     </p>
   );
 }

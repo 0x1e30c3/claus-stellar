@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Posting } from "../../../features/reconcile/match";
 import {
   type Entry,
@@ -54,9 +54,10 @@ export async function settlementFor(
 /**
  * The cash account's own movements, as a statement would see them.
  *
- * `paypal_cash` is the only account a bank or processor statement can be
- * put against: everything else in these books is a category this app made
- * up, and no outside statement knows about them.
+ * `stellar_usdc` (and `stellar_escrow`) are the only accounts an outside
+ * statement — the chain's own history of this merchant's transactions — can
+ * be put against: everything else in these books is a category this app
+ * made up, and nothing outside knows about them.
  */
 export async function cashPostings(
   owner: string,
@@ -79,7 +80,10 @@ export async function cashPostings(
     .where(
       and(
         eq(ledgerTxns.owner, owner),
-        eq(ledgerEntries.account, account.paypalCash()),
+        inArray(ledgerEntries.account, [
+          account.stellarUsdc(),
+          account.stellarEscrow(),
+        ]),
         gte(ledgerEntries.createdAt, from),
         lt(ledgerEntries.createdAt, to),
       ),

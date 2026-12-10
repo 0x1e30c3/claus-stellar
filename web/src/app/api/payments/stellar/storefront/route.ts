@@ -10,7 +10,7 @@ import {
 } from "../shared";
 
 // Buying one storefront item in USDC. The browser sends which item and how
-// many; the price is read from the stored item, as for PayPal.
+// many; the price is read from the stored item, never from the request.
 export const dynamic = "force-dynamic";
 
 const body = z

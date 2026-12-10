@@ -19,6 +19,7 @@ import {
   type ProposalRow,
   payouts,
   proposals,
+  stellarAccounts,
 } from "../../db/client";
 import { activeRules, replaceRules } from "../ledger/split.service";
 import { askOnTelegram } from "../notifications/telegram.service";
@@ -49,8 +50,12 @@ export type ProposalView = {
   model: string | null;
   expiresAt: string | null;
   createdAt: string;
-  /** Set when this call carried it out, so the UI can say which kind. */
+  /**
+   * Set when this call carried it out. On Stellar a carried-out payout is
+   * `pending` until the owner signs its withdrawal, which `payoutId` names.
+   */
   payoutStatus?: "pending" | "paid" | "failed" | "simulated";
+  payoutId?: string;
 };
 
 const toView = (row: ProposalRow): ProposalView => ({
@@ -138,7 +143,9 @@ async function payoutContext(
   destination: string,
 ): Promise<Context> {
   const db = getDb();
-  const settled = ["paid", "simulated"] as const;
+  // A release waiting for the owner's signature still counts against today:
+  // otherwise several could be queued past the daily limit and signed later.
+  const settled = ["paid", "simulated", "pending"] as const;
   const [[spent], [known], available] = await Promise.all([
     db
       .select({ total: sql<string>`coalesce(sum(${payouts.amountMinor}), 0)` })
@@ -156,16 +163,23 @@ async function payoutContext(
       .where(
         and(
           eq(payouts.owner, owner),
-          inArray(payouts.status, [...settled]),
+          // Known means actually paid before, not merely asked for.
+          eq(payouts.status, "paid"),
           sql`lower(${payouts.destination}) = ${destination.toLowerCase()}`,
         ),
       )
       .limit(1),
     payableMinor(owner),
   ]);
+  // The owner's own Stellar wallet is known by definition: they signed it in.
+  const [own] = await db
+    .select({ address: stellarAccounts.address })
+    .from(stellarAccounts)
+    .where(eq(stellarAccounts.owner, owner))
+    .limit(1);
   return {
     spentTodayMinor: BigInt(spent?.total ?? "0"),
-    knownRecipient: Boolean(known),
+    knownRecipient: Boolean(known) || own?.address === destination,
     availableMinor: available,
   };
 }
@@ -525,7 +539,11 @@ async function execute(row: ProposalRow): Promise<ProposalView> {
     .where(eq(proposals.id, row.id))
     .returning();
   await record(row.owner, row.id, "executed", "executor", done.detail);
-  return { ...toView(executed), payoutStatus: done.payoutStatus };
+  return {
+    ...toView(executed),
+    payoutStatus: done.payoutStatus,
+    payoutId: (done.detail.payoutId as string | undefined) ?? undefined,
+  };
 }
 
 /** An attempt already on the record, unless it was refused. */

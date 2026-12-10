@@ -36,24 +36,10 @@ services:
       # Dockerfile declares them as ARG.
       - key: NEXT_PUBLIC_PRIVY_APP_ID
         sync: false
-      - key: NEXT_PUBLIC_PAYPAL_CLIENT_ID
-        sync: false
       - key: PRIVY_APP_ID
         sync: false
       - key: PRIVY_APP_SECRET
         sync: false
-      - key: PAYPAL_ENV
-        value: sandbox
-      - key: PAYPAL_CLIENT_ID
-        sync: false
-      - key: PAYPAL_CLIENT_SECRET
-        sync: false
-      - key: PAYPAL_WEBHOOK_ID
-        sync: false
-      # Until Payouts is approved on the PayPal app, a release is recorded
-      # as `payout.simulated` and labelled as such.
-      - key: PAYPAL_PAYOUTS_ENABLED
-        value: "false"
       # The agents. Leave empty and they are off, and say so.
       - key: ANTHROPIC_API_KEY
         sync: false
@@ -73,8 +59,8 @@ services:
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
-      # The Stellar rail (testnet by default). Without a contract id it is
-      # off and the pay pages show PayPal alone.
+      # The payment rail (testnet by default). Without a contract id nobody
+      # can pay: invoices can still be sent and marked paid by hand.
       - key: STELLAR_NETWORK
         value: testnet
       - key: NEXT_PUBLIC_STELLAR_NETWORK

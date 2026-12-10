@@ -4,9 +4,7 @@ import type { AccountKind } from "../../db/schema";
 // `pos:<owner>:<slug>`. Nothing else may build one by hand.
 
 export const account = {
-  /** Asset: money sitting at PayPal. */
-  paypalCash: () => "paypal_cash",
-  /** Expense: what PayPal keeps out of a capture. */
+  /** Expense: what a processor keeps out of a capture (zero on Stellar). */
   pspFee: () => "psp_fee",
   /** Asset: USDC the claus_router contract holds for us on Stellar. */
   stellarUsdc: () => "stellar_usdc",
@@ -36,7 +34,6 @@ const KINDS = new Set<AccountKind>([
   "platform_fee",
   "tax_reserve",
   "merchant_payable",
-  "paypal_cash",
   "psp_fee",
   "stellar_usdc",
   "stellar_escrow",
@@ -65,7 +62,6 @@ const NORMAL_SIDE: Record<AccountKind, "debit" | "credit"> = {
   platform_fee: "credit",
   tax_reserve: "credit",
   merchant_payable: "credit",
-  paypal_cash: "debit",
   psp_fee: "debit",
   stellar_usdc: "debit",
   stellar_escrow: "debit",

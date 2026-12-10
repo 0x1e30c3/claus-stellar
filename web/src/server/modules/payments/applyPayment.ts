@@ -14,8 +14,8 @@ import {
 import { userIdForUsername } from "../profiles/profiles.service";
 
 // The one place a payment turns into a paid invoice. Both the dashboard
-// ("mark as paid") and the money path (a captured PayPal order, through the
-// outbox) come through here, so the merchant webhook, the owner's
+// ("mark as paid") and the money path (a Stellar payment read back from the
+// chain) come through here, so the merchant webhook, the owner's
 // notification and the client's receipt email fire exactly once — on the
 // transition to `paid`, whoever caused it.
 

@@ -1,17 +1,25 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { DEFAULT_CURRENCY } from "../../../features/invoices/money";
-import { isDemoOwner } from "../../../lib/demo";
 import { newId } from "../../../lib/ids";
 import { getDb, isUniqueViolation, payouts } from "../../db/client";
-import { createPayout, payoutsEnabled } from "../../lib/paypal";
 import { account } from "../ledger/accounts";
-import { balance, post } from "../ledger/ledger.service";
+import { balance } from "../ledger/ledger.service";
 
-// Releasing what is owed to a merchant. Two things keep a double payment
-// impossible: the batch id PayPal dedupes on is derived from the intent, and
-// the ledger transaction derived from that batch id can only post once.
+// Releasing what is owed to a merchant. On Stellar the money sits in
+// claus_router, and only the merchant's own wallet can take it out — the
+// server signs nothing. So a release is two acts:
+//
+// 1. Here: the release is decided (by the owner, or by the Guardian for an
+//    agent's proposal) and recorded as a `pending` payout to a Stellar
+//    address. Nothing is posted: no money has moved.
+// 2. In the dashboard: the owner signs `withdraw(Payable → destination)`.
+//    The `withdrawn` event is read back from the chain, posted as
+//    `withdraw:stellar:<hash>`, and this row becomes `paid` with its hash.
+//
+// A release cannot be made twice: the row is keyed by a hash of the whole
+// intent, and the ledger posting by the transaction that carried it out.
 
 export class PayoutRefusedError extends Error {
   constructor(message: string) {
@@ -20,21 +28,36 @@ export class PayoutRefusedError extends Error {
   }
 }
 
-/** What is available to release right now. */
-export const payableMinor = (owner: string) =>
-  balance(account.merchantPayable(owner));
+export const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
+
+/** Released but not yet signed: already spoken for, though still in the pot. */
+export async function pendingMinor(owner: string): Promise<bigint> {
+  const [row] = await getDb()
+    .select({ total: sql<string>`coalesce(sum(${payouts.amountMinor}), 0)` })
+    .from(payouts)
+    .where(and(eq(payouts.owner, owner), eq(payouts.status, "pending")));
+  return BigInt(row?.total ?? "0");
+}
+
+/** What is available to release right now: owed, less what already waits for a signature. */
+export async function payableMinor(owner: string): Promise<bigint> {
+  const [owed, pending] = await Promise.all([
+    balance(account.merchantPayable(owner)),
+    pendingMinor(owner),
+  ]);
+  return owed - pending;
+}
 
 /**
- * PayPal's idempotency key, derived from the whole intent rather than
- * generated: the same intent can only ever send once, and PayPal replays its
- * own batch if we ask twice.
+ * The release's identity, derived from the whole intent rather than
+ * generated: the same intent can only ever be recorded once.
  *
- * `intentKey` is what gives an intent its identity — a nonce the release
- * form holds for as long as that attempt lives, or, once agents propose
- * payouts, the id of the approved proposal. It is part of the hash, so a
- * retry of one attempt dedupes while a deliberate second release does not.
+ * `intentKey` is what makes one attempt — a nonce the release form holds
+ * while it is open, or the id of an approved Guardian proposal. It is part
+ * of the hash, so a retry of one attempt dedupes while a deliberate second
+ * release does not.
  */
-function senderBatchId(intent: {
+function payoutKey(intent: {
   owner: string;
   amountMinor: bigint;
   currency: string;
@@ -45,7 +68,7 @@ function senderBatchId(intent: {
     intent.owner,
     intent.amountMinor.toString(),
     intent.currency,
-    intent.destination.toLowerCase(),
+    intent.destination,
     intent.intentKey,
   ].join("|");
   return `po_${createHash("sha256").update(canonical).digest("hex").slice(0, 24)}`;
@@ -58,27 +81,28 @@ export type PayoutView = {
   amountMinor: string;
   currency: string;
   status: "pending" | "paid" | "failed" | "simulated";
-  batchId: string | null;
+  rail: "stellar" | "gaian" | null;
+  txHash: string | null;
   error: string | null;
   createdAt: string;
 };
 
-const toView = (row: typeof payouts.$inferSelect): PayoutView => ({
+export const toPayoutView = (row: typeof payouts.$inferSelect): PayoutView => ({
   id: row.id,
   senderBatchId: row.senderBatchId,
   destination: row.destination,
   amountMinor: row.amountMinor,
   currency: row.currency,
   status: row.status,
-  batchId: row.batchId,
+  rail: row.rail,
+  txHash: row.txHash,
   error: row.error,
   createdAt: row.createdAt.toISOString(),
 });
 
 /**
- * Releases money to the merchant. Without Payouts approved on the PayPal
- * account the movement is still recorded — as `payout.simulated`, which the
- * UI labels — so the books stay true and the claim stays honest.
+ * Decides a release to a Stellar address. The money moves when the owner
+ * signs the withdrawal it waits for; until then it is `pending`.
  */
 export async function releasePayout(
   owner: string,
@@ -86,123 +110,53 @@ export async function releasePayout(
 ): Promise<PayoutView> {
   if (input.amountMinor <= 0n)
     throw new PayoutRefusedError("Release an amount above zero.");
-  const available = await payableMinor(owner);
-  if (input.amountMinor > available)
+  if (!STELLAR_ADDRESS.test(input.destination))
     throw new PayoutRefusedError(
-      "That is more than is owed to you right now. Take a payment first.",
+      "Release to a Stellar address (it starts with G and is 56 characters).",
     );
 
   const currency = DEFAULT_CURRENCY;
-  const batchId = senderBatchId({
-    owner,
-    amountMinor: input.amountMinor,
-    currency,
-    destination: input.destination,
-    intentKey: input.intentKey,
-  });
-
+  const key = payoutKey({ owner, currency, ...input });
   // The same intent twice is a retry: hand back the first one.
-  const existing = await byBatch(batchId);
+  const existing = await byKey(key);
   if (existing) return existing;
 
-  const db = getDb();
-  let row: typeof payouts.$inferSelect;
+  const available = await payableMinor(owner);
+  if (input.amountMinor > available)
+    throw new PayoutRefusedError(
+      "That is more than is owed to you right now, counting releases still waiting for your signature.",
+    );
+
   try {
-    [row] = await db
+    const [row] = await getDb()
       .insert(payouts)
       .values({
         id: newId(),
         owner,
-        senderBatchId: batchId,
+        senderBatchId: key,
         destination: input.destination,
         amountMinor: input.amountMinor.toString(),
         currency,
         status: "pending",
+        rail: "stellar",
       })
       .returning();
+    return toPayoutView(row);
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
-    const raced = await byBatch(batchId);
+    const raced = await byKey(key);
     if (raced) return raced;
     throw error;
   }
-
-  // A demo account never sends. Payouts can be approved on a sandbox app,
-  // and the public demo puts a Release button in front of strangers with a
-  // free-text destination — so the one thing it may not do is reach PayPal
-  // with it. Recorded as `payout.simulated` and labelled as such, the way
-  // any deployment without the permission already behaves.
-  const simulated = !payoutsEnabled() || isDemoOwner(owner);
-  let providerBatch: string | null = null;
-  if (!simulated) {
-    try {
-      const sent = await createPayout({
-        senderBatchId: batchId,
-        destination: input.destination,
-        amountMinor: input.amountMinor,
-        currency,
-        note: `Claus release for @${owner}`,
-      });
-      providerBatch = sent.batchId;
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      await db
-        .update(payouts)
-        .set({
-          status: "failed",
-          error: message.slice(0, 1000),
-          updatedAt: new Date(),
-        })
-        .where(eq(payouts.id, row.id))
-        .returning();
-      // Nothing is posted, because no money left the account. The row stays
-      // as the record that it was tried.
-      throw new PayoutRefusedError(
-        `PayPal refused the payout: ${message.slice(0, 200)}`,
-      );
-    }
-  }
-
-  // The money leaves our PayPal balance and the debt goes with it.
-  await post(
-    {
-      id: `payout:${batchId}`,
-      kind: simulated ? "payout.simulated" : "payout",
-      owner,
-      ref: `payout:${row.id}`,
-      memo: simulated
-        ? "Simulated: Payouts is not enabled on this PayPal account"
-        : `PayPal batch ${providerBatch}`,
-      currency,
-    },
-    [
-      {
-        account: account.merchantPayable(owner),
-        debitMinor: input.amountMinor,
-      },
-      { account: account.paypalCash(), creditMinor: input.amountMinor },
-    ],
-  );
-
-  const [settled] = await db
-    .update(payouts)
-    .set({
-      status: simulated ? "simulated" : "paid",
-      batchId: providerBatch,
-      updatedAt: new Date(),
-    })
-    .where(eq(payouts.id, row.id))
-    .returning();
-  return toView(settled);
 }
 
-async function byBatch(senderBatch: string): Promise<PayoutView | null> {
+async function byKey(key: string): Promise<PayoutView | null> {
   const [row] = await getDb()
     .select()
     .from(payouts)
-    .where(eq(payouts.senderBatchId, senderBatch))
+    .where(eq(payouts.senderBatchId, key))
     .limit(1);
-  return row ? toView(row) : null;
+  return row ? toPayoutView(row) : null;
 }
 
 export async function listPayouts(owner: string): Promise<PayoutView[]> {
@@ -212,5 +166,5 @@ export async function listPayouts(owner: string): Promise<PayoutView[]> {
     .where(eq(payouts.owner, owner))
     .orderBy(desc(payouts.createdAt))
     .limit(20);
-  return rows.map(toView);
+  return rows.map(toPayoutView);
 }

@@ -89,7 +89,7 @@ export async function reporterFacts(owner: string): Promise<ReporterFacts> {
   const figures: Record<string, string> = {
     "payments taken": String(payments.length),
     "total taken": formatMinor(takenMinor),
-    "PayPal's fees": formatMinor(feesMinor),
+    "processor fees": formatMinor(feesMinor),
     "owed to you now": formatMinor(payable),
     "open invoices": String(open.length),
     "overdue invoices": String(overdue.length),

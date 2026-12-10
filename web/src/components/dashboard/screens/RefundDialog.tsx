@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatMinor, toDecimal } from "@/features/invoices/money";
-import { newId } from "@/lib/ids";
+import { connectWallet, signXdr } from "@/features/payments/stellar/wallet";
 import { trpc } from "@/trpc/react";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
 import { Field } from "./InvoicesScreen";
@@ -18,8 +18,9 @@ import { ErrorNote } from "./kit";
 
 // Giving money back. What is refundable is read from the payments and the
 // refunds rather than from the invoice, because a partly refunded invoice
-// is two facts and not one. The attempt carries an id of its own, so a
-// double press or a retried request is one refund.
+// is two facts and not one. The refund itself is `claus_router.refund`,
+// signed in the owner's wallet: the contract pays the original payer back
+// out of the pots the payment went into, and the books follow the event.
 
 export function RefundDialog({
   open,
@@ -41,9 +42,12 @@ export function RefundDialog({
   );
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [intentKey, setIntentKey] = useState(() => newId(16));
   const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const status = trpc.stellar.status.useQuery(undefined, { enabled: open });
+  const prepare = trpc.stellar.prepareRefund.useMutation();
+  const complete = trpc.stellar.completeRefund.useMutation();
 
   const payments = (refundable.data?.payments ?? []).filter(
     (payment) => BigInt(payment.refundableMinor) > 0n,
@@ -55,28 +59,44 @@ export function RefundDialog({
   // left — which is what "refund" usually means.
   useEffect(() => {
     if (!open) return;
-    setIntentKey(newId(16));
     setDone(null);
-    setReason("");
+    setError(null);
   }, [open]);
 
   useEffect(() => {
     if (chosen) setAmount(toDecimal(BigInt(chosen.refundableMinor)));
   }, [chosen]);
 
-  const refund = trpc.invoices.refund.useMutation({
-    onSuccess: (result) => {
+  const giveBack = async () => {
+    const merchant = status.data?.activated?.address;
+    const network = status.data?.network;
+    if (!chosen || !merchant || !network) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const address = await connectWallet(network);
+      if (address !== merchant)
+        throw new Error("Connect the wallet your USDC payments go to.");
+      const { xdr } = await prepare.mutateAsync({
+        paymentId: chosen.paymentId,
+        amount,
+      });
+      const signedXdr = await signXdr(network, xdr, address);
+      await complete.mutateAsync({ signedXdr });
       void utils.invoices.list.invalidate();
       void utils.invoices.refundable.invalidate({ id: invoiceId });
       void utils.ledger.summary.invalidate();
       void utils.ledger.entries.invalidate();
+      void utils.stellar.invalidate();
       setDone(
-        result.status === "completed"
-          ? "Given back. The ledger has taken it out of the same pots it went into, and the invoice is owed again."
-          : `PayPal has the refund and says it is ${result.status}. The ledger moves when it completes.`,
+        "Given back on chain to the address that paid. The ledger took it out of the same pots it went into, and the invoice is owed again.",
       );
-    },
-  });
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const returned = (refundable.data?.refunds ?? []).filter(
     (row) => row.status === "completed",
@@ -117,7 +137,7 @@ export function RefundDialog({
             <p className="text-[15px] leading-relaxed">
               {returnedMinor > 0n
                 ? `Everything taken against this invoice has already been given back (${formatMinor(returnedMinor, currency)}).`
-                : "Nothing was captured against this invoice through PayPal, so there is nothing here to give back."}
+                : "Nothing was paid against this invoice, so there is nothing here to give back."}
             </p>
             <div className="flex justify-end">
               <button
@@ -134,13 +154,7 @@ export function RefundDialog({
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!chosen) return;
-              refund.mutate({
-                paymentId: chosen.paymentId,
-                amount,
-                reason: reason.trim() || undefined,
-                intentKey,
-              });
+              void giveBack();
             }}
           >
             {payments.length > 1 ? (
@@ -183,14 +197,6 @@ export function RefundDialog({
               />
             </Field>
 
-            <Field label="Reason" hint="Optional, and the payer sees it">
-              <Input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Cancelled the order"
-              />
-            </Field>
-
             {returnedMinor > 0n ? (
               <p className="text-sm text-(--dash-ash)">
                 {formatMinor(returnedMinor, currency)} has already been given
@@ -198,9 +204,7 @@ export function RefundDialog({
               </p>
             ) : null}
 
-            {refund.error ? (
-              <ErrorNote>{refund.error.message}</ErrorNote>
-            ) : null}
+            {error ? <ErrorNote>{error}</ErrorNote> : null}
 
             <div className="flex justify-end gap-3">
               <button
@@ -213,9 +217,9 @@ export function RefundDialog({
               <button
                 type="submit"
                 className={dashButtonPrimary}
-                disabled={refund.isPending || !chosen}
+                disabled={busy || !chosen || !status.data?.activated}
               >
-                {refund.isPending ? "Giving back…" : "Give it back"}
+                {busy ? "Waiting for your wallet…" : "Sign and give it back"}
               </button>
             </div>
           </form>
