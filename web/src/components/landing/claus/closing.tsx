@@ -29,7 +29,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can my savings earn anything?",
     answer:
-      "Yes, if you choose to. Grow lends USDC from your own wallet in a Blend pool on Stellar, where borrowers pay interest. You sign it, the position is in your name, and Claus reads what it is worth and what it earned from the pool. The rate floats and lending carries risk, so it is never switched on for you.",
+      "Yes, if you choose to, in one or more places: lend in a Blend pool, deposit in a DeFindex vault, or hold Etherfuse USTRY, a tokenized US Treasury bond. You sign every move in your own wallet, the position is in your name, and Claus reads what it is worth and what it earned from the chain. Rates move and each place carries its own risk, which the screen lists before you sign, so it is never switched on for you.",
   },
   {
     question: "Can I lock savings so I cannot spend them?",

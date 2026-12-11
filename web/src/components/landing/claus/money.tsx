@@ -475,6 +475,28 @@ const STEPS: { title: string; body: string }[] = [
   },
 ];
 
+/** The three kinds of place, as the dashboard's cards describe them. No rates: those move, and are read live. */
+const PLACES: { kind: string; name: string; pays: string; mind: string }[] = [
+  {
+    kind: "Lending",
+    name: "Blend",
+    pays: "Borrowers pay interest, at the pool's own rate.",
+    mind: "Waits when the pool is fully lent.",
+  },
+  {
+    kind: "Vault",
+    name: "DeFindex",
+    pays: "Its strategies lend on, compounded into the share price.",
+    mind: "Rate measured from the price, not promised.",
+  },
+  {
+    kind: "Treasury bond",
+    name: "Etherfuse USTRY",
+    pays: "US Treasury yield, as the token's price rises.",
+    mind: "Issuer can freeze it. Not for US persons.",
+  },
+];
+
 const HONEST: string[] = [
   "The rate moves with every loan and repayment. What you see is a reading, not a promise.",
   "Blend, DeFindex and Etherfuse are third parties. Each carries its own risk, and the screen lists it before you sign.",
@@ -543,6 +565,24 @@ export function Grow() {
                     Example figures
                   </span>
                 </div>
+                <ul className="mt-6 grid gap-px overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-3">
+                  {PLACES.map((place) => (
+                    <li key={place.name} className="bg-[#0F1017] p-4">
+                      <p className="text-[10px] tracking-[0.14em] text-white/50 uppercase">
+                        {place.kind}
+                      </p>
+                      <p className="mt-1.5 text-[15px] font-light">
+                        {place.name}
+                      </p>
+                      <p className="mt-2 text-[12px] leading-relaxed text-white/70">
+                        {place.pays}
+                      </p>
+                      <p className="mt-1 text-[12px] leading-relaxed text-white/50">
+                        {place.mind}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
                 <dl className="mt-6 grid grid-cols-2 gap-y-6 border-y border-white/10 py-6 sm:grid-cols-4">
                   {figures.map(([name, value]) => (
                     <div key={name} className="min-w-0">
@@ -559,10 +599,11 @@ export function Grow() {
                   <GrowthChart />
                 </div>
                 <p className="mt-5 text-[11px] leading-relaxed text-white/50">
-                  $600 lent on day 0 and $400 more on day 30, at a rate held
-                  flat at {(EXAMPLE_APR * 100).toFixed(1)}% a year so the
-                  example can be checked. Earned is worth now less what went in,
-                  the same sum the dashboard does.
+                  One position, for example: $600 put in on day 0 and $400 more
+                  on day 30, at a rate held flat at{" "}
+                  {(EXAMPLE_APR * 100).toFixed(1)}% a year so the example can be
+                  checked. Earned is worth now less what went in, the same sum
+                  the dashboard does.
                 </p>
               </div>
             </div>
