@@ -11,6 +11,10 @@ export const txUrl = (network: StellarNetwork, hash: string) =>
 export const contractUrl = (network: StellarNetwork, id: string) =>
   `${base(network)}/contract/${id}`;
 
+/** A classic asset (`CODE:ISSUER`) on stellar.expert. */
+export const assetUrl = (network: StellarNetwork, asset: string) =>
+  `${base(network)}/asset/${asset.replace(":", "-")}`;
+
 export const accountUrl = (network: StellarNetwork, address: string) =>
   `${base(network)}/account/${address}`;
 

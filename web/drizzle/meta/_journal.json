@@ -134,6 +134,13 @@
       "when": 1796993201440,
       "tag": "0018_brave_pixie",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796994584031,
+      "tag": "0019_powerful_violations",
+      "breakpoints": true
     }
   ]
 }

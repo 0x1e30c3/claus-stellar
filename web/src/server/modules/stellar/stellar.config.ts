@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerEnv } from "../../../env.server";
+import { DEFAULT_VENUES, type Venue } from "../../../features/savings/venues";
 import {
   PASSPHRASE,
   type StellarNetwork,
@@ -61,10 +62,45 @@ export type StellarConfig = {
   platformAddress: string | null;
   reflectorFx: string;
   reflectorMaxAgeSeconds: number;
-  /** Empty strings when Grow is off. */
+  /** Legacy single Blend pool (BLEND_POOL_ID); empty when unset. */
   blendPool: string;
   blendAsset: string;
+  /** Where savings can grow (features/savings/venues.ts). */
+  venues?: Venue[];
 };
+
+/**
+ * The venues on offer: SAVINGS_VENUES (a JSON array of Venue) when set,
+ * else the one pool named by BLEND_POOL_ID/BLEND_ASSET_ID for deployments
+ * configured before there were several, else the network's defaults.
+ */
+function venuesFrom(
+  env: ReturnType<typeof getServerEnv>,
+  network: StellarNetwork,
+): Venue[] {
+  if (env.SAVINGS_VENUES) {
+    try {
+      const parsed = JSON.parse(env.SAVINGS_VENUES) as Venue[];
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      throw new StellarOffError("SAVINGS_VENUES is not a JSON array.");
+    }
+  }
+  if (env.BLEND_POOL_ID && env.BLEND_ASSET_ID)
+    return [
+      {
+        id: "blend",
+        kind: "blend",
+        name: "Blend",
+        contract: env.BLEND_POOL_ID,
+        asset: env.BLEND_ASSET_ID,
+        earns: "Interest borrowers pay, at the pool's current rate.",
+        risks: DEFAULT_VENUES.testnet[0].risks,
+        restriction: null,
+      },
+    ];
+  return DEFAULT_VENUES[network];
+}
 
 /** Null when the rail is not configured — callers say so instead of failing. */
 export function stellarConfig(): StellarConfig | null {
@@ -94,5 +130,6 @@ export function stellarConfig(): StellarConfig | null {
     reflectorMaxAgeSeconds: Number(env.REFLECTOR_MAX_AGE_SECONDS ?? 86_400 * 3),
     blendPool: env.BLEND_POOL_ID ?? d.blendPool,
     blendAsset: env.BLEND_ASSET_ID ?? d.blendAsset,
+    venues: venuesFrom(env, network),
   };
 }

@@ -889,7 +889,24 @@ export const growMoves = pgTable(
 );
 
 /**
- * One reading a day of an owner's Blend position, so the screen can draw
+ * One price a day per savings venue: a Blend pool's b_rate, a DeFindex
+ * vault's assets per share, a bond's price. The rate of a venue that does
+ * not publish one is measured from these (features/savings/venues.ts
+ * `measuredAprBps`). Scaled by 1e12.
+ */
+export const savingsPrices = pgTable(
+  "savings_prices",
+  {
+    venue: text("venue").notNull(), // the venue's contract (or CODE:ISSUER)
+    day: text("day").notNull(),
+    priceE12: numeric("price_e12", { precision: 40, scale: 0 }).notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("savings_prices_one_a_day").on(t.venue, t.day)],
+);
+
+/**
+ * One reading a day of an owner's position in one venue, so the screen can draw
  * what it has been worth and what the pool paid over time. Every figure is
  * what the pool said that day; nothing here is projected.
  */

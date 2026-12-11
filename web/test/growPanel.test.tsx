@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { getQueryKey } from "@trpc/react-query";
 import { GrowPanel } from "../src/components/dashboard/screens/GrowPanel";
+import { SavingsPanel } from "../src/components/dashboard/screens/SavingsPanel";
 import type { RouterOutputs } from "../src/server/root";
 import { trpc } from "../src/trpc/react";
 import { createTestQueryClient, renderWithTRPC } from "./renderWithTRPC";
@@ -13,9 +14,23 @@ import { createTestQueryClient, renderWithTRPC } from "./renderWithTRPC";
 
 type View = Extract<RouterOutputs["stellar"]["grow"], { available: true }>;
 
+const venue = {
+  id: "blend-testnet",
+  kind: "blend" as const,
+  name: "Blend · TestnetV2",
+  earns: "Interest borrowers pay, at the pool's current rate.",
+  risks: [
+    "When the pool is fully lent, withdrawals wait until borrowers repay.",
+  ],
+  restriction: null,
+  sameAsset: false,
+};
+
 const base: View = {
   available: true,
   network: "testnet",
+  venue,
+  venues: [venue],
   pool: "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
   asset: "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
   sameAsset: false,
@@ -27,8 +42,13 @@ const base: View = {
   valueUnits: "770000000",
   earnedUnits: "70000000",
   aprBps: 412,
+  aprSource: "pool",
   utilizationBps: 7000,
   withdrawableMinor: "7700",
+  supplyOpen: true,
+  supplyReason: null,
+  notes: [],
+  issuerValueMinor: null,
   warnings: [],
   loose: { valueMinor: "2200", principalMinor: "2000", earnedMinor: "200" },
   pots: [
@@ -44,6 +64,7 @@ const base: View = {
         goalMinor: "100000",
         open: false,
       },
+      growingEverywhereMinor: "5500",
       progressBps: 3550,
     },
   ],
@@ -68,11 +89,15 @@ const base: View = {
 function renderPanel(view: View) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData(
-    getQueryKey(trpc.stellar.grow, undefined, "query"),
+    getQueryKey(trpc.stellar.grow, { venue: view.venue.id }, "query"),
     view,
   );
   return renderWithTRPC(
-    <GrowPanel network="testnet" address={view.address} />,
+    <GrowPanel
+      network="testnet"
+      address={view.address}
+      venue={view.venue.id}
+    />,
     { queryClient },
   );
 }
@@ -101,7 +126,7 @@ describe("Grow panel", () => {
       screen.queryByRole("button", { name: "Move from a pot" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/On testnet Blend lends its own/),
+      screen.getByText(/different token from the USDC your pots hold/),
     ).toBeInTheDocument();
   });
 
@@ -130,5 +155,106 @@ describe("Grow panel", () => {
     expect(
       screen.getByText(/taken out of Blend directly, outside Claus/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a bond, in the same panel", () => {
+  const bondVenue = {
+    id: "ustry",
+    kind: "bond" as const,
+    name: "Etherfuse USTRY · US Treasuries",
+    earns: "US Treasury yield, as the token's price rises.",
+    risks: ["The issuer, Etherfuse, can freeze or claw back these tokens."],
+    restriction:
+      "Etherfuse Stablebonds are not offered to US persons. Confirm that you may hold them.",
+    sameAsset: true,
+  };
+  const bond: View = {
+    ...base,
+    venue: bondVenue,
+    venues: [venue, bondVenue],
+    pool: "USTRY:GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4",
+    aprBps: null,
+    aprSource: "measuring",
+    utilizationBps: null,
+    notes: ["Etherfuse has frozen this token in your wallet."],
+  };
+
+  it("says buy and sell, measures its rate, and shows what can go wrong", () => {
+    renderPanel(bond);
+    expect(
+      screen.getByRole("button", { name: "Buy from wallet" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText(/there is not a week of readings yet/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/frozen this token/)).toBeInTheDocument();
+    expect(screen.getByText(/can freeze or claw back/)).toBeInTheDocument();
+  });
+
+  it("will not let a purchase be signed until the owner says they may hold it", () => {
+    renderPanel(bond);
+    fireEvent.click(screen.getByRole("button", { name: "Buy from wallet" }));
+    fireEvent.change(screen.getByLabelText(/amount/i), {
+      target: { value: "10" },
+    });
+    const sign = screen.getByRole("button", { name: "Sign and buy" });
+    expect(sign).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /not offered to US persons/ }),
+    );
+    expect(sign).toBeEnabled();
+  });
+});
+
+describe("savings, side by side", () => {
+  it("shows every venue with how it pays, and opens the first", () => {
+    const queryClient = createTestQueryClient();
+    const card = (over: Record<string, unknown>) => ({
+      ...venue,
+      valueMinor: "0",
+      earnedMinor: "0",
+      aprBps: 412,
+      aprSource: "pool" as const,
+      supplyOpen: true,
+      error: null,
+      ...over,
+    });
+    queryClient.setQueryData(
+      getQueryKey(trpc.stellar.savings, undefined, "query"),
+      {
+        available: true,
+        totalMinor: "7700",
+        earnedMinor: "700",
+        venues: [
+          card({ valueMinor: "7700" }),
+          card({
+            id: "ustry",
+            kind: "bond",
+            name: "Etherfuse USTRY",
+            aprBps: null,
+            aprSource: "measuring",
+            restriction: "Not offered to US persons.",
+          }),
+        ],
+      },
+    );
+    queryClient.setQueryData(
+      getQueryKey(trpc.stellar.grow, { venue: venue.id }, "query"),
+      base,
+    );
+    renderWithTRPC(<SavingsPanel network="testnet" address={base.address} />, {
+      queryClient,
+    });
+    const cards = screen
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("aria-pressed"));
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveAttribute("aria-pressed", "true");
+    expect(cards[0]).toHaveTextContent("Lending");
+    expect(cards[0]).toHaveTextContent("4.12% a year");
+    expect(cards[1]).toHaveTextContent("Treasury bond");
+    expect(cards[1]).toHaveTextContent("Rate: measuring");
+    expect(cards[1]).toHaveTextContent("Not for US persons");
   });
 });

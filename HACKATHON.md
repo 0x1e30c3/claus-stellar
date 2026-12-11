@@ -987,7 +987,7 @@ Blend is a promise Claus keeps, not one the chain enforces.
    the riskiest: the contract would carry Blend's risk for every merchant,
    per-merchant interest accounting moves on-chain, and a fully-lent pool
    would freeze pot withdrawals. Needs an audit before real money.
-2. *More than one venue.* Grow is shaped as one pool today
+2. ~~*More than one venue.*~~ **Built (2026-12-11), see below.** Grow was shaped as one pool
    (`BLEND_POOL_ID`). The candidates on Stellar, to be checked before any is
    wired: other Blend pools (chosen by backstop size and utilisation, not by
    the highest rate); DeFindex vaults, which rebalance across Soroban
@@ -998,6 +998,32 @@ Blend is a promise Claus keeps, not one the chain enforces.
    rate but come with KYC and eligibility limits (USDY and Stablebonds are
    not for US persons) that a payments app cannot paper over. AMM liquidity
    (Soroswap, Aquarius) is not savings: impermanent loss is a loss.
+
+**Several venues, built (2026-12-11).** `features/savings/venues.ts` lists
+them per network; `server/modules/stellar/savings/` holds one adapter per
+kind behind one interface, and `savings.service.ts` keeps pots, locks,
+allowances, snapshots and warnings once for all of them. Checked on chain
+before wiring:
+
+| Venue | Network | Id | Notes |
+|---|---|---|---|
+| Blend Regional Starter Pack | testnet | `CAPBMXIQTICKWFPWFDJWMAKBXBPJZUKLNONQH3MLPLLBKQ643CYN5PRW` | reserve is **Circle** testnet USDC (index 1), so a pot moves straight in on testnet |
+| Blend TestnetV2 | testnet | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` | Blend's own test USDC |
+| DeFindex USDC vault | testnet | `CBMVK2JK6NTOT2O4HNQAIQFJY232BHKGLIMXDVQVHIIZKDACXDFZDWHN` | asset Blend test USDC, strategy lends in Blend; audits OtterSec, Runtime Verification, Halborn |
+| Etherfuse USTRY | testnet | `USTRY:GC3CW7EDYRTWQ635VDIGY6S4ZUF5L6TQ7AA4MWS7LEQDBLUSZXV7UPS4` | sandbox issuer; USDC→USTRY strict-send path quoted 10 → 9.019 |
+| Blend Fixed v2.1 | mainnet | `CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO` | the one pool in the v2.1 reward zone |
+| Etherfuse USTRY | mainnet | `USTRY:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC` | ~50k of DEX depth; issuer price from `api.etherfuse.com/lookup/stablebonds` |
+
+Left out on purpose: a mainnet DeFindex vault (only third parties' exist;
+choose one in `SAVINGS_VENUES` on purpose), USDY (DEX too thin to sell back),
+BENJI (issuer KYC, no DEX market). Every bond issuer can freeze or claw back,
+and the screen says so; buying asks the owner to confirm they are not a US
+person, and that statement is audited (`savings.eligible`).
+
+TODO(verify) on a live testnet run: the ScVal shape of DeFindex's
+`deposit`/`withdraw` event data (read as a struct with `df_tokens_minted` /
+`df_tokens_burned`, from the vault's source), and a USTRY round trip end to
+end in a wallet.
 
 ## 12. Risks and fallbacks
 

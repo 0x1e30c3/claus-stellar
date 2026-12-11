@@ -1,5 +1,5 @@
 import { cronAuthorized } from "@/server/lib/cronAuth";
-import { watchGrow } from "@/server/modules/stellar/blend.service";
+import { watchGrow } from "@/server/modules/stellar/savings/savings.service";
 
 // Grow's watch: a daily reading of every Blend position, and an email when
 // one cannot be paid out in full or its pool is nearly fully lent (at most

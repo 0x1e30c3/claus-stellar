@@ -2,9 +2,11 @@ import "server-only";
 import {
   Account,
   Address,
+  Asset,
   BASE_FEE,
   Contract,
   FeeBumpTransaction,
+  Operation,
   rpc,
   StrKey,
   scValToNative,
@@ -390,4 +392,277 @@ export function hashAndSource(txXdr: string): { hash: string; source: string } {
     b.toString(16).padStart(2, "0"),
   ).join("");
   return { hash, source: tx.source };
+}
+
+// ── classic assets: balances, DEX quotes, path payments ──────────────────
+
+/** `CODE:ISSUER` (or "native") as the SDK's Asset. */
+export function assetOf(id: string): Asset {
+  if (id === "native") return Asset.native();
+  const [code, issuer] = id.split(":");
+  return new Asset(code, issuer);
+}
+
+/** Horizon's 7-decimal strings ("12.3456789") as integer base units. */
+export function unitsOf(amount: string): bigint {
+  const [whole, frac = ""] = amount.split(".");
+  return BigInt(whole) * 10_000_000n + BigInt(frac.padEnd(7, "0").slice(0, 7));
+}
+
+/** Base units as Horizon's 7-decimal string. */
+export function amountOf(units: bigint): string {
+  const whole = units / 10_000_000n;
+  const frac = (units % 10_000_000n).toString().padStart(7, "0");
+  return `${whole}.${frac}`;
+}
+
+/**
+ * One classic asset's standing in an account: whether the account exists,
+ * whether it has a trustline, the balance in base units, and whether the
+ * issuer has frozen it (`is_authorized: false`).
+ */
+export async function assetStanding(
+  address: string,
+  asset: string,
+): Promise<{
+  exists: boolean;
+  trustline: boolean;
+  units: bigint;
+  authorized: boolean;
+}> {
+  const c = config();
+  const res = await fetch(`${c.horizonUrl}/accounts/${address}`);
+  if (res.status === 404)
+    return { exists: false, trustline: false, units: 0n, authorized: false };
+  if (!res.ok) throw new TxFailedError("Horizon could not be reached.");
+  const body = (await res.json()) as {
+    balances: {
+      asset_code?: string;
+      asset_issuer?: string;
+      balance: string;
+      is_authorized?: boolean;
+    }[];
+  };
+  const [code, issuer] = asset.split(":");
+  const line = body.balances.find(
+    (b) => b.asset_code === code && b.asset_issuer === issuer,
+  );
+  if (!line)
+    return { exists: true, trustline: false, units: 0n, authorized: true };
+  return {
+    exists: true,
+    trustline: true,
+    units: unitsOf(line.balance),
+    authorized: line.is_authorized !== false,
+  };
+}
+
+/**
+ * The best the Stellar DEX would give for selling `units` of `from` into
+ * `to` right now (Horizon strict-send paths), or null when there is no
+ * market at all. A quote, not a promise: the order book moves.
+ */
+export async function dexQuote(
+  from: string,
+  units: bigint,
+  to: string,
+): Promise<{ units: bigint; path: string[] } | null> {
+  if (units <= 0n) return { units: 0n, path: [] };
+  const c = config();
+  const [code, issuer] = from.split(":");
+  const q = new URLSearchParams({
+    source_asset_type:
+      code.length <= 4 ? "credit_alphanum4" : "credit_alphanum12",
+    source_asset_code: code,
+    source_asset_issuer: issuer,
+    source_amount: amountOf(units),
+    destination_assets: to,
+  });
+  const res = await fetch(`${c.horizonUrl}/paths/strict-send?${q}`);
+  if (!res.ok) throw new TxFailedError("Horizon could not quote that trade.");
+  const body = (await res.json()) as {
+    _embedded: {
+      records: {
+        destination_amount: string;
+        path: {
+          asset_type: string;
+          asset_code?: string;
+          asset_issuer?: string;
+        }[];
+      }[];
+    };
+  };
+  let best: { units: bigint; path: string[] } | null = null;
+  for (const r of body._embedded.records) {
+    const got = unitsOf(r.destination_amount);
+    if (!best || got > best.units)
+      best = {
+        units: got,
+        path: r.path.map((p) =>
+          p.asset_type === "native"
+            ? "native"
+            : `${p.asset_code}:${p.asset_issuer}`,
+        ),
+      };
+  }
+  return best;
+}
+
+/**
+ * An unsigned path payment from `source` to itself, selling exactly
+ * `sendUnits` of `send` for at least `minUnits` of `receive`, preceded by a
+ * trustline for `receive` when the account has none. Classic operations:
+ * nothing to simulate, and the source is the only signer.
+ */
+export async function preparePathPayment(input: {
+  source: string;
+  send: string;
+  sendUnits: bigint;
+  receive: string;
+  minUnits: bigint;
+  path: string[];
+  addTrustline: boolean;
+}): Promise<string> {
+  const c = config();
+  let account: Account;
+  try {
+    account = await server().getAccount(input.source);
+  } catch {
+    throw new PayerNotReadyError("That Stellar account does not exist yet.");
+  }
+  const builder = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: c.passphrase,
+  });
+  if (input.addTrustline)
+    builder.addOperation(
+      Operation.changeTrust({ asset: assetOf(input.receive) }),
+    );
+  builder.addOperation(
+    Operation.pathPaymentStrictSend({
+      sendAsset: assetOf(input.send),
+      sendAmount: amountOf(input.sendUnits),
+      destination: input.source,
+      destAsset: assetOf(input.receive),
+      destMin: amountOf(input.minUnits),
+      path: input.path.map(assetOf),
+    }),
+  );
+  return builder.setTimeout(300).build().toXDR();
+}
+
+export type DecodedPathPayment = {
+  source: string;
+  /** Assets with a trustline added first, as CODE:ISSUER. */
+  trustlines: string[];
+  send: string;
+  sendUnits: bigint;
+  receive: string;
+  minUnits: bigint;
+  destination: string;
+};
+
+const assetId = (a: Asset) =>
+  a.isNative() ? "native" : `${a.getCode()}:${a.getIssuer()}`;
+
+/** Reads back a signed path payment: optional trustlines, then exactly one strict send. */
+export function decodePathPayment(signedXdr: string): DecodedPathPayment {
+  const c = config();
+  let tx: ReturnType<typeof TransactionBuilder.fromXDR>;
+  try {
+    tx = TransactionBuilder.fromXDR(signedXdr, c.passphrase);
+  } catch {
+    throw new TxFailedError("That is not a Stellar transaction.");
+  }
+  if (tx instanceof FeeBumpTransaction)
+    throw new TxFailedError(
+      "Sign the transaction as it was given, not wrapped.",
+    );
+  const trustlines: string[] = [];
+  let pay: DecodedPathPayment | null = null;
+  for (const op of tx.operations) {
+    if (op.source && op.source !== tx.source)
+      throw new TxFailedError("An operation acts for another account.");
+    if (op.type === "changeTrust" && !pay && "code" in op.line)
+      trustlines.push(assetId(op.line as Asset));
+    else if (op.type === "pathPaymentStrictSend" && !pay)
+      pay = {
+        source: tx.source,
+        trustlines,
+        send: assetId(op.sendAsset),
+        sendUnits: unitsOf(op.sendAmount),
+        receive: assetId(op.destAsset),
+        minUnits: unitsOf(op.destMin),
+        destination: op.destination,
+      };
+    else throw new TxFailedError("That transaction does more than a trade.");
+  }
+  if (!pay) throw new TxFailedError("That transaction is not a trade.");
+  return pay;
+}
+
+/**
+ * What a path payment actually delivered, read from the transaction's own
+ * result on chain (not from a quote): the strict send's `last.amount`.
+ */
+type XdrOpResult = {
+  switch(): { name: string };
+  pathPaymentStrictSendResult(): {
+    success(): { last(): { amount(): { toString(): string } } };
+  };
+};
+
+export async function pathPaymentDelivered(hash: string): Promise<bigint> {
+  const tx = await server().getTransaction(hash);
+  if (tx.status !== rpc.Api.GetTransactionStatus.SUCCESS)
+    throw new TxPendingError();
+  // The SDK's typings for the result union are looser than the XDR itself,
+  // so it is read by name: the strict send's success carries `last`.
+  const result = tx.resultXdr as unknown as {
+    result(): { results(): { tr(): XdrOpResult }[] };
+  };
+  for (const r of result.result().results()) {
+    const inner = r.tr();
+    if (inner.switch().name === "pathPaymentStrictSend")
+      return BigInt(
+        inner
+          .pathPaymentStrictSendResult()
+          .success()
+          .last()
+          .amount()
+          .toString(),
+      );
+  }
+  throw new TxFailedError("That transaction did not trade.");
+}
+
+/**
+ * The issuer's own price for an Etherfuse Stablebond, in the bond's
+ * currency, from its public API (`tokenPriceDecimal`). Mainnet only: the
+ * sandbox's tokens have no published price. Null when it cannot be read;
+ * the market quote still stands.
+ */
+export async function issuerBondPrice(
+  code: string,
+): Promise<{ priceE7: bigint; currency: string } | null> {
+  if (config().network !== "mainnet") return null;
+  try {
+    const res = await fetch("https://api.etherfuse.com/lookup/stablebonds");
+    if (!res.ok) return null;
+    const body = (await res.json()) as {
+      stablebonds: {
+        symbol: string;
+        tokenPriceDecimal: string;
+        bondCurrency: string;
+      }[];
+    };
+    const bond = body.stablebonds.find((b) => b.symbol === code);
+    if (!bond) return null;
+    return {
+      priceE7: unitsOf(bond.tokenPriceDecimal),
+      currency: bond.bondCurrency,
+    };
+  } catch {
+    return null;
+  }
 }

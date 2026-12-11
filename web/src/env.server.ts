@@ -92,6 +92,7 @@ export const serverEnvSchema = z.object({
   // Testnet defaults to Blend's own TestnetV2 pool and its test USDC.
   BLEND_POOL_ID: optionalString,
   BLEND_ASSET_ID: optionalString,
+  SAVINGS_VENUES: optionalString,
   /** Trustless Work's API; defaults to the dev (testnet) host. */
   TRUSTLESS_WORK_API_URL: optionalString,
   /** Without it escrow checkout is off. Server-only: never NEXT_PUBLIC. */
@@ -136,6 +137,7 @@ export function getServerEnv() {
     REFLECTOR_MAX_AGE_SECONDS: process.env.REFLECTOR_MAX_AGE_SECONDS,
     BLEND_POOL_ID: process.env.BLEND_POOL_ID,
     BLEND_ASSET_ID: process.env.BLEND_ASSET_ID,
+    SAVINGS_VENUES: process.env.SAVINGS_VENUES,
     TRUSTLESS_WORK_API_URL: process.env.TRUSTLESS_WORK_API_URL,
     TRUSTLESS_WORK_API_KEY: process.env.TRUSTLESS_WORK_API_KEY,
     GAIAN_API_URL: process.env.GAIAN_API_URL,

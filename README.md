@@ -158,11 +158,14 @@ in **USDC**, a Soroban contract called **`claus_router`** splits the payment in 
 same transaction, and a savings pot can be locked until a date or a goal, so the
 contract refuses a withdrawal while the lock holds. A lock can only be made
 stricter until it opens, so not even its owner can talk their way out of it early.
-Savings can also **grow**, and grow *for a pot*: money lent in Blend can be
-set aside for the emergency fund, counts toward that pot's goal, and keeps the
-pot's lock inside Claus (Claus will not build the withdrawal early; Blend
-itself would pay it, and the screen says so). Each pot's share of the one
-Blend position is tracked in the pool's own bTokens, so it is exact. An hourly
+Savings can also **grow**, in more than one place and *for a pot*: a Blend
+lending pool, a DeFindex vault (which lends on through its strategies), or
+Etherfuse's USTRY, a tokenized US Treasury bond bought and sold on the
+Stellar DEX. Money in any of them can be set aside for the emergency fund,
+counts toward that pot's goal wherever it is, and keeps the pot's lock inside
+Claus (Claus will not build the withdrawal early; the venue itself would pay
+it, and the screen says so). Each pot's share is tracked in the venue's own
+share unit (bTokens, vault shares, bond tokens), so it is exact. An hourly
 watch emails the owner when the pool cannot pay out the whole position or is
 nearly fully lent, and keeps one reading a day for the history chart. The
 owner lends from their own
@@ -201,7 +204,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
 | **Stellar RPC** | `simulateTransaction`, `sendTransaction`, `getTransaction`, `getEvents` | real |
 | **Stellar Wallets Kit** 2.8 | `features/payments/stellar/wallet.ts`: Freighter, xBull, Albedo, Lobstr… | real |
 | **Circle USDC** (Stellar Asset Contract) | the token `claus_router` moves | real (testnet USDC) |
-| **Blend** v2 lending pool | `server/modules/stellar/blend.service.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
+| **Blend** v2 lending pool | `server/modules/stellar/savings/blend.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
 | **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
 | **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
 | **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: Gaian lists no Stellar route yet; labelled "simulated" on every screen, no money moves |
@@ -235,10 +238,14 @@ locks, `deposit` from any wallet and `send` to another account: wasm
   balances and credits theirs without the token ever leaving the contract, under
   the same guards as a withdrawal: a locked pot stays locked. The recipient's
   address is looked up from their own activation, never typed.
-- **Savings can earn, outside the books.** Grow lends from the owner's own wallet in
-  a Blend pool. Claus builds `submit` with the owner as `from`, `spender` and `to`,
-  refuses any other shape, and reads worth now, what went in and the rate back from
-  the pool each time. It is not a ledger posting and the screen says so.
+- **Savings can earn, outside the books, in three kinds of place.** A Blend pool
+  (`submit` with the owner as `from`, `spender` and `to`), a DeFindex vault
+  (`deposit` / `withdraw` by shares, with a 0.5% floor), or an Etherfuse bond (a
+  classic strict-send path payment from the owner to the owner, with a 1% floor).
+  Each signed move is held to the exact shape Claus built; what moved is read from
+  the venue's own event or the trade's result; worth is read each time it is shown.
+  A vault's or bond's rate is measured from a daily price, never guessed. None of
+  it is a ledger posting and the screen says so.
 - **Two money assumptions, stated.** Invoices stay in USD cents and **1 USDC = 1 USD**.
   The contract splits in **whole cents** (100 000 base units each), so the chain
   and the ledger can agree exactly.
@@ -350,8 +357,9 @@ rather than trusting the prompt.
 | A deposit lands whole, a send moves inside the contract, both post once | `stellarPayment.test.ts`, `settlementReport.test.ts`, and `cargo test` | 4 + 1 + 5 |
 | A locked pot can only be locked tighter | `stellarVault.test.ts`, `stellarPayment.test.ts`, and `cargo test` | 3 + 1 + 6 |
 | Grow signs only what it built, and earned is worth less net put in; per pot, a locked pot's Grow money is refused at both ends, loose "all" cannot empty a pot, the pool's cash caps a withdrawal | `stellarGrow.test.ts` — real Postgres, Blend stubbed; `blendGrow.test.ts` against a live reserve | 17 + 7 |
-| Splitting one Blend position by pot in bTokens, the commitment rule, the warnings | `growPots.test.ts` | 18 |
-| The Grow panel: pots, lock, goal progress, warnings, history, the move only where the asset matches | `growPanel.test.tsx` | 5 |
+| Splitting one position by pot in its share unit, the commitment rule, the warnings | `growPots.test.ts` | 17 |
+| Savings in a DeFindex vault and an Etherfuse bond: only the built shape is accepted, what moved is read back, a pot's lock and goal count every venue, the measured rate | `savingsVenues.test.ts` — real Postgres, rpc stubbed | 19 |
+| The savings screen: venue cards, pots, lock, goal progress, warnings, history, the bond's eligibility check | `growPanel.test.tsx` | 8 |
 | A release waits for, and is carried out only by, the withdrawal it names | `settlement.test.ts`, `stellarPayment.test.ts` | 6 |
 | The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 28 |
 | The books balance, and a replay writes nothing | `ledger.test.ts` | 8 |
@@ -507,7 +515,7 @@ rail is unaffected.
 | **Release** | [`payouts.service.ts`](web/src/server/modules/payments/payouts.service.ts) | A pending release to a G-address, Guardian-decided; carried out by the merchant's signed `withdraw` |
 | **Refund** | `stellar.service.ts` | A signed `refund`; the books follow the contract's `refunded` event |
 | **Deposit / Send** | `stellar.service.ts` | A signed `deposit` from any wallet, or `send` to an `@username`; mirrored from `deposited` / `sent` as `deposit` and `transfer` postings |
-| **Grow** | [`blend.service.ts`](web/src/server/modules/stellar/blend.service.ts) | Blend `submit` for the owner's wallet; position and rate read from the pool; moves kept in `grow_moves`, outside the ledger |
+| **Savings** | [`savings.service.ts`](web/src/server/modules/stellar/savings/savings.service.ts) | one service over three adapters (Blend, DeFindex, Etherfuse bond); position read from the venue; moves kept in `grow_moves`, outside the ledger |
 | **FX** | [`reflector.ts`](web/src/server/modules/stellar/reflector.ts) | Prices an invoice in a local currency at Reflector's on-chain rate |
 | **Escrow** | [`escrow.service.ts`](web/src/server/modules/stellar/escrow.service.ts) | Trustless Work single-release escrow for shop items |
 | **Checkout API** | [`api/v1/checkouts`](web/src/app/api/v1/checkouts/route.ts) | API-key authed; reports `rails` and each payment's `tx_hash` |

@@ -14,7 +14,6 @@ import {
   PaymentNotFoundError,
 } from "../payments/payments.errors";
 import { requireUsername } from "../profiles/profiles.service";
-import { completeGrow, growView, prepareGrow } from "./blend.service";
 import {
   escrowForInvoice,
   ownerEscrows,
@@ -28,6 +27,12 @@ import {
   localInvoiceInput,
 } from "./fx.service";
 import { offRampQuote, offRamps, simulateOffRamp } from "./gaian.service";
+import {
+  completeGrow,
+  growView,
+  prepareGrow,
+  savingsOverview,
+} from "./savings/savings.service";
 import {
   ChainMismatchError,
   NotActivatedError,
@@ -105,6 +110,12 @@ async function speak<T>(work: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
+
+const venueId = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{0,40}$/)
+  .nullable()
+  .optional();
 
 const growPot = z
   .string()
@@ -245,36 +256,51 @@ export const stellarRouter = createTRPCRouter({
       speak(async () => completeVault(await owner(ctx), input.signedXdr)),
     ),
 
-  /** The owner's savings in a Blend pool: worth now, put in, earned, rate. */
-  grow: protectedProcedure.query(async ({ ctx }) =>
-    speak(async () => growView(await owner(ctx))),
+  /** Every savings venue side by side: worth in each, rate, open or not. */
+  savings: protectedProcedure.query(async ({ ctx }) =>
+    speak(async () => savingsOverview(await owner(ctx))),
   ),
+
+  /** One venue in full: worth now, put in, earned, rate, by pot. */
+  grow: protectedProcedure
+    .input(z.object({ venue: venueId }).optional())
+    .query(async ({ ctx, input }) =>
+      speak(async () => growView(await owner(ctx), input?.venue)),
+    ),
 
   /** Supply to the pool, or take back (`amount: null` takes back all of it). */
   prepareGrow: protectedProcedure
     .input(
       z.object({
+        venue: venueId,
         kind: z.enum(["supply", "withdraw"]),
         amount: amount.nullable(),
         /** `pos:<slug>`: set a supply aside for a pot, or take from its share. */
         pot: growPot,
+        /** The owner's statement that they may hold a restricted venue's asset. */
+        eligible: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) =>
       speak(async () =>
         prepareGrow(await owner(ctx), {
+          venue: input.venue,
           kind: input.kind,
           amountMinor: input.amount ? toMinor(input.amount) : null,
           pot: input.pot,
+          eligible: input.eligible,
         }),
       ),
     ),
 
   completeGrow: protectedProcedure
-    .input(signed.extend({ pot: growPot }))
+    .input(signed.extend({ venue: venueId, pot: growPot }))
     .mutation(async ({ ctx, input }) =>
       speak(async () =>
-        completeGrow(await owner(ctx), input.signedXdr, { pot: input.pot }),
+        completeGrow(await owner(ctx), input.signedXdr, {
+          venue: input.venue,
+          pot: input.pot,
+        }),
       ),
     ),
 

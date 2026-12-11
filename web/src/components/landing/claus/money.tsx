@@ -462,24 +462,25 @@ function GrowthChart() {
 
 const STEPS: { title: string; body: string }[] = [
   {
-    title: "Set it aside for a pot",
-    body: "Move savings out of a pot that is open and lend them in Blend, for that pot. Two signatures in your own wallet; the position is in your name, not ours.",
+    title: "Choose where it grows",
+    body: "Lend in a Blend pool, deposit in a DeFindex vault, or buy a tokenized US Treasury bond. Each card says how it pays and what can go wrong, before you sign anything.",
   },
   {
-    title: "It counts toward the goal",
-    body: "The pot's goal counts what is in the pot and what is growing for it. Claus keeps the pot's lock for its Grow money too, and will not build that withdrawal early.",
+    title: "Set it aside for a pot",
+    body: "A pot's goal counts what is in the pot and what is growing for it, in every place at once. Claus keeps the pot's lock for that money too, and will not build the withdrawal early.",
   },
   {
     title: "Watched, every hour",
-    body: "Worth now, what you put in and what the pool paid, read from the chain. If the pool cannot pay out all of it today, or is nearly fully lent, you hear about it.",
+    body: "Worth now, what you put in and what it earned, read from the chain each time. If a pool cannot pay out all of it today, or is nearly fully lent, you hear about it.",
   },
 ];
 
 const HONEST: string[] = [
   "The rate moves with every loan and repayment. What you see is a reading, not a promise.",
-  "Blend is a third-party contract. Lending carries its risk, and the screen says so before you sign.",
-  "Money in Blend is outside Claus's books. A pot's lock reaches into Blend only as far as Claus refusing to build the withdrawal: Blend itself would pay you, because the position is yours.",
-  "On testnet Blend lends its own test USDC, so Grow uses that token and moving a pot straight in waits for mainnet, where it is the same USDC your pots hold.",
+  "Blend, DeFindex and Etherfuse are third parties. Each carries its own risk, and the screen lists it before you sign.",
+  "A Treasury bond's issuer can freeze or claw back the token, and it is not offered to US persons. You confirm you may hold it before buying.",
+  "Money there is outside Claus's books. A pot's lock reaches in only as far as Claus refusing to build the withdrawal: the venue itself would pay you, because the position is yours.",
+  "A vault or a bond publishes no rate, so Claus measures one from its price and shows nothing until it has a week of readings.",
 ];
 
 export function Grow() {
@@ -507,9 +508,9 @@ export function Grow() {
             </Reveal>
             <Reveal delay={0.12}>
               <p className="mt-6 max-w-md text-[15px] leading-relaxed text-white/70 sm:text-base">
-                Lend USDC in a Blend pool on Stellar and borrowers pay you
-                interest on it, every second. Claus shows you exactly what it is
-                worth and what it has earned, from the pool itself.
+                Lend USDC on Stellar, put it in a vault, or hold a tokenized
+                Treasury bond. Claus shows you exactly what each is worth and
+                what it has earned, read from the chain itself.
               </p>
             </Reveal>
             <ol className="mt-10 space-y-6">

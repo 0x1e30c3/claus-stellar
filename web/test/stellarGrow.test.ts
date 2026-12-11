@@ -130,7 +130,7 @@ const poolEvent = (hash: string, name: string, units: bigint, b: bigint) => ({
 describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
   let db: typeof import("../src/server/db/client");
   let schema: typeof import("../src/server/db/schema");
-  let grow: typeof import("../src/server/modules/stellar/blend.service");
+  let grow: typeof import("../src/server/modules/stellar/savings/savings.service");
   let errors: typeof import("../src/server/modules/stellar/stellar.errors");
   let temp: IsolatedDb;
   const owner = "saver";
@@ -141,7 +141,9 @@ describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
     process.env.CLAUS_ROUTER_CONTRACT_ID = ROUTER;
     db = await import("../src/server/db/client");
     schema = await import("../src/server/db/schema");
-    grow = await import("../src/server/modules/stellar/blend.service");
+    grow = await import(
+      "../src/server/modules/stellar/savings/savings.service"
+    );
     errors = await import("../src/server/modules/stellar/stellar.errors");
   }, 60_000);
 
@@ -170,7 +172,7 @@ describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
     state.blend = false;
     expect(await grow.growView(owner)).toEqual({
       available: false,
-      reason: expect.stringContaining("BLEND_POOL_ID"),
+      reason: expect.stringContaining("SAVINGS_VENUES"),
     });
     state.blend = true;
   });
@@ -350,6 +352,7 @@ describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
           valueMinor: "5500",
           principalMinor: "5000",
           earnedMinor: "500",
+          growingEverywhereMinor: "5500",
           commitment: {
             until: expect.any(String),
             goalMinor: "100000",
@@ -397,7 +400,7 @@ describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
     it("keeps loose withdrawals to the loose money, so 'all' cannot empty a pot", async () => {
       await expect(
         grow.prepareGrow(owner, { kind: "withdraw", amountMinor: 3_000n }),
-      ).rejects.toThrow(/more than is growing outside your pots: 22.00/);
+      ).rejects.toThrow(/more than is here outside your pots: 22.00/);
       // A signed request for the pool's "everything" is refused too.
       state.call = withdrawCall((1n << 127n) - 1n);
       await expect(grow.completeGrow(owner, "signed")).rejects.toBeInstanceOf(

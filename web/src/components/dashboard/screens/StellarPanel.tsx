@@ -14,7 +14,6 @@ import { FX_CURRENCIES, type FxCurrency } from "@/features/stellar/fx";
 import { trpc } from "@/trpc/react";
 import { useSession } from "../../SessionProvider";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
-import { GrowPanel } from "./GrowPanel";
 import {
   Cell,
   CopyButton,
@@ -25,6 +24,7 @@ import {
   Panel,
 } from "./kit";
 import { useSignPayout } from "./ReleaseDialog";
+import { SavingsPanel } from "./SavingsPanel";
 import { short, useRound, walletRound } from "./stellarRound";
 
 // The merchant's side of the Stellar rail. Turning it on is signing your own
@@ -266,7 +266,7 @@ function Active({
             )}
           </p>
           <Actions network={network} address={address} pots={b.pots} />
-          <GrowPanel network={network} address={address} />
+          <SavingsPanel network={network} address={address} />
           <PendingReleases />
           <Escrows network={network} address={address} />
         </>

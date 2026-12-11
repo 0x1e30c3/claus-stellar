@@ -1,6 +1,6 @@
-// Grow, per pot: which part of the one Blend position belongs to which
+// Savings, per pot: which part of one position belongs to which
 // savings pot, what may be taken back, and what is worth warning about.
-// Pure, and the whole of those rules; blend.service.ts only fetches.
+// Pure, and the whole of those rules; savings/savings.service.ts only fetches.
 //
 // Blend holds one position per address. Claus lets the owner set parts of it
 // aside for a pot ("my emergency fund is growing"), and tracks those parts in
@@ -15,7 +15,7 @@
 // holds, and say plainly that this is a promise its screens keep, not one
 // the chain enforces. That is the `commitment` below.
 
-import { type GrowKind, positionValue } from "./blend";
+import type { GrowKind } from "./blend";
 import { type ChainVault, vaultOpen } from "./vault";
 
 export type TaggedMove = {
@@ -117,25 +117,36 @@ export function progressBps(heldUnits: bigint, goalUnits: bigint): number {
 export const EVERYTHING = (1n << 127n) - 1n;
 
 export type Allowance =
-  | { ok: true; maxUnits: bigint; all: bigint }
+  | {
+      ok: true;
+      /** The most shares (bTokens, vault shares, bond tokens) it may take. */
+      maxShares: bigint;
+      /** What those shares are worth now, in base units. */
+      maxUnits: bigint;
+      /**
+       * True when nothing is set aside for any pot: "all" may then ask the
+       * venue for everything, which also sweeps the dust of rounding.
+       */
+      whole: boolean;
+    }
   | { ok: false; reason: string };
 
 /**
- * How much of the position one withdrawal may take, and what "all of it"
- * means. A pot gives only its own share, and nothing while its commitment
- * holds. Loose money gives only what is not set aside, so taking "all" of
- * it cannot quietly empty a pot; when nothing is set aside, "all" is the
- * pool's own everything, which also sweeps the dust of rounding.
+ * How much of a position one withdrawal may take. A pot gives only its own
+ * share, and nothing while its commitment holds. Loose money gives only what
+ * is not set aside, so taking "all" of it cannot quietly empty a pot. Shares
+ * are whatever the venue counts in; `worth` turns them into base units at
+ * today's price.
  */
 export function allowance(input: {
   pot: string | null;
   split: Split;
-  bRate: bigint;
+  worth: (shares: bigint) => bigint;
   /** Whether the pot's commitment is open; ignored for loose money. */
   open: boolean;
   until?: string | null;
 }): Allowance {
-  const { pot, split, bRate } = input;
+  const { pot, split, worth } = input;
   if (pot) {
     const share = split.pots.find((p) => p.pot === pot);
     if (!share || share.bTokens === 0n)
@@ -143,21 +154,38 @@ export function allowance(input: {
     if (!input.open)
       return {
         ok: false,
-        reason: `This pot is locked${input.until ? ` until ${input.until}` : ""}, and Claus keeps that promise for its Grow money too. Blend itself would pay it out, because the position is yours; Claus will not build that withdrawal for you.`,
+        reason: `This pot is locked${input.until ? ` until ${input.until}` : ""}, and Claus keeps that promise for its savings too. The venue itself would pay it out, because the position is yours; Claus will not build that withdrawal for you.`,
       };
-    const worth = positionValue(share.bTokens, bRate);
-    return { ok: true, maxUnits: worth, all: worth };
+    return {
+      ok: true,
+      maxShares: share.bTokens,
+      maxUnits: worth(share.bTokens),
+      whole: false,
+    };
   }
-  const loose = positionValue(split.looseBTokens, bRate);
-  if (split.pots.every((p) => p.bTokens === 0n))
-    return { ok: true, maxUnits: EVERYTHING, all: EVERYTHING };
-  if (loose === 0n)
+  const setAside = split.pots.some((p) => p.bTokens > 0n);
+  if (setAside && split.looseBTokens === 0n)
     return {
       ok: false,
       reason:
-        "Everything growing is set aside for a pot. Take it back from that pot.",
+        "Everything growing here is set aside for a pot. Take it back from that pot.",
     };
-  return { ok: true, maxUnits: loose, all: loose };
+  return {
+    ok: true,
+    maxShares: split.looseBTokens,
+    maxUnits: worth(split.looseBTokens),
+    whole: !setAside,
+  };
+}
+
+/** Bond or vault shares for a USDC amount, rounded up so the amount is reached. */
+export function sharesFor(
+  units: bigint,
+  totalShares: bigint,
+  totalUnits: bigint,
+): bigint {
+  if (totalUnits <= 0n) return 0n;
+  return (units * totalShares + totalUnits - 1n) / totalUnits;
 }
 
 // ── watching ──────────────────────────────────────────────────────────────

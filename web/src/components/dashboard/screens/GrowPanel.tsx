@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { contractUrl, type StellarNetwork } from "@/features/stellar/explorer";
+import {
+  assetUrl,
+  contractUrl,
+  type StellarNetwork,
+} from "@/features/stellar/explorer";
 import type { RouterOutputs } from "@/server/root";
 import { trpc } from "@/trpc/react";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
 import { ErrorNote, Money } from "./kit";
 import { useRound } from "./stellarRound";
 
-// Grow: savings lent in a Blend pool, where borrowers pay interest on them.
-// Everything on this panel is read from the pool when it is shown; Claus
-// remembers only what went in and came out (and for which pot), so it can say
-// what the pool paid and whose share is whose. The position is the owner's
+// One savings venue in full: a Blend pool, a DeFindex vault or a tokenized
+// bond. Everything on this panel is read from the venue when it is shown;
+// Claus remembers only what went in and came out (and for which pot), so it
+// can say what it paid and whose share is whose. The position is the owner's
 // own, in their wallet's name.
 
 type View = Extract<RouterOutputs["stellar"]["grow"], { available: true }>;
@@ -24,6 +28,11 @@ const select =
   "h-10 rounded-(--dash-radius-sm) border border-(--dash-line-strong) bg-transparent px-3 text-sm";
 
 const percent = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+
+function Rate({ view }: { view: View }) {
+  if (view.aprBps === null) return <>Measuring</>;
+  return <>{percent(view.aprBps)}</>;
+}
 const day = (iso: string) => iso.slice(0, 10);
 
 function Figure({
@@ -182,11 +191,14 @@ type Form =
 export function GrowPanel({
   network,
   address,
+  venue,
 }: {
   network: StellarNetwork;
   address: string;
+  /** Which venue; the first on offer when left out. */
+  venue?: string;
 }) {
-  const view = trpc.stellar.grow.useQuery(undefined, {
+  const view = trpc.stellar.grow.useQuery(venue ? { venue } : undefined, {
     retry: false,
     refetchInterval: 60_000,
   });
@@ -203,6 +215,7 @@ export function GrowPanel({
     amount: string;
     pot: string | null;
   } | null>(null);
+  const [eligible, setEligible] = useState(false);
 
   const v = view.data;
   if (view.isLoading) return null;
@@ -223,16 +236,47 @@ export function GrowPanel({
     );
   };
 
+  const id = v.venue.id;
+  const isBond = v.venue.kind === "bond";
+  const words = isBond
+    ? {
+        put: "Buy",
+        back: "Sell",
+        putting: "Sign and buy",
+        backing: "Sign and sell",
+      }
+    : {
+        put: "Grow",
+        back: "Take back",
+        putting: "Sign and grow",
+        backing: "Sign and take back",
+      };
   const supply = (value: string, pot: string | null) =>
     run(
-      () => prepare.mutateAsync({ kind: "supply", amount: value, pot }),
-      (signedXdr) => complete.mutateAsync({ signedXdr, pot }),
+      () =>
+        prepare.mutateAsync({
+          venue: id,
+          kind: "supply",
+          amount: value,
+          pot,
+          eligible: v.venue.restriction ? eligible : undefined,
+        }),
+      (signedXdr) => complete.mutateAsync({ signedXdr, venue: id, pot }),
     );
   const withdraw = (value: string | null, pot: string | null) =>
     run(
-      () => prepare.mutateAsync({ kind: "withdraw", amount: value, pot }),
-      (signedXdr) => complete.mutateAsync({ signedXdr, pot }),
+      () =>
+        prepare.mutateAsync({
+          venue: id,
+          kind: "withdraw",
+          amount: value,
+          pot,
+        }),
+      (signedXdr) => complete.mutateAsync({ signedXdr, venue: id, pot }),
     );
+  const where = v.pool.startsWith("C")
+    ? contractUrl(network, v.pool)
+    : assetUrl(network, v.pool);
 
   /** Pot (or "Yours") → wallet → Blend, set aside for that pot. Two signatures. */
   const move = async (value: string, from: string) => {
@@ -257,22 +301,19 @@ export function GrowPanel({
     >
       <div className="grid gap-1 px-5 pt-5">
         <h3 id="grow-title" className="text-base font-semibold">
-          Grow your savings
-        </h3>
-        <p className="max-w-2xl text-sm text-(--dash-ash)">
-          Lend USDC in a{" "}
           <a
-            className="underline underline-offset-2"
-            href={contractUrl(network, v.pool)}
+            className="underline-offset-2 hover:underline"
+            href={where}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Blend pool
-          </a>{" "}
-          and borrowers pay you interest on it, every second. Set it aside for a
-          pot and it counts toward that pot&rsquo;s goal, and Claus keeps the
-          pot&rsquo;s lock for it. You sign each move in your own wallet, and
-          the position is in your name.
+            {v.venue.name}
+          </a>
+        </h3>
+        <p className="max-w-2xl text-sm text-(--dash-ash)">
+          {v.venue.earns} Set it aside for a pot and it counts toward that
+          pot&rsquo;s goal, and Claus keeps the pot&rsquo;s lock for it. You
+          sign each move in your own wallet, and the position is in your name.
         </p>
       </div>
 
@@ -286,20 +327,45 @@ export function GrowPanel({
         <Figure name="Earned">
           <Signed minor={v.earnedMinor} />
         </Figure>
-        <Figure name="Rate now">{percent(v.aprBps)}</Figure>
+        <Figure name="Rate now">
+          <Rate view={v} />
+        </Figure>
       </div>
 
       <div className="grid gap-5 p-5">
         <Warnings view={v} />
 
         <p className="text-sm text-(--dash-ash)">
-          {percent(v.aprBps)} a year at today&rsquo;s borrowing (
-          {percent(v.utilizationBps)} of the pool is lent out). The rate moves
-          with every loan and repayment; it is a reading, not a promise.
+          {v.aprSource === "pool" && v.aprBps !== null
+            ? `${percent(v.aprBps)} a year at today's borrowing (${percent(v.utilizationBps ?? 0)} of the pool is lent out). The rate moves with every loan and repayment; it is a reading, not a promise.`
+            : v.aprSource === "measured" && v.aprBps !== null
+              ? `${percent(v.aprBps)} a year, measured from its price over the days Claus has read it. A measurement of the past, not a promise.`
+              : "It publishes no rate, so Claus measures one from its price each day; there is not a week of readings yet."}
           {v.sameAsset
             ? null
-            : " On testnet Blend lends its own test USDC, not the Circle USDC your pots hold, so Grow uses that token from your wallet. On mainnet it is the same USDC, and you can move a pot straight into Grow."}
+            : " This takes a different token from the USDC your pots hold (on testnet, Blend's own test USDC), so it uses that token from your wallet."}
         </p>
+        {v.notes.map((n) => (
+          <p key={n} className="border border-(--dash-line-strong) p-3 text-sm">
+            {n}
+          </p>
+        ))}
+        {v.issuerValueMinor !== null && hasPosition ? (
+          <p className="text-sm">
+            Worth <Money minor={v.valueMinor} /> if sold on the DEX now; the
+            issuer values it at <Money minor={v.issuerValueMinor} />.
+          </p>
+        ) : null}
+        <details className="text-sm">
+          <summary className="cursor-pointer text-(--dash-ash)">
+            What can go wrong
+          </summary>
+          <ul className="mt-2 grid list-disc gap-1 pl-5">
+            {v.venue.risks.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </details>
 
         <History points={v.history} />
 
@@ -343,7 +409,7 @@ export function GrowPanel({
                       className={dashButtonSecondary}
                       onClick={() => toggle({ kind: "supply", pot: pot.pot })}
                     >
-                      Grow for it
+                      {words.put} for it
                     </button>
                     {growing ? (
                       <button
@@ -359,7 +425,7 @@ export function GrowPanel({
                           toggle({ kind: "withdraw", pot: pot.pot })
                         }
                       >
-                        Take back
+                        {words.back}
                       </button>
                     ) : null}
                   </div>
@@ -380,8 +446,7 @@ export function GrowPanel({
         ) : null}
 
         <p className="text-sm">
-          In your wallet: <Money minor={v.walletMinor} /> of the pool&rsquo;s
-          USDC
+          In your wallet: <Money minor={v.walletMinor} /> of the USDC this takes
           {hasPosition && v.warnings.some((w) => w.kind === "liquidity") ? (
             <>
               {" "}
@@ -404,9 +469,11 @@ export function GrowPanel({
           <button
             type="button"
             className={dashButtonSecondary}
+            disabled={!v.supplyOpen}
+            title={v.supplyReason ?? undefined}
             onClick={() => toggle({ kind: "supply", pot: null })}
           >
-            Grow from wallet
+            {words.put} from wallet
           </button>
           {looseGrowing ? (
             <>
@@ -415,7 +482,7 @@ export function GrowPanel({
                 className={dashButtonSecondary}
                 onClick={() => toggle({ kind: "withdraw", pot: null })}
               >
-                Take some back
+                {isBond ? "Sell some" : "Take some back"}
               </button>
               <button
                 type="button"
@@ -423,7 +490,9 @@ export function GrowPanel({
                 disabled={busy}
                 onClick={() => void withdraw(null, null)}
               >
-                Take back all not set aside
+                {isBond
+                  ? "Sell all not set aside"
+                  : "Take back all not set aside"}
               </button>
             </>
           ) : null}
@@ -467,12 +536,14 @@ export function GrowPanel({
                 className={dashButtonPrimary}
                 disabled={busy || !amount.trim()}
               >
-                {busy ? "Waiting for your wallet…" : "Sign twice and grow"}
+                {busy
+                  ? "Waiting for your wallet…"
+                  : `Sign twice and ${words.put.toLowerCase()}`}
               </button>
             </div>
             <p className="text-xs text-(--dash-ash) sm:col-span-3">
               Two signatures: the first takes it out to your wallet, the second
-              lends it in Blend
+              puts it in {v.venue.name}
               {source.startsWith("pos:")
                 ? ", set aside for this pot, so it counts toward its goal and keeps its lock in Claus"
                 : ""}
@@ -498,7 +569,7 @@ export function GrowPanel({
                   })
                 }
               >
-                Sign and grow it now
+                {words.putting} it now
               </button>
             </div>
           </div>
@@ -559,13 +630,19 @@ export function GrowPanel({
               <button
                 type="submit"
                 className={dashButtonPrimary}
-                disabled={busy || !amount.trim()}
+                disabled={
+                  busy ||
+                  !amount.trim() ||
+                  (form.kind === "supply" &&
+                    v.venue.restriction !== null &&
+                    !eligible)
+                }
               >
                 {busy
                   ? "Waiting for your wallet…"
                   : form.kind === "supply"
-                    ? "Sign and grow"
-                    : "Sign and take back"}
+                    ? words.putting
+                    : words.backing}
               </button>
               {form.kind === "withdraw" && form.pot ? (
                 <button
@@ -582,16 +659,26 @@ export function GrowPanel({
                 </button>
               ) : null}
             </div>
+            {form.kind === "supply" && v.venue.restriction ? (
+              <label className="flex items-start gap-2 text-sm sm:col-span-3">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={eligible}
+                  onChange={(e) => setEligible(e.target.checked)}
+                />
+                <span>{v.venue.restriction}</span>
+              </label>
+            ) : null}
           </form>
         ) : null}
         {feedback}
 
         <p className="text-xs text-(--dash-ash)">
-          Lending carries risk: Blend is a third-party contract, and money in it
-          is outside your pots and outside Claus&rsquo;s books. A pot&rsquo;s
-          lock reaches into Blend only as far as Claus refusing to build the
-          withdrawal: Blend itself would pay it to you, because the position is
-          yours.
+          Money here is outside your pots and outside Claus&rsquo;s books. A
+          pot&rsquo;s lock reaches in only as far as Claus refusing to build the
+          withdrawal: the venue itself would pay it to you, because the position
+          is yours.
         </p>
 
         {v.moves.length > 0 ? (
@@ -599,7 +686,14 @@ export function GrowPanel({
             {v.moves.map((m) => (
               <li key={m.id} className="flex flex-wrap justify-between gap-2">
                 <span>
-                  {m.kind === "supply" ? "Grew" : "Took back"} {m.amount} USDC
+                  {m.kind === "supply"
+                    ? isBond
+                      ? "Bought with"
+                      : "Grew"
+                    : isBond
+                      ? "Sold for"
+                      : "Took back"}{" "}
+                  {m.amount} USDC
                   {m.pot ? ` · ${m.pot.slice(4)}` : ""} ·{" "}
                   {new Date(m.at).toLocaleDateString()}
                 </span>

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { available, type BlendReserve } from "../src/features/stellar/blend";
+import {
+  available,
+  type BlendReserve,
+  positionValue,
+} from "../src/features/stellar/blend";
 import {
   allowance,
   CROWDED_BPS,
   commitmentOpen,
-  EVERYTHING,
   progressBps,
+  sharesFor,
   splitByPot,
   type TaggedMove,
   warnings,
@@ -79,6 +83,8 @@ describe("splitting one position by pot", () => {
   });
 });
 
+const at = (bRate: bigint) => (shares: bigint) => positionValue(shares, bRate);
+
 describe("what one withdrawal may take", () => {
   const split = splitByPot(
     [supply("pos:emergency", 100n), supply(null, 50n)],
@@ -89,40 +95,51 @@ describe("what one withdrawal may take", () => {
     const a = allowance({
       pot: "pos:emergency",
       split,
-      bRate: RATE_115,
+      worth: at(RATE_115),
       open: true,
     });
-    expect(a).toEqual({ ok: true, maxUnits: 115n * USDC, all: 115n * USDC });
+    expect(a).toEqual({
+      ok: true,
+      maxShares: 100n * USDC,
+      maxUnits: 115n * USDC,
+      whole: false,
+    });
   });
 
   it("gives a locked pot nothing, and says why in words", () => {
     const a = allowance({
       pot: "pos:emergency",
       split,
-      bRate: RATE_1,
+      worth: at(RATE_1),
       open: false,
       until: "2027-06-01",
     });
     expect(a.ok).toBe(false);
     if (!a.ok) {
       expect(a.reason).toMatch(/locked until 2027-06-01/);
-      expect(a.reason).toMatch(/Blend itself would pay it out/);
+      expect(a.reason).toMatch(/venue itself would pay it out/);
     }
   });
 
   it("lets loose money take only what is not set aside, so 'all' cannot empty a pot", () => {
-    const a = allowance({ pot: null, split, bRate: RATE_1, open: true });
-    expect(a).toEqual({ ok: true, maxUnits: 50n * USDC, all: 50n * USDC });
+    const a = allowance({ pot: null, split, worth: at(RATE_1), open: true });
+    expect(a).toEqual({
+      ok: true,
+      maxShares: 50n * USDC,
+      maxUnits: 50n * USDC,
+      whole: false,
+    });
   });
 
-  it("asks the pool for everything only when nothing is set aside", () => {
+  it("lets 'all' mean the venue's everything only when nothing is set aside", () => {
     const loose = splitByPot([supply(null, 10n)], 10n * USDC);
     expect(
-      allowance({ pot: null, split: loose, bRate: RATE_1, open: true }),
+      allowance({ pot: null, split: loose, worth: at(RATE_1), open: true }),
     ).toEqual({
       ok: true,
-      maxUnits: EVERYTHING,
-      all: EVERYTHING,
+      maxShares: 10n * USDC,
+      maxUnits: 10n * USDC,
+      whole: true,
     });
   });
 
@@ -132,13 +149,17 @@ describe("what one withdrawal may take", () => {
       allowance({
         pot: "pos:boat",
         split: allSetAside,
-        bRate: RATE_1,
+        worth: at(RATE_1),
         open: true,
       }).ok,
     ).toBe(false);
     expect(
-      allowance({ pot: null, split: allSetAside, bRate: RATE_1, open: true })
-        .ok,
+      allowance({
+        pot: null,
+        split: allSetAside,
+        worth: at(RATE_1),
+        open: true,
+      }).ok,
     ).toBe(false);
   });
 });
@@ -221,5 +242,14 @@ describe("what is worth a warning", () => {
       },
     } as unknown as BlendReserve;
     expect(available(reserve)).toBe(300n * USDC);
+  });
+});
+
+describe("shares for an amount", () => {
+  it("rounds up, so selling that many shares reaches the amount asked", () => {
+    // 1000 shares worth 1100 units: 100 units needs 90.9… → 91 shares.
+    expect(sharesFor(100n, 1000n, 1100n)).toBe(91n);
+    expect(sharesFor(110n, 1000n, 1100n)).toBe(100n);
+    expect(sharesFor(5n, 0n, 0n)).toBe(0n);
   });
 });
