@@ -34,6 +34,7 @@ const base: View = {
   pool: "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
   asset: "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
   sameAsset: false,
+  faucet: false,
   address: "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU",
   walletMinor: "12000",
   valueMinor: "7700",
@@ -155,6 +156,24 @@ describe("Grow panel", () => {
     expect(
       screen.getByText(/taken out of Blend directly, outside Claus/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("test tokens on testnet", () => {
+  it("offers Blend's faucet only where the venue takes its token and the wallet has none", () => {
+    renderPanel({ ...base, faucet: true, walletMinor: "0" });
+    expect(
+      screen.getByRole("button", { name: "Get 1000 test USDC" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByText(/Blend's faucet hands it out on testnet/),
+    ).toBeInTheDocument();
+  });
+  it("does not offer it once the wallet holds some, or where it does not apply", () => {
+    renderPanel({ ...base, faucet: true });
+    expect(
+      screen.queryByRole("button", { name: "Get 1000 test USDC" }),
+    ).toBeNull();
   });
 });
 

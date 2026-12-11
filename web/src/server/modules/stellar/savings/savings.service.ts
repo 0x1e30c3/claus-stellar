@@ -30,7 +30,13 @@ import {
 import { notifyGrowWarning } from "../../notifications/notifications.service";
 import { InvoiceNotPayableError } from "../../payments/payments.errors";
 import { chainBalance, chainBalances, chainVault } from "../contract";
-import { config } from "../rpc";
+import {
+  BLEND_TEST_USDC,
+  blendFaucet,
+  checkFaucet,
+  config,
+  submit,
+} from "../rpc";
 import type { StellarConfig } from "../stellar.config";
 import {
   ChainMismatchError,
@@ -260,6 +266,28 @@ const summary = (v: Venue): VenueSummary => ({
   sameAsset: sameAsset(v),
 });
 
+/** Whether this venue takes Blend's test USDC, which only Blend's faucet hands out. */
+const takesBlendTestUsdc = (v: Venue) =>
+  config().network === "testnet" &&
+  v.asset === "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU";
+
+/**
+ * Testnet only: the faucet's transaction for the owner's wallet to sign,
+ * already signed by the token's issuer. Claus signs nothing.
+ */
+export async function prepareFaucet(owner: string) {
+  return { xdr: await blendFaucet(await wallet(owner)) };
+}
+
+/** Sends the faucet's transaction once it is shown to be only that. */
+export async function completeFaucet(owner: string, signedXdr: string) {
+  const address = await wallet(owner);
+  checkFaucet(signedXdr, address);
+  const hash = await submit(signedXdr);
+  await audit(owner, "savings.faucet", { tx: hash, asset: BLEND_TEST_USDC });
+  return { hash, url: txUrl(config().network, hash) };
+}
+
 export type GrowPotView = {
   pot: string;
   label: string;
@@ -294,6 +322,8 @@ export type GrowView =
       pool: string;
       asset: string;
       sameAsset: boolean;
+      /** Testnet: this takes Blend's test USDC, which its faucet hands out. */
+      faucet: boolean;
       address: string;
       walletMinor: string;
       valueMinor: string;
@@ -425,6 +455,7 @@ export async function growView(
     pool: venue.contract,
     asset: venue.asset,
     sameAsset: sameAsset(venue),
+    faucet: takesBlendTestUsdc(venue),
     address: r.address,
     walletMinor: cents(r.pos.walletUnits),
     valueMinor: cents(valueUnits),
@@ -784,6 +815,18 @@ export async function watchGrow(): Promise<{
   } catch {
     return { watched: 0, warned: 0 };
   }
+  // Every venue's price, every day, whether anyone has used it yet: a vault's
+  // or a bond's rate is measured from these, and a week has to pass first.
+  const reader = config().readAccount;
+  if (reader)
+    for (const v of venues) {
+      try {
+        const pos = await ADAPTERS[v.kind].position(v, reader);
+        if (pos.priceE12 !== null) await keepPrice(v, pos.priceE12);
+      } catch (e) {
+        console.error("[savings] price", v.id, e);
+      }
+    }
   const rows = await getDb()
     .selectDistinct({ owner: growMoves.owner, pool: growMoves.pool })
     .from(growMoves);

@@ -28,8 +28,10 @@ import {
 } from "./fx.service";
 import { offRampQuote, offRamps, simulateOffRamp } from "./gaian.service";
 import {
+  completeFaucet,
   completeGrow,
   growView,
+  prepareFaucet,
   prepareGrow,
   savingsOverview,
 } from "./savings/savings.service";
@@ -291,6 +293,17 @@ export const stellarRouter = createTRPCRouter({
           eligible: input.eligible,
         }),
       ),
+    ),
+
+  /** Testnet: Blend's faucet transaction for the owner's wallet to sign. */
+  prepareFaucet: protectedProcedure.mutation(async ({ ctx }) =>
+    speak(async () => prepareFaucet(await owner(ctx))),
+  ),
+
+  completeFaucet: protectedProcedure
+    .input(signed)
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => completeFaucet(await owner(ctx), input.signedXdr)),
     ),
 
   completeGrow: protectedProcedure

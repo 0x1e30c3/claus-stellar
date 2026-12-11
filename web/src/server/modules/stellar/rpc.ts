@@ -225,6 +225,26 @@ export function decodeCall(signedXdr: string): DecodedCall {
 }
 
 /** Sends a signed transaction and waits for the network's answer. */
+/** The contract a transaction calls, if it calls one. */
+function contractOf(
+  tx: ReturnType<typeof TransactionBuilder.fromXDR>,
+): string | undefined {
+  try {
+    const op = (
+      tx as { operations?: { type: string; func?: xdr.HostFunction }[] }
+    ).operations?.[0];
+    if (op?.type !== "invokeHostFunction" || !op.func) return undefined;
+    const fn = op.func as unknown as {
+      invokeContract(): { contractAddress(): xdr.ScAddress };
+    };
+    return Address.fromScAddress(
+      fn.invokeContract().contractAddress(),
+    ).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export async function submit(signedXdr: string): Promise<string> {
   const c = config();
   const tx = TransactionBuilder.fromXDR(signedXdr, c.passphrase);
@@ -238,8 +258,18 @@ export async function submit(signedXdr: string): Promise<string> {
     attempts: 30,
     sleepStrategy: () => 1000,
   });
-  if (done.status === rpc.Api.GetTransactionStatus.FAILED)
-    throw new TxFailedError("The transaction failed on chain.");
+  if (done.status === rpc.Api.GetTransactionStatus.FAILED) {
+    const failed = done as rpc.Api.GetFailedTransactionResponse & {
+      diagnosticEventsXdr?: unknown[];
+    };
+    const reason = failureSentence(
+      failed.resultXdr,
+      failed.diagnosticEventsXdr ?? [],
+      contractOf(tx),
+    );
+    console.error("[stellar] failed", hash, reason);
+    throw new TxFailedError(reason);
+  }
   if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS)
     throw new TxPendingError();
   return hash;
@@ -605,35 +635,98 @@ export function decodePathPayment(signedXdr: string): DecodedPathPayment {
  * What a path payment actually delivered, read from the transaction's own
  * result on chain (not from a quote): the strict send's `last.amount`.
  */
-type XdrOpResult = {
-  switch(): { name: string };
-  pathPaymentStrictSendResult(): {
-    success(): { last(): { amount(): { toString(): string } } };
+/**
+ * A transaction result as plain data. SDK 17 hands back its own XDR class,
+ * whose fields are read through `toXdrObject()`, not the accessor methods
+ * the older classes had.
+ */
+type ResultObject = {
+  result: {
+    code: number;
+    results?: {
+      code: number;
+      tr?: Record<string, unknown> & { type: number };
+    }[];
   };
 };
+
+function resultObject(r: unknown): ResultObject | null {
+  const o = r as { toXdrObject?: () => ResultObject } | null;
+  return o?.toXdrObject ? o.toXdrObject() : null;
+}
 
 export async function pathPaymentDelivered(hash: string): Promise<bigint> {
   const tx = await server().getTransaction(hash);
   if (tx.status !== rpc.Api.GetTransactionStatus.SUCCESS)
     throw new TxPendingError();
-  // The SDK's typings for the result union are looser than the XDR itself,
-  // so it is read by name: the strict send's success carries `last`.
-  const result = tx.resultXdr as unknown as {
-    result(): { results(): { tr(): XdrOpResult }[] };
-  };
-  for (const r of result.result().results()) {
-    const inner = r.tr();
-    if (inner.switch().name === "pathPaymentStrictSend")
-      return BigInt(
-        inner
-          .pathPaymentStrictSendResult()
-          .success()
-          .last()
-          .amount()
-          .toString(),
-      );
+  for (const r of resultObject(tx.resultXdr)?.result.results ?? []) {
+    const res = r.tr?.pathPaymentStrictSendResult as
+      | { success?: { last?: { amount?: bigint | string } } }
+      | undefined;
+    const amount = res?.success?.last?.amount;
+    if (amount !== undefined) return BigInt(amount);
   }
   throw new TxFailedError("That transaction did not trade.");
+}
+
+/** Operation failures worth a sentence of their own (Stellar's result codes). */
+const OP_FAILURES: Record<string, Record<number, string>> = {
+  pathPaymentStrictSendResult: {
+    [-2]: "Your wallet does not hold that much.",
+    [-10]:
+      "There is not enough on the DEX's order book to fill that trade. Try less.",
+    [-12]:
+      "The price moved past the 1% allowed while you were signing. Nothing was traded; try again.",
+    [-4]: "The issuer has frozen this token in your wallet.",
+    [-7]: "The issuer has not authorised your wallet to hold this token.",
+  },
+  changeTrustResult: {
+    [-4]: "Your wallet needs 0.5 XLM more to hold a new token (Stellar's reserve for a trustline).",
+  },
+  invokeHostFunctionResult: {
+    [-3]: "The transaction ran out of the resources it was given. Start again; the network fee is re-estimated each time.",
+    [-5]: "The transaction's fee did not cover what it did. Start again.",
+  },
+};
+
+/** Why a transaction failed, in a sentence, from its result and diagnostics. */
+export function failureSentence(
+  resultXdr: unknown,
+  diagnostics: unknown[] = [],
+  contractId?: string,
+): string {
+  const o = resultObject(resultXdr);
+  if (o?.result.code === -3)
+    return "The transaction expired before it reached the network. Start again.";
+  for (const r of o?.result.results ?? []) {
+    for (const [key, sentences] of Object.entries(OP_FAILURES)) {
+      const code = (r.tr?.[key] as { code?: number } | undefined)?.code;
+      if (code !== undefined && code < 0 && sentences[code])
+        return sentences[code];
+    }
+  }
+  // A contract that refused says so in its diagnostic events: Error(Contract, #n).
+  const text = diagnostics
+    .map((d) => {
+      try {
+        return JSON.stringify(
+          (d as { toXdrObject?: () => unknown }).toXdrObject?.() ?? d,
+          (_k, v) => (typeof v === "bigint" ? v.toString() : v),
+        );
+      } catch {
+        return "";
+      }
+    })
+    .join(" ");
+  // The state the transaction was simulated against moved before it landed
+  // (a pool updates its emissions once a ledger passes): simulating again
+  // includes what it needs.
+  if (text.includes("outside of the footprint"))
+    return "Something it touches changed between building and sending it (the pool updates itself as ledgers pass). Nothing moved; start again and it will be built against the new state.";
+  const m = /"contractCode":(\d+)|Error\(Contract, #(\d+)\)/.exec(text);
+  if (m)
+    return simulationSentence(`Error(Contract, #${m[1] ?? m[2]})`, contractId);
+  return "The transaction failed on chain.";
 }
 
 /**
@@ -664,5 +757,54 @@ export async function issuerBondPrice(
     };
   } catch {
     return null;
+  }
+}
+
+/** Blend's testnet faucet (blend-ui `NEXT_PUBLIC_FAUCET_URL`). */
+const BLEND_FAUCET =
+  "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets";
+/** The classic asset behind Blend's test USDC (SAC CAQCFVLO…RCJU). */
+export const BLEND_TEST_USDC =
+  "USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56";
+
+/**
+ * Testnet only: Blend's faucet, which answers with a transaction its issuer
+ * has already signed: a trustline and a payment for each of its test tokens
+ * (1000 USDC among them) to `address`. The wallet adds its own signature.
+ * Claus signs nothing; `completeFaucet` checks it is only that before sending.
+ */
+export async function blendFaucet(address: string): Promise<string> {
+  if (config().network !== "testnet")
+    throw new TxFailedError("Test tokens exist only on testnet.");
+  const res = await fetch(
+    `${BLEND_FAUCET}?userId=${encodeURIComponent(address)}`,
+  );
+  if (!res.ok)
+    throw new TxFailedError("Blend's faucet did not answer. Try again.");
+  return (await res.text()).trim();
+}
+
+/**
+ * A faucet transaction may only add trustlines for, and pay into, `address`,
+ * from the test token's issuer. Anything else is refused before it is sent.
+ */
+export function checkFaucet(
+  signedXdr: string,
+  address: string,
+  issuer = BLEND_TEST_USDC.split(":")[1],
+): void {
+  const c = config();
+  const tx = TransactionBuilder.fromXDR(signedXdr, c.passphrase);
+  if (tx instanceof FeeBumpTransaction)
+    throw new TxFailedError("That is not the faucet's transaction.");
+  if (tx.source !== issuer)
+    throw new TxFailedError("That is not the faucet's transaction.");
+  for (const op of tx.operations) {
+    const ok =
+      (op.type === "changeTrust" && op.source === address) ||
+      (op.type === "payment" &&
+        op.destination === address &&
+        (op.source ?? tx.source) === issuer);
+    if (!ok) throw new TxFailedError("That is not the faucet's transaction.");
   }
 }

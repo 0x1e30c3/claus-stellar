@@ -514,6 +514,14 @@ describe.skipIf(!available)("savings in a vault and a bond (Postgres)", () => {
     });
   });
 
+  it("keeps every venue's price each day, used or not, so a rate can be measured", async () => {
+    await savings.watchGrow();
+    const rows = await db.getDb().select().from(schema.savingsPrices);
+    expect(rows.map((r) => r.venue).sort()).toEqual(
+      [DEFINDEX.contract, BOND.contract].sort(),
+    );
+  });
+
   it("puts every venue side by side, with the total", async () => {
     const o = await savings.savingsOverview(owner);
     if (!o.available) throw new Error("off");
@@ -562,5 +570,73 @@ describe("reading back a signed trade", () => {
       destination: me,
     });
     expect(() => decodePathPayment(build(true))).toThrow(/more than a trade/);
+  });
+});
+
+describe("the faucet's transaction, and failures in words", () => {
+  const issuer = Keypair.random();
+  const me = Keypair.random().publicKey();
+  const faucetTx = (pay: string, extra = false) => {
+    process.env.CLAUS_ROUTER_CONTRACT_ID = ROUTER;
+    const usdc = new Asset("USDC", issuer.publicKey());
+    const b = new TransactionBuilder(new Account(issuer.publicKey(), "1"), {
+      fee: BASE_FEE,
+      networkPassphrase: Networks.TESTNET,
+    })
+      .addOperation(Operation.changeTrust({ asset: usdc, source: me }))
+      .addOperation(
+        Operation.payment({ destination: pay, asset: usdc, amount: "1000" }),
+      );
+    if (extra)
+      b.addOperation(
+        Operation.payment({
+          destination: THEM,
+          asset: Asset.native(),
+          amount: "5",
+          source: me,
+        }),
+      );
+    return b.setTimeout(30).build().toXDR();
+  };
+
+  it("lets through only trustlines and payments from the issuer to this wallet", async () => {
+    const rpc = await vi.importActual<
+      typeof import("../src/server/modules/stellar/rpc")
+    >("../src/server/modules/stellar/rpc");
+    const from = issuer.publicKey();
+    expect(() => rpc.checkFaucet(faucetTx(me), me, from)).not.toThrow();
+    // Paying anyone else, or anything more, is refused.
+    expect(() => rpc.checkFaucet(faucetTx(THEM), me, from)).toThrow(
+      /not the faucet/,
+    );
+    expect(() => rpc.checkFaucet(faucetTx(me, true), me, from)).toThrow(
+      /not the faucet/,
+    );
+    // By default it is tied to Blend's real issuer: a look-alike is refused.
+    expect(() => rpc.checkFaucet(faucetTx(me), me)).toThrow(/not the faucet/);
+  });
+
+  it("says why a trade failed, from Stellar's own result codes", async () => {
+    const { failureSentence } = await vi.importActual<
+      typeof import("../src/server/modules/stellar/rpc")
+    >("../src/server/modules/stellar/rpc");
+    const result = (tr: Record<string, unknown>, code = -1) => ({
+      toXdrObject: () => ({ result: { code, results: [{ code: 0, tr }] } }),
+    });
+    expect(
+      failureSentence(
+        result({ type: 13, pathPaymentStrictSendResult: { code: -12 } }),
+      ),
+    ).toMatch(/price moved past the 1%/);
+    expect(
+      failureSentence(result({ type: 6, changeTrustResult: { code: -4 } })),
+    ).toMatch(/0.5 XLM/);
+    expect(failureSentence(result({}, -3))).toMatch(/expired/);
+    expect(
+      failureSentence(
+        result({ type: 24, invokeHostFunctionResult: { code: -2 } }),
+        ["trying to access contract data key outside of the footprint"],
+      ),
+    ).toMatch(/changed between building and sending/);
   });
 });

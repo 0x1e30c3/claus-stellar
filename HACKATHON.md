@@ -1020,10 +1020,17 @@ BENJI (issuer KYC, no DEX market). Every bond issuer can freeze or claw back,
 and the screen says so; buying asks the owner to confirm they are not a US
 person, and that statement is audited (`savings.eligible`).
 
-TODO(verify) on a live testnet run: the ScVal shape of DeFindex's
-`deposit`/`withdraw` event data (read as a struct with `df_tokens_minted` /
-`df_tokens_burned`, from the vault's source), and a USTRY round trip end to
-end in a wallet.
+**Verified live on testnet (2026-12-11)**, `LIVE_STELLAR=1 pnpm --filter web
+exec vitest run test/savingsLive.test.ts`, with a throwaway friendbot key
+playing the wallet: USTRY bought with 20 USDC and sold back; Blend Regional
+20 USDC in, "everything" (i128::MAX) out, 19.9999999 back; DeFindex 50 USDC in,
+half the shares out for 24.9999999 (the event data is the struct the source
+says); TestnetV2 30 USDC in and out with interest. Found and fixed on the way:
+SDK 17 hands results back as a class read through `toXdrObject()`; a
+withdrawal simulated in the deposit's own ledger misses the pool's `EmisData`
+and fails on chain ("outside of the footprint"), now a sentence telling the
+owner to start again; Blend Regional's rate rounds to 0 bps (ir_mod at its
+floor, 6.7% lent), now shown as "under 0.01%".
 
 ## 12. Risks and fallbacks
 

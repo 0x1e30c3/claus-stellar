@@ -28,10 +28,12 @@ const select =
   "h-10 rounded-(--dash-radius-sm) border border-(--dash-line-strong) bg-transparent px-3 text-sm";
 
 const percent = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+/** A rate below one basis point is real, just small: say so rather than 0.00%. */
+const rate = (bps: number) => (bps === 0 ? "under 0.01%" : percent(bps));
 
 function Rate({ view }: { view: View }) {
   if (view.aprBps === null) return <>Measuring</>;
-  return <>{percent(view.aprBps)}</>;
+  return <>{rate(view.aprBps)}</>;
 }
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -104,8 +106,7 @@ function History({ points }: { points: View["history"] }) {
       </svg>
       <figcaption className="text-xs text-(--dash-ash)">
         {first.day} to {last.day}: solid is what it was worth, dashed is what
-        you had put in. Rate then {percent(first.aprBps)}, now{" "}
-        {percent(last.aprBps)}.
+        you had put in. Rate then {rate(first.aprBps)}, now {rate(last.aprBps)}.
       </figcaption>
     </figure>
   );
@@ -204,6 +205,8 @@ export function GrowPanel({
   });
   const prepare = trpc.stellar.prepareGrow.useMutation();
   const complete = trpc.stellar.completeGrow.useMutation();
+  const faucet = trpc.stellar.prepareFaucet.useMutation();
+  const faucetDone = trpc.stellar.completeFaucet.useMutation();
   const prepareWithdraw = trpc.stellar.prepareWithdraw.useMutation();
   const completeWithdraw = trpc.stellar.completeWithdraw.useMutation();
   const { busy, run, feedback } = useRound(network, address);
@@ -337,13 +340,16 @@ export function GrowPanel({
 
         <p className="text-sm text-(--dash-ash)">
           {v.aprSource === "pool" && v.aprBps !== null
-            ? `${percent(v.aprBps)} a year at today's borrowing (${percent(v.utilizationBps ?? 0)} of the pool is lent out). The rate moves with every loan and repayment; it is a reading, not a promise.`
+            ? `${rate(v.aprBps)} a year at today's borrowing (${percent(v.utilizationBps ?? 0)} of the pool is lent out). The rate moves with every loan and repayment; it is a reading, not a promise.`
             : v.aprSource === "measured" && v.aprBps !== null
-              ? `${percent(v.aprBps)} a year, measured from its price over the days Claus has read it. A measurement of the past, not a promise.`
+              ? `${rate(v.aprBps)} a year, measured from its price over the days Claus has read it. A measurement of the past, not a promise.`
               : "It publishes no rate, so Claus measures one from its price each day; there is not a week of readings yet."}
           {v.sameAsset
             ? null
             : " This takes a different token from the USDC your pots hold (on testnet, Blend's own test USDC), so it uses that token from your wallet."}
+          {v.faucet
+            ? " Blend's faucet hands it out on testnet: one signature adds 1000 to your wallet."
+            : null}
         </p>
         {v.notes.map((n) => (
           <p key={n} className="border border-(--dash-line-strong) p-3 text-sm">
@@ -464,6 +470,21 @@ export function GrowPanel({
               onClick={() => toggle({ kind: "move" })}
             >
               Move from a pot
+            </button>
+          ) : null}
+          {v.faucet && v.walletMinor === "0" ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () => faucet.mutateAsync(),
+                  (signedXdr) => faucetDone.mutateAsync({ signedXdr }),
+                )
+              }
+            >
+              Get 1000 test USDC
             </button>
           ) : null}
           <button

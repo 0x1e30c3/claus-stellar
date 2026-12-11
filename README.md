@@ -358,8 +358,9 @@ rather than trusting the prompt.
 | A locked pot can only be locked tighter | `stellarVault.test.ts`, `stellarPayment.test.ts`, and `cargo test` | 3 + 1 + 6 |
 | Grow signs only what it built, and earned is worth less net put in; per pot, a locked pot's Grow money is refused at both ends, loose "all" cannot empty a pot, the pool's cash caps a withdrawal | `stellarGrow.test.ts` — real Postgres, Blend stubbed; `blendGrow.test.ts` against a live reserve | 17 + 7 |
 | Splitting one position by pot in its share unit, the commitment rule, the warnings | `growPots.test.ts` | 17 |
-| Savings in a DeFindex vault and an Etherfuse bond: only the built shape is accepted, what moved is read back, a pot's lock and goal count every venue, the measured rate | `savingsVenues.test.ts` — real Postgres, rpc stubbed | 19 |
-| The savings screen: venue cards, pots, lock, goal progress, warnings, history, the bond's eligibility check | `growPanel.test.tsx` | 8 |
+| Savings in a DeFindex vault and an Etherfuse bond: only the built shape is accepted, what moved is read back, a pot's lock and goal count every venue, the measured rate, daily prices, the faucet check, failures in words | `savingsVenues.test.ts` — real Postgres, rpc stubbed | 23 |
+| Real round trips on testnet in all four venues (bond, two Blend pools, DeFindex), with a throwaway key | `savingsLive.test.ts` — opt-in, `LIVE_STELLAR=1` | 7 |
+| The savings screen: venue cards, pots, lock, goal progress, warnings, history, the bond's eligibility check, the testnet faucet | `growPanel.test.tsx` | 10 |
 | A release waits for, and is carried out only by, the withdrawal it names | `settlement.test.ts`, `stellarPayment.test.ts` | 6 |
 | The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 28 |
 | The books balance, and a replay writes nothing | `ledger.test.ts` | 8 |

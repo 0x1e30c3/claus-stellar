@@ -17,7 +17,8 @@ const KIND: Record<string, string> = {
   bond: "Treasury bond",
 };
 
-const percent = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+const percent = (bps: number) =>
+  bps === 0 ? "under 0.01%" : `${(bps / 100).toFixed(2)}%`;
 
 export function SavingsPanel({
   network,
