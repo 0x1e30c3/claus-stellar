@@ -1,0 +1,30 @@
+# Claus
+
+> Claus is a payments account paid in USDC on Stellar. A Soroban contract (claus_router) splits each payment on arrival into the owner's pots, and every move lands in a double-entry ledger. A REST API (Bearer `claus_sk_…`) creates checkouts, invoices and payment links, reads balances and the settlement report, and builds deposits, sends and withdrawals that only the owner's wallet can sign. Claus never signs, and neither does an API key.
+
+Amounts are decimal strings going in ("25.00") and integer minor units in strings coming out ("2500"); 1 USDC = 1 USD. Lists are `{ object: "list", data, has_more }`. Errors are `{ error: { code, message } }`, and `message` is a sentence meant to be shown.
+
+## Docs
+
+- [API reference](/llms-full.txt): every endpoint, field, error and the wallet-signed flow, as one Markdown file
+- [Agent Skill](https://github.com/0x1e30c3/claus-stellar/blob/main/skills/claus/SKILL.md): how an AI agent should use a Claus account, with a no-install CLI
+- [@claus/js](https://github.com/0x1e30c3/claus-stellar/blob/main/packages/js/README.md): the dependency-free TypeScript client and webhook verifier
+
+## API
+
+- `POST /api/v1/checkouts`, `GET /api/v1/checkouts`, `GET /api/v1/checkouts/:id`, `POST /api/v1/checkouts/:id/void`
+- `POST /api/v1/invoices`, `GET /api/v1/invoices`, `GET /api/v1/invoices/:id`, `POST /api/v1/invoices/:id/void`
+- `POST /api/v1/payment_links`, `GET /api/v1/payment_links`, `GET /api/v1/payment_links/:id`, `POST /api/v1/payment_links/:id`
+- `GET /api/v1/balances`, `GET /api/v1/reports/settlement`
+- `POST /api/v1/stellar/transactions`, `POST /api/v1/stellar/transactions/submit`
+
+## Rules for agents
+
+- Never sign a transaction and never ask for or use a wallet secret key. Prepare, hand the unsigned XDR to the human, submit what they signed.
+- Never state an amount, id or address you did not read from the API in this session.
+- Confirm with the user before voiding anything, switching a link off, or preparing a send or withdrawal.
+
+## Optional
+
+- [Source](https://github.com/0x1e30c3/claus-stellar): the app, the contract and the tests
+- [The contract](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2): claus_router on Stellar testnet
