@@ -332,7 +332,7 @@ executor: a pending release, keyed sha256(owner|amount|currency|destination|inte
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **610 tests across 81 files**, plus **28 contract tests**
+Not an argument — a suite. **625 tests across 82 files**, plus **28 contract tests**
 in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
@@ -362,6 +362,7 @@ rather than trusting the prompt.
 | The SDK's signature check agrees with the server's | `sdk.test.ts` | 9 |
 | Every SDK method, and the Agent Skill's CLI, against the real routes and Postgres | `sdkEndToEnd.test.ts` | 10 |
 | Every endpoint is in the reference, `/llms.txt` and the Agent Skill | `apiSurface.test.ts` | 51 |
+| Key scopes and expiry, lockout after failed keys, the money-move limit, the body ceiling, the audit trail, API withdrawals only to known addresses | `apiSecurity.test.ts` | 14 |
 
 **What is not measured, and should be said plainly.** There is no replay against
 market data, because nothing here forecasts anything. The prose the thinking seats
@@ -775,7 +776,11 @@ read positive; `rawBalance()` is debit − credit for when you want the truth un
 The full reference is [`docs/api.md`](docs/api.md), served to models as
 `/llms-full.txt`, with a short index at `/llms.txt`. **An API key can never
 move money on its own**: a deposit, send or withdrawal is returned unsigned and
-only the wallet it moves from can sign it.
+only the wallet it moves from can sign it. Keys carry **scopes** (`read`,
+`write`, `move`) and an optional **expiry**; an API withdrawal may only go to
+the owner's own wallet or an address already paid from the dashboard; every
+change is written to the audit log under the key that made it. The
+[Security section](docs/api.md#security) has the rest.
 
 **For AI agents** there is an [Agent Skill](skills/claus/SKILL.md): when to use
 the account, the three rules an agent may not bend (never sign, amounts are

@@ -140,13 +140,15 @@ meant to be shown:
 | Status | `code` | When |
 |---|---|---|
 | `400` | `invalid_request`, `invalid_json`, `invalid_amount` | The request is not one the API accepts |
-| `401` | `unauthorized` | Missing or revoked key |
+| `401` | `unauthorized` | Missing, revoked or expired key |
+| `403` | `insufficient_scope` | The key was not given the scope this request needs |
+| `413` | `too_large` | The body is over 64 KiB |
 | `404` | `not_found` | No such object **for this key's account** |
 | `409` | `conflict` | A number or slug already taken, or the object is already closed |
 | `409` | `rail_off` | USDC on Stellar is not turned on for this account |
 | `422` | `refused` | Understood and refused: a wallet without USDC, a locked pot, a pot the contract does not hold |
 | `202` | `pending` | The transaction was sent and is not confirmed yet; ask again |
-| `429` | `rate_limited` | More than 120 requests a minute per key |
+| `429` | `rate_limited` | Over a limit (see Security); `Retry-After` says when to come back |
 
 ## Invoices
 
@@ -254,6 +256,9 @@ with a signature in between, made by the wallet the money moves from:
    cannot be sent or withdrawn from until its lock opens. The answer is
    `{ "object": "stellar_transaction", "status": "unsigned", "network",
    "network_passphrase", "signer", "xdr" }`.
+   It also carries `summary`, one sentence built from the same values as the
+   transaction ("Withdraw 50.00 USDC from your balance to your own wallet."),
+   to show the person before they sign.
 2. Sign `xdr` with that wallet (Freighter, a hardware wallet, or your own
    signer holding the key, never Claus).
 3. `POST /api/v1/stellar/transactions/submit` with `{ "action", "signed_xdr" }`
@@ -262,7 +267,42 @@ with a signature in between, made by the wallet the money moves from:
    contract's own event. Returns `{ "status": "confirmed", "hash", "url" }`.
 
 An agent that holds an API key can therefore *prepare* a withdrawal but can
-never *make* one: the signature is the owner's.
+never *make* one: the signature is the owner's. Through the API a withdrawal
+may only go to the owner's own wallet or to an address a release was already
+**paid** to (`422` otherwise), checked when it is built and again when it is
+submitted: the first payment to someone new is made in the dashboard, by a
+person who can see it.
+
+## Security
+
+What keeps a key safe to hand to an integration or an agent:
+
+- **Scopes.** A key is made with any of `read` (every `GET`), `write`
+  (creating, changing and voiding checkouts, invoices and links) and `move`
+  (`/api/v1/stellar/*`). The scope a request needs comes from its method and
+  path, so no route can forget to ask. Keys made before scopes existed have
+  `read` and `write`. A key cannot be widened; make another.
+- **Expiry.** 30 days, 90 days, a year, or until revoked. An expired key is
+  refused exactly as a revoked one is.
+- **Stored as a hash.** The secret is shown once and kept as SHA-256,
+  compared in constant time.
+- **Limits.** 120 requests a minute per key, of which at most 10 may be
+  money moves; 30 failed authentications from one address make that address
+  wait 10 minutes; bodies over 64 KiB are refused before they are parsed.
+- **Answers are not cached.** Every response carries `Cache-Control: no-store`
+  and `X-Content-Type-Options: nosniff`.
+- **An audit trail.** Every request that changes something, and every one
+  refused after authentication, is written to the owner's audit log under
+  the key that made it (method, path, status, and for a money move its
+  action, target, amount and counterparty). Bodies are not stored, because
+  they may hold a client's details.
+- **Nobody signs but the wallet.** Claus, the API and the SDK hold no wallet
+  key; see above.
+
+The SDK and the skill's CLI refuse a `baseUrl` that is not `https://` (plain
+http only to localhost) and a key in the URL, and the SDK refuses to run in
+a browser unless told `dangerouslyAllowBrowser`, because a secret key in a
+web page is a key anyone can read.
 
 ## Stellar rail
 

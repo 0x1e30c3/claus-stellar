@@ -178,6 +178,18 @@ async function call(method, path, body) {
   const key = process.env.CLAUS_API_KEY;
   if (!base || !key)
     throw new Usage("Set CLAUS_BASE_URL and CLAUS_API_KEY in the environment.");
+  // The key is never sent in the clear, except to this machine.
+  let url;
+  try {
+    url = new URL(base);
+  } catch {
+    throw new Usage(`CLAUS_BASE_URL "${base}" is not a URL.`);
+  }
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local))
+    throw new Usage(
+      "CLAUS_BASE_URL must be https:// (plain http only for localhost).",
+    );
   const clean =
     body === undefined
       ? undefined
