@@ -498,11 +498,10 @@ const PLACES: { kind: string; name: string; pays: string; mind: string }[] = [
 ];
 
 const HONEST: string[] = [
-  "The rate moves with every loan and repayment. What you see is a reading, not a promise.",
+  "Rates move with every loan, repayment and price. Blend's is read from the pool; a vault's or bond's is measured from its price, and shown only after a week of readings. A reading, not a promise.",
   "Blend, DeFindex and Etherfuse are third parties. Each carries its own risk, and the screen lists it before you sign.",
   "A Treasury bond's issuer can freeze or claw back the token, and it is not offered to US persons. You confirm you may hold it before buying.",
   "Money there is outside Claus's books. A pot's lock reaches in only as far as Claus refusing to build the withdrawal: the venue itself would pay you, because the position is yours.",
-  "A vault or a bond publishes no rate, so Claus measures one from its price and shows nothing until it has a week of readings.",
 ];
 
 export function Grow() {
