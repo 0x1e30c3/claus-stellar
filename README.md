@@ -158,7 +158,14 @@ in **USDC**, a Soroban contract called **`claus_router`** splits the payment in 
 same transaction, and a savings pot can be locked until a date or a goal, so the
 contract refuses a withdrawal while the lock holds. A lock can only be made
 stricter until it opens, so not even its owner can talk their way out of it early.
-Savings can also **grow**: the owner lends them in a Blend pool from their own
+Savings can also **grow**, and grow *for a pot*: money lent in Blend can be
+set aside for the emergency fund, counts toward that pot's goal, and keeps the
+pot's lock inside Claus (Claus will not build the withdrawal early; Blend
+itself would pay it, and the screen says so). Each pot's share of the one
+Blend position is tracked in the pool's own bTokens, so it is exact. An hourly
+watch emails the owner when the pool cannot pay out the whole position or is
+nearly fully lent, and keeps one reading a day for the history chart. The
+owner lends from their own
 wallet and Claus reads the position and what it earned back from the chain. The
 PayPal rail Claus started with has been removed.
 
@@ -332,7 +339,7 @@ executor: a pending release, keyed sha256(owner|amount|currency|destination|inte
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **625 tests across 82 files**, plus **28 contract tests**
+Not an argument — a suite. **654 tests across 84 files**, plus **28 contract tests**
 in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
@@ -342,7 +349,9 @@ rather than trusting the prompt.
 | A payment posts once, however many ways it arrives | `stellarPayment.test.ts` — real ledger, real invoice logic, only the Stellar RPC stubbed | 20 |
 | A deposit lands whole, a send moves inside the contract, both post once | `stellarPayment.test.ts`, `settlementReport.test.ts`, and `cargo test` | 4 + 1 + 5 |
 | A locked pot can only be locked tighter | `stellarVault.test.ts`, `stellarPayment.test.ts`, and `cargo test` | 3 + 1 + 6 |
-| Grow signs only what it built, and earned is worth less net put in | `stellarGrow.test.ts` — real Postgres, Blend stubbed; `blendGrow.test.ts` against a live reserve | 9 + 7 |
+| Grow signs only what it built, and earned is worth less net put in; per pot, a locked pot's Grow money is refused at both ends, loose "all" cannot empty a pot, the pool's cash caps a withdrawal | `stellarGrow.test.ts` — real Postgres, Blend stubbed; `blendGrow.test.ts` against a live reserve | 17 + 7 |
+| Splitting one Blend position by pot in bTokens, the commitment rule, the warnings | `growPots.test.ts` | 18 |
+| The Grow panel: pots, lock, goal progress, warnings, history, the move only where the asset matches | `growPanel.test.tsx` | 5 |
 | A release waits for, and is carried out only by, the withdrawal it names | `settlement.test.ts`, `stellarPayment.test.ts` | 6 |
 | The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 28 |
 | The books balance, and a replay writes nothing | `ledger.test.ts` | 8 |

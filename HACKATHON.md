@@ -970,6 +970,35 @@ from env and never writes them to a file.
 
 ---
 
+## 11b. Grow: what is built, and what is next
+
+**Built (2026-12-11).** Grow per pot: a Blend supply set aside for a pot, its
+share kept in bTokens; the pot's goal counts what grows; Claus keeps the pot's
+lock for its Grow money (refusing to build the withdrawal, at prepare and at
+submit); move a pot into Grow in one flow on mainnet; an hourly watch with
+liquidity and crowding emails and a daily history. Honest limit: the lock in
+Blend is a promise Claus keeps, not one the chain enforces.
+
+**Next, deliberately not before the deadline:**
+
+1. *A pot that grows on the contract.* `claus_router` supplies a pot's balance
+   to Blend itself and holds bTokens per merchant, so the split lands where it
+   earns and the lock is enforced by the chain. It is the optimal design and
+   the riskiest: the contract would carry Blend's risk for every merchant,
+   per-merchant interest accounting moves on-chain, and a fully-lent pool
+   would freeze pot withdrawals. Needs an audit before real money.
+2. *More than one venue.* Grow is shaped as one pool today
+   (`BLEND_POOL_ID`). The candidates on Stellar, to be checked before any is
+   wired: other Blend pools (chosen by backstop size and utilisation, not by
+   the highest rate); DeFindex vaults, which rebalance across Soroban
+   strategies including Blend (TODO(verify): which USDC vaults are live on
+   mainnet, audits); and tokenized treasuries issued on Stellar, Franklin
+   Templeton's BENJI (FOBXX), Ondo's USDY (on Stellar since 2025-09-17) and
+   Etherfuse Stablebonds, which pay a T-bill rate rather than a borrowing
+   rate but come with KYC and eligibility limits (USDY and Stablebonds are
+   not for US persons) that a payments app cannot paper over. AMM liquidity
+   (Soroswap, Aquarius) is not savings: impermanent loss is a loss.
+
 ## 12. Risks and fallbacks
 
 | Risk | Fallback |
