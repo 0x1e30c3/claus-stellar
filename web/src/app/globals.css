@@ -715,6 +715,172 @@ body:has(.theme-product) [data-slot="dialog-content"][data-appearance="glass"] {
     0 18px 48px rgb(8 10 8 / 0.12);
 }
 
+/* The landing (components/landing/claus). Warm paper behind the page so an
+   overscroll never shows the app's own background. */
+body:has(.claus-landing) {
+  background: #f4f0ed;
+  color-scheme: light;
+}
+
+@keyframes claus-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes claus-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.claus-landing .anim-stagger {
+  opacity: 0;
+  transform: translateY(24px);
+  animation: claus-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.claus-landing .anim-fade {
+  opacity: 0;
+  animation: claus-fade 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The closing card's drifting gradient. Declaring the stops as typed
+   custom properties is what lets the browser interpolate them, so the
+   blobs drift instead of jumping between keyframes. */
+@property --cc-x1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --cc-y1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --cc-x2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 90%;
+}
+@property --cc-y2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --cc-x3 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --cc-y3 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 90%;
+}
+@property --cc-s1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 55%;
+}
+@property --cc-s2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 55%;
+}
+@property --cc-s3 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 55%;
+}
+.cc-animated-gradient {
+  background-color: #1b1a1f;
+  background-image:
+    radial-gradient(
+      circle at var(--cc-x1) var(--cc-y1),
+      #7d8fa3 0px,
+      transparent var(--cc-s1)
+    ),
+    radial-gradient(
+      circle at var(--cc-x2) var(--cc-y2),
+      #a38f86 0px,
+      transparent var(--cc-s2)
+    ),
+    radial-gradient(
+      circle at var(--cc-x3) var(--cc-y3),
+      #5f6f86 0px,
+      transparent var(--cc-s3)
+    );
+  animation:
+    cc-blob1 9s ease-in-out infinite,
+    cc-blob2 11s ease-in-out infinite,
+    cc-blob3 10s ease-in-out infinite,
+    cc-size 8s ease-in-out infinite;
+}
+@keyframes cc-blob1 {
+  0%,
+  100% {
+    --cc-x1: 5%;
+    --cc-y1: 5%;
+  }
+  50% {
+    --cc-x1: 40%;
+    --cc-y1: 50%;
+  }
+}
+@keyframes cc-blob2 {
+  0%,
+  100% {
+    --cc-x2: 95%;
+    --cc-y2: 5%;
+  }
+  50% {
+    --cc-x2: 60%;
+    --cc-y2: 60%;
+  }
+}
+@keyframes cc-blob3 {
+  0%,
+  100% {
+    --cc-x3: 5%;
+    --cc-y3: 95%;
+  }
+  50% {
+    --cc-x3: 45%;
+    --cc-y3: 65%;
+  }
+}
+@keyframes cc-size {
+  0%,
+  100% {
+    --cc-s1: 45%;
+    --cc-s2: 50%;
+    --cc-s3: 48%;
+  }
+  50% {
+    --cc-s1: 80%;
+    --cc-s2: 82%;
+    --cc-s3: 76%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claus-landing .anim-stagger,
+  .claus-landing .anim-fade {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .cc-animated-gradient {
+    animation: none;
+  }
+}
+
 /* Dashboard "daylight paper" (style adapted from toMaker): ink on warm paper,
    one accent (signal blue) for marks only, binary shape (sharp panels, pill
    controls), no shadows. Light by default; html[data-dash-mode="dark"] flips to

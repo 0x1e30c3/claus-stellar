@@ -3,6 +3,7 @@ import "./globals.css";
 import { AppShell } from "../components/AppShell";
 import {
   cormorant,
+  geist,
   jetbrainsMono,
   urbanist,
 } from "../components/landing/fonts";
@@ -31,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`min-h-full font-sans ${urbanist.variable} ${jetbrainsMono.variable} ${cormorant.variable}`}
+      className={`min-h-full font-sans ${urbanist.variable} ${jetbrainsMono.variable} ${cormorant.variable} ${geist.variable}`}
       // The dashboard sets data-dash-mode before hydration to avoid a flash.
       suppressHydrationWarning
     >

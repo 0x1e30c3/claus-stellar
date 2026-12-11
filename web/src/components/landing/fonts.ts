@@ -1,4 +1,9 @@
-import { Cormorant_Garamond, JetBrains_Mono, Urbanist } from "next/font/google";
+import {
+  Cormorant_Garamond,
+  Geist,
+  JetBrains_Mono,
+  Urbanist,
+} from "next/font/google";
 
 // Shared by the landing page and the dashboard. The variables are set on <html>
 // (app/layout.tsx); each surface opts in through its own font-family.
@@ -28,5 +33,14 @@ export const cormorant = Cormorant_Garamond({
   weight: ["300"],
   style: ["normal", "italic"],
   variable: "--font-cormorant",
+  display: "swap",
+});
+
+// The landing's face. Light weights carry the headlines; 600 is the card
+// titles. Nothing outside the landing asks for it.
+export const geist = Geist({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-geist",
   display: "swap",
 });
