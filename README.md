@@ -332,7 +332,7 @@ executor: a pending release, keyed sha256(owner|amount|currency|destination|inte
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **549 tests across 79 files**, plus **28 contract tests**
+Not an argument — a suite. **610 tests across 81 files**, plus **28 contract tests**
 in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
@@ -359,7 +359,9 @@ rather than trusting the prompt.
 | What the sanitiser refuses, and what it reports taking out | `sanitizeShopHtml.test.ts` | 17 |
 | The sandbox tokens on the shop iframe | `storefrontRender.test.tsx` | 4 |
 | Our migration runner agrees with drizzle's own | `migrations.test.ts` | 1 |
-| The SDK's signature check agrees with the server's | `sdk.test.ts` | 7 |
+| The SDK's signature check agrees with the server's | `sdk.test.ts` | 9 |
+| Every SDK method, and the Agent Skill's CLI, against the real routes and Postgres | `sdkEndToEnd.test.ts` | 10 |
+| Every endpoint is in the reference, `/llms.txt` and the Agent Skill | `apiSurface.test.ts` | 51 |
 
 **What is not measured, and should be said plainly.** There is no replay against
 market data, because nothing here forecasts anything. The prose the thinking seats
@@ -755,8 +757,11 @@ read positive; `rawBalance()` is debit − credit for when you want the truth un
 
 | Endpoint | Auth | For |
 |---|---|---|
-| `POST /api/v1/checkouts` | API key | Create a checkout from your own server |
-| `GET /api/v1/checkouts/:id` | API key | Read one back |
+| `POST /api/v1/checkouts`, `GET /api/v1/checkouts`, `GET /api/v1/checkouts/:id`, `POST …/:id/void` | API key | Checkouts from your own server: create, list, read, void |
+| `/api/v1/invoices` (create, list, read, void) | API key | The same invoices the dashboard sends |
+| `/api/v1/payment_links` (create, list, read, change) | API key | Links with a fixed price or a payer-chosen one |
+| `GET /api/v1/balances`, `GET /api/v1/reports/settlement` | API key | Each balance from the books **and** the contract; the settlement report |
+| `POST /api/v1/stellar/transactions`, `…/submit` | API key + the owner's wallet signature | Build a deposit, send or withdrawal unsigned; send it once a wallet signed it |
 | `POST /api/payments/stellar/orders` | the invoice token | An unsigned USDC payment for what is due |
 | `POST /api/payments/stellar/links` | public | The same, for a payment link |
 | `POST /api/payments/stellar/storefront` | public | The same, for a shop item |
@@ -766,6 +771,18 @@ read positive; `rawBalance()` is debit − credit for when you want the truth un
 | `POST /api/cron/invoices`, `/api/cron/outbox`, `/api/cron/stellar` | `Bearer $CRON_SECRET` | Scheduled work and the chain watcher |
 | `GET /api/health` | public | 200 only when the database answers too |
 | `/api/trpc/*` | Privy access token | The dashboard's own API |
+
+The full reference is [`docs/api.md`](docs/api.md), served to models as
+`/llms-full.txt`, with a short index at `/llms.txt`. **An API key can never
+move money on its own**: a deposit, send or withdrawal is returned unsigned and
+only the wallet it moves from can sign it.
+
+**For AI agents** there is an [Agent Skill](skills/claus/SKILL.md): when to use
+the account, the three rules an agent may not bend (never sign, amounts are
+strings it read, confirm before anything that sends or closes), the workflows,
+and a no-install CLI (`node skills/claus/scripts/claus.mjs help`). Copy
+`skills/claus` into an agent's skills folder (for Claude Code,
+`.claude/skills/claus`).
 
 Webhooks we send are signed Stripe-style: `Claus-Signature: t=…,v1=…`, with retries
 and a delivery log you can read. [`@claus/js`](packages/js) verifies them —

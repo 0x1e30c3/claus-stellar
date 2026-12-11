@@ -1,21 +1,42 @@
-# Accepting payments on your site
+# The Claus API
 
-Two ways to take payments outside the Claus dashboard.
-
-> **Status:** the payment rail itself is being rebuilt. The pages, the
-> checkout objects, the widget and the signed webhooks below all work; what
-> is missing is the step where money actually moves.
+Everything the dashboard does with money you can also do from your own
+server, or hand to an AI agent: take payments, send invoices, make payment
+links, read balances and the settlement report, and build deposits, sends
+and withdrawals for a wallet to sign. Paid in USDC on Stellar.
 
 - **Website widget**: one `<script>` tag, no server code. For tips, donations,
   simple products.
-- **Checkout API**: your server creates a checkout per order and gets a signed
-  webhook once it is paid. For shops.
+- **REST API** (`/api/v1`): checkouts, invoices, payment links, balances,
+  reports and wallet-signed Stellar transactions, with signed webhooks.
+- **`@claus/js`**: the same API as a dependency-free library.
+- **For agents**: an Agent Skill in [`skills/claus`](../skills/claus/SKILL.md)
+  and `/llms.txt` on every deployment.
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/v1/checkouts` | Create a checkout for one order |
+| `GET /api/v1/checkouts` | List checkouts (`status`, `reference`, `limit`) |
+| `GET /api/v1/checkouts/:id` | Read one back |
+| `POST /api/v1/checkouts/:id/void` | Close an unpaid checkout |
+| `POST /api/v1/invoices` | Create an invoice |
+| `GET /api/v1/invoices` | List invoices (`status`, `limit`) |
+| `GET /api/v1/invoices/:id` | Read one |
+| `POST /api/v1/invoices/:id/void` | Close an unpaid invoice |
+| `POST /api/v1/payment_links` | Create a payment link |
+| `GET /api/v1/payment_links` | List payment links (`active`, `limit`) |
+| `GET /api/v1/payment_links/:id` | Read one |
+| `POST /api/v1/payment_links/:id` | Change it, or switch it off and on |
+| `GET /api/v1/balances` | Each balance, from the books and from the contract |
+| `GET /api/v1/reports/settlement` | The settlement report for `from`..`to` |
+| `POST /api/v1/stellar/transactions` | Build a deposit, send or withdrawal, unsigned |
+| `POST /api/v1/stellar/transactions/submit` | Send it once a wallet has signed it |
 
 ## How "paid" is known
 
-A checkout becomes `paid` when the payment is reported against it, and the
-`checkout.paid` webhook fires then. Who reports it depends on the payment
-rail, which is being rebuilt.
+A checkout becomes `paid` when the payer's USDC payment has been read back
+from Stellar and recorded against it, and the `checkout.paid` webhook fires
+then, once.
 
 ## Website widget
 
@@ -102,11 +123,146 @@ Send the buyer to `url`, or show it on your page with the widget
 `partially_paid`, `paid` or `void`. `amount_minor` and `paid_minor` are
 integer minor units (cents) of `currency`.
 
+### List and void checkouts
+
+`GET /api/v1/checkouts?status=open&reference=order_1042&limit=20` returns
+`{ "object": "list", "data": [checkout, …], "has_more": false }`, newest
+first. `limit` is 1 to 100, 20 by default; every list in the API takes it.
+
+`POST /api/v1/checkouts/:id/void` closes a checkout nobody has paid and
+returns it with `status: "void"`. A paid checkout answers `409`.
+
 ### Errors
 
-`{ "error": { "code": "invalid_request", "message": "…" } }` with `400`,
-`401` (missing or revoked key), `404` or `429` (more than 120 requests a
-minute per key).
+`{ "error": { "code": "…", "message": "…" } }`, where `message` is a sentence
+meant to be shown:
+
+| Status | `code` | When |
+|---|---|---|
+| `400` | `invalid_request`, `invalid_json`, `invalid_amount` | The request is not one the API accepts |
+| `401` | `unauthorized` | Missing or revoked key |
+| `404` | `not_found` | No such object **for this key's account** |
+| `409` | `conflict` | A number or slug already taken, or the object is already closed |
+| `409` | `rail_off` | USDC on Stellar is not turned on for this account |
+| `422` | `refused` | Understood and refused: a wallet without USDC, a locked pot, a pot the contract does not hold |
+| `202` | `pending` | The transaction was sent and is not confirmed yet; ask again |
+| `429` | `rate_limited` | More than 120 requests a minute per key |
+
+## Invoices
+
+`POST /api/v1/invoices`
+
+```json
+{
+  "number": "INV-014",
+  "client_name": "Acme",
+  "client_email": "billing@acme.example",
+  "due_date": "2027-01-31",
+  "notes": "Thanks!",
+  "recurrence": "none",
+  "items": [
+    { "description": "Design", "quantity": 2, "unit_price": "60.00" },
+    { "description": "Revisions", "quantity": 1, "unit_price": "15.50" }
+  ]
+}
+```
+
+`client_name`, `due_date` and `items` are required; `number` is made up when
+left out and must be unique per account (`409` otherwise). `recurrence` is
+`none`, `weekly` or `monthly`. Returns `201`:
+
+```json
+{
+  "id": "…", "object": "invoice", "number": "INV-014", "status": "open",
+  "client_name": "Acme", "currency": "USD",
+  "amount": "135.50", "amount_minor": "13550", "paid_minor": "0",
+  "due_date": "2027-01-31", "recurrence": "none", "notes": "Thanks!",
+  "items": [{ "description": "Design", "quantity": 2, "unit_price": "60.00" }, "…"],
+  "url": "https://YOUR-CLAUS/i/…",
+  "created_at": "…", "paid_reported_at": null
+}
+```
+
+Send your client `url`. `GET /api/v1/invoices`, `GET /api/v1/invoices/:id`
+and `POST /api/v1/invoices/:id/void` work as they do for checkouts. A
+checkout is not an invoice: each id is found only under its own path.
+
+## Payment links
+
+`POST /api/v1/payment_links` with `{ "slug": "logo-design", "title": "Logo
+design", "description": "…", "amount": "40.00" }`. Leave `amount` out and the
+payer chooses. The slug is lowercase letters, numbers and single hyphens,
+unique per account. Returns `201`:
+
+```json
+{
+  "id": "…", "object": "payment_link", "slug": "logo-design",
+  "title": "Logo design", "description": null,
+  "amount": "40.00", "amount_minor": "4000", "currency": "USD",
+  "active": true, "url": "https://YOUR-CLAUS/pay/yourname/logo-design",
+  "created_at": "…"
+}
+```
+
+`POST /api/v1/payment_links/:id` with any of `title`, `description`,
+`amount` (or `null` for payer chooses) and `active` changes it; `active:
+false` switches it off without losing it.
+
+## Balances and reports
+
+`GET /api/v1/balances`
+
+```json
+{
+  "object": "balances",
+  "currency": "USD",
+  "stellar": { "network": "testnet", "address": "GCUJ…YO3X" },
+  "balances": [
+    { "target": "tax_reserve", "label": "Tax reserve", "books_minor": "500", "chain_minor": "500", "lock": null },
+    { "target": "pos:emergency", "label": "emergency", "books_minor": "250", "chain_minor": "250",
+      "lock": { "until": "2027-03-01T00:00:00.000Z", "goal_minor": "50000", "open": false } },
+    { "target": "merchant_payable", "label": "Yours", "books_minor": "1750", "chain_minor": "1750", "lock": null }
+  ]
+}
+```
+
+Each balance twice, as the books hold it and as the contract does, because a
+balance you cannot check against its source is a claim. Before USDC is on,
+`stellar` and every `chain_minor` are `null`.
+
+`GET /api/v1/reports/settlement?from=2026-12-01&to=2026-12-31` returns the
+report the dashboard, the CSV and the PDF render: `days[]` and `totals` with
+`taken_minor`, `deposited_minor`, `transfers_minor`, `fees_minor`,
+`refunded_minor`, `set_aside_minor`, `yours_minor`, `paid_out_minor`,
+`simulated_out_minor` and `platform_minor`, then `reconciliation` with
+`cash_movement_minor`, `expected_minor`, `difference_minor` and `balanced`.
+
+## Moving money: built here, signed by a wallet
+
+Claus signs nothing, and neither does an API key. Moving USDC is two calls
+with a signature in between, made by the wallet the money moves from:
+
+1. `POST /api/v1/stellar/transactions` builds it, unsigned:
+
+   | `action` | Body | Who signs |
+   |---|---|---|
+   | `deposit` | `target`, `amount`, `from` (any G-address) | the `from` wallet; not split, all of it lands in `target` |
+   | `send` | `target`, `amount`, `to` (`@username`) | your rail address; moves inside the contract to their balance |
+   | `withdraw` | `target`, `amount`, `to` (optional G-address) | your rail address; to your own wallet by default |
+
+   `target` is `merchant_payable`, `tax_reserve` or `pos:<name>`. A locked pot
+   cannot be sent or withdrawn from until its lock opens. The answer is
+   `{ "object": "stellar_transaction", "status": "unsigned", "network",
+   "network_passphrase", "signer", "xdr" }`.
+2. Sign `xdr` with that wallet (Freighter, a hardware wallet, or your own
+   signer holding the key, never Claus).
+3. `POST /api/v1/stellar/transactions/submit` with `{ "action", "signed_xdr" }`
+   (and `to` again for a `send`). It is checked to be exactly that kind of
+   move for this account before it is sent, and the books follow the
+   contract's own event. Returns `{ "status": "confirmed", "hash", "url" }`.
+
+An agent that holds an API key can therefore *prepare* a withdrawal but can
+never *make* one: the signature is the owner's.
 
 ## Stellar rail
 
@@ -196,7 +352,7 @@ duplicates.
 
 ## The library
 
-`@claus/js` (in `packages/js`) is the same two things with the mistakes
+`@claus/js` (in `packages/js`) is the whole API above with the mistakes
 taken out: no dependencies, amounts never floats, and `constructEvent`
 *throws* rather than returning null, because the one error worth preventing
 is acting on an event nobody verified.
@@ -211,5 +367,7 @@ const checkout = await claus.createCheckout({ amount: "25.00", reference: "order
 const event = await constructEvent(secret, raw, request.headers.get("claus-signature"));
 ```
 
-Its tests verify a signature produced by *this server's* own signer, so the
-two cannot drift apart. `packages/js/README.md` has the rest.
+Its tests verify a signature produced by *this server's* own signer, and
+`web/test/sdkEndToEnd.test.ts` drives every method against the real route
+handlers and a real Postgres, so the two cannot drift apart.
+`packages/js/README.md` has the rest.
