@@ -7,6 +7,9 @@ Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 pnpm add @claus/js
 ```
 
+Not on npm yet: until it is, build it from this repository
+(`pnpm build:sdk`, output in `packages/js/dist`) and depend on that folder.
+
 ## Take a payment
 
 ```ts
@@ -69,8 +72,8 @@ missed does not change what it says.
 
 A merchant who has turned on the Stellar rail is paid in USDC through the
 `claus_router` Soroban contract, which divides each payment on arrival. The
-checkout says so, and the hosted page at `url` offers both rails without any
-change on your side:
+checkout says so, and the hosted page at `url` is where the buyer signs that
+USDC payment in their own wallet, with nothing to change on your side:
 
 ```ts
 latest.rails; // ["stellar"] once the merchant takes USDC
