@@ -104,13 +104,13 @@ export async function prepareInvoke(
     const prepared = await server().prepareTransaction(tx);
     return prepared.toXDR();
   } catch (cause) {
-    throw new TxFailedError(simulationSentence(cause));
+    throw new TxFailedError(simulationSentence(cause, contractId));
   }
 }
 
 /** The contract's error codes, as sentences (types.rs `Error`). */
 const CONTRACT_ERRORS: Record<number, string> = {
-  1: "This merchant has not turned on USDC payments.",
+  1: "That account has not turned on USDC payments.",
   2: "This payment has already been made.",
   3: "That amount is not above zero.",
   4: "The amount is not a whole number of cents.",
@@ -127,14 +127,48 @@ const CONTRACT_ERRORS: Record<number, string> = {
   16: "No such payment was made on the Stellar rail.",
   17: "That would refund more than the payment brought in.",
   18: "That payment was made to a different merchant.",
+  19: "That lock can only be made stricter until it opens.",
+  20: "That is not one of this account's pots.",
+  21: "You cannot send to yourself. Withdraw instead.",
 };
 
-/** Turns a simulation failure into the sentence a person should read. */
-export function simulationSentence(cause: unknown): string {
+/**
+ * Error codes from a contract that is not ours, by who raised them. A Blend
+ * pool's own errors start at 1200 (pool/src/errors.rs) and the token's
+ * (the Stellar Asset Contract) stop at 13, so one map serves a pool call
+ * without a code meaning two things.
+ */
+const FOREIGN_ERRORS: Record<number, string> = {
+  10: "Your wallet does not hold that much of this token.",
+  13: "Your wallet has no trustline for this token. Add it in the wallet first.",
+  1204: "The pool is not accepting that right now.",
+  1206: "The pool is not accepting that right now.",
+  1207: "The pool has too little cash to pay that out now. Try a smaller amount.",
+  1217: "There is nothing of yours in the pool to take back.",
+  1220: "The pool is full: its supply cap has been reached.",
+  1223: "The pool is not taking this token right now.",
+};
+
+/**
+ * Turns a simulation failure into the sentence a person should read. A
+ * contract's error number means something only to that contract, so
+ * claus_router's sentences are used only for a call to claus_router: read
+ * against a Blend pool, its #13 would have said "That payment id is not
+ * valid." about a missing trustline.
+ */
+export function simulationSentence(
+  cause: unknown,
+  calledContract?: string,
+): string {
   const text = cause instanceof Error ? cause.message : String(cause);
   const contract = /Error\(Contract, #(\d+)\)/.exec(text);
   if (contract) {
-    const known = CONTRACT_ERRORS[Number(contract[1])];
+    const ours =
+      calledContract === undefined ||
+      calledContract === stellarConfig()?.contractId;
+    const known = (ours ? CONTRACT_ERRORS : FOREIGN_ERRORS)[
+      Number(contract[1])
+    ];
     if (known) return known;
   }
   if (/trustline entry is missing|trustline/i.test(text))

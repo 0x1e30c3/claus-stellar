@@ -6,13 +6,17 @@ import {
   type ChainAllocation,
   type ChainEvent,
   ChainShapeError,
+  type DepositedEvent,
   eventName,
   type PaidEvent,
   type RefundedEvent,
+  readDeposited,
   readPaid,
   readRefunded,
   readRulesSet,
+  readSent,
   readWithdrawn,
+  type SentEvent,
   type WithdrawnEvent,
 } from "../../../features/stellar/events";
 import { txUrl } from "../../../features/stellar/explorer";
@@ -24,6 +28,7 @@ import {
   toChainTarget,
 } from "../../../features/stellar/rules";
 import { centsToUnits, unitsToCents } from "../../../features/stellar/units";
+import { LOOSENED, tighter, vaultOpen } from "../../../features/stellar/vault";
 import { whyNotOurs } from "../../../features/stellar/verify";
 import { newId } from "../../../lib/ids";
 import {
@@ -56,13 +61,17 @@ import {
 } from "../payments/payments.service";
 import { capturedTotal, refundedForInvoice } from "../payments/totals";
 import {
+  chainBalance,
   chainBalances,
   chainPlatformBalance,
   chainRefunded,
+  chainRules,
   chainVault,
+  depositTx,
   payTx,
   refundTx,
   routerUsdc,
+  sendTx,
   setRulesTx,
   setVaultTx,
   withdrawTx,
@@ -513,6 +522,10 @@ export async function applyTx(
         if (result) out.paid.push(result);
       } else if (name === "withdrawn") {
         await applyWithdrawn(hash, readWithdrawn(e));
+      } else if (name === "sent") {
+        await applySent(hash, readSent(e));
+      } else if (name === "deposited") {
+        await applyDeposited(hash, readDeposited(e));
       } else if (name === "refunded") {
         await applyRefunded(hash, readRefunded(e));
       }
@@ -586,6 +599,88 @@ async function ownerOfAddress(address: string) {
     .where(eq(stellarAccounts.address, address))
     .limit(1);
   return row?.owner ?? null;
+}
+
+/**
+ * Money put straight into one of the merchant's balances, from their own
+ * wallet or anyone else's. Cash in, credited where the contract put it, and
+ * posted as a `deposit`: it is not income, so it is not a capture, it does
+ * not touch an invoice, and the settlement report counts it on its own line.
+ */
+async function applyDeposited(hash: string, event: DepositedEvent) {
+  const owner = await ownerOfAddress(event.merchant);
+  if (!owner)
+    throw new ChainMismatchError(
+      "A deposit to an address that is not one of ours.",
+    );
+  const cents = unitsToCents(event.units);
+  const own = event.from === event.merchant;
+  const { posted } = await post(
+    {
+      id: `deposit:stellar:${hash}`,
+      kind: "deposit",
+      owner,
+      ref: `stellar:${hash}`,
+      memo: own
+        ? `Deposit from your wallet (tx ${hash})`
+        : `Deposit from ${event.from} (tx ${hash})`,
+      currency: "USD",
+    },
+    [
+      { account: account.stellarUsdc(), debitMinor: cents },
+      { account: accountFor(owner, event.target), creditMinor: cents },
+    ],
+  );
+  if (posted)
+    await audit(owner, "stellar.deposit", {
+      tx: hash,
+      from: event.from,
+      target: event.target,
+      cents: cents.toString(),
+    });
+  return { posted, owner, cents };
+}
+
+/**
+ * One owner sent another part of a balance. No USDC left the contract, so
+ * the cash account is untouched: the sender's balance is debited and what is
+ * the recipient's to withdraw is credited, in one transaction across both.
+ */
+async function applySent(hash: string, event: SentEvent) {
+  const [from, to] = await Promise.all([
+    ownerOfAddress(event.merchant),
+    ownerOfAddress(event.to),
+  ]);
+  if (!from || !to)
+    throw new ChainMismatchError("A send between addresses that are not ours.");
+  const cents = unitsToCents(event.units);
+  const { posted } = await post(
+    {
+      id: `send:stellar:${hash}`,
+      kind: "transfer",
+      owner: from,
+      ref: `stellar:${hash}`,
+      memo: `@${from} sent @${to} (tx ${hash})`,
+      currency: "USD",
+    },
+    [
+      { account: accountFor(from, event.target), debitMinor: cents },
+      { account: account.merchantPayable(to), creditMinor: cents },
+    ],
+  );
+  if (posted) {
+    await audit(from, "stellar.sent", {
+      tx: hash,
+      to,
+      cents: cents.toString(),
+    });
+    await audit(to, "stellar.received", {
+      tx: hash,
+      from,
+      cents: cents.toString(),
+    });
+  }
+  return { posted, from, to, cents };
 }
 
 /** Money left a pot for the merchant's own wallet (or a bank, via Gaian). */
@@ -851,8 +946,7 @@ export async function stellarBalances(owner: string) {
               : null,
           goalMinor:
             v.goalUnits > 0n ? unitsToCents(v.goalUnits).toString() : null,
-          open:
-            now >= v.lockUntil || (v.goalUnits > 0n && b.units >= v.goalUnits),
+          open: vaultOpen(v, b.units, now),
         };
     }
     pots.push({
@@ -938,6 +1032,144 @@ export async function prepareWithdraw(
       centsToUnits(input.amountMinor),
     ),
   };
+}
+
+/**
+ * A top-up for whichever wallet is connected: the owner's own, or anyone
+ * else's. Only the targets the contract would accept are offered — what is
+ * yours, the tax reserve, or a pot the current rules name — and the wallet
+ * is checked for USDC before it is asked to sign.
+ */
+export async function prepareDeposit(
+  owner: string,
+  input: { target: string; amountMinor: bigint; from: string },
+) {
+  const row = await requireActivation(owner);
+  const target: ChainTarget = toChainTarget(input.target);
+  if (target[0] === "Platform")
+    throw new InvoiceNotPayableError("Deposit into one of your own balances.");
+  if (target[0] === "Pot") {
+    // The contract checks the rules it holds, which may be behind the
+    // dashboard's, so this asks the chain too.
+    const named = (await chainRules(row.address)).some(
+      (r) => r.target[0] === "Pot" && r.target[1] === target[1],
+    );
+    if (!named)
+      throw new InvoiceNotPayableError(
+        "That pot is not in the rules your contract holds. Sync your rules first.",
+      );
+  }
+  if (input.amountMinor <= 0n)
+    throw new InvoiceNotPayableError("Deposit more than nothing.");
+  const units = centsToUnits(input.amountMinor);
+  const standing = await usdcStanding(input.from);
+  if (!standing.exists)
+    throw new PayerNotReadyError(
+      "That wallet's account does not exist on this network yet.",
+    );
+  if (!standing.trustline)
+    throw new PayerNotReadyError(
+      "That wallet cannot hold USDC yet. Add a USDC trustline first.",
+    );
+  if (standing.units < units)
+    throw new PayerNotReadyError(
+      config().network === "testnet"
+        ? "That wallet does not hold enough USDC. Get testnet USDC at https://faucet.circle.com (choose Stellar)."
+        : "That wallet does not hold enough USDC.",
+    );
+  return { xdr: await depositTx(input.from, row.address, target, units) };
+}
+
+/**
+ * Sends a signed deposit after checking it is one: to this contract, into
+ * this owner's balance, signed by the wallet it takes from. The books follow
+ * the `deposited` event, as for every other move.
+ */
+export async function completeDeposit(owner: string, signedXdr: string) {
+  const row = await requireActivation(owner);
+  const call = decodeCall(signedXdr);
+  const [from, merchant] = call.args as [string, string];
+  if (
+    call.contractId !== config().contractId ||
+    call.fn !== "deposit" ||
+    merchant !== row.address ||
+    call.source !== from
+  )
+    throw new ChainMismatchError(
+      "That is not the deposit you were given. Start again.",
+    );
+  const hash = await submit(signedXdr);
+  await applyTx(hash, await confirmedEvents(hash), { strict: true });
+  return {
+    hash,
+    url: txUrl(config().network, hash),
+    fromSelf: from === row.address,
+  };
+}
+
+const handle = (username: string) =>
+  username.trim().replace(/^@/, "").toLowerCase();
+
+/** Who a send goes to: an account that has turned the rail on, not you. */
+async function recipient(owner: string, username: string) {
+  const name = handle(username);
+  if (!name) throw new InvoiceNotPayableError("Say who to send to.");
+  if (name === owner)
+    throw new InvoiceNotPayableError(
+      "You cannot send to yourself. Withdraw instead.",
+    );
+  const row = await activation(name);
+  if (!row)
+    throw new PaymentNotFoundError(
+      `@${name} cannot receive yet: they have not turned on USDC payments.`,
+    );
+  return row;
+}
+
+/**
+ * A send from one of the owner's balances to another account's, by
+ * @username. The address comes from that account's own activation, never
+ * from what was typed, so a send cannot be pointed at an address by hand.
+ */
+export async function prepareSend(
+  owner: string,
+  input: { username: string; target: string; amountMinor: bigint },
+) {
+  const row = await requireActivation(owner);
+  const to = await recipient(owner, input.username);
+  const target: ChainTarget = toChainTarget(input.target);
+  if (target[0] === "Platform")
+    throw new InvoiceNotPayableError(
+      "The platform's share is not yours to send.",
+    );
+  if (input.amountMinor <= 0n)
+    throw new InvoiceNotPayableError("Send more than nothing.");
+  return {
+    xdr: await sendTx(
+      row.address,
+      target,
+      to.address,
+      centsToUnits(input.amountMinor),
+    ),
+    to: { username: to.owner, address: to.address },
+  };
+}
+
+/** Sends the signed send after checking it is to the account that was named. */
+export async function completeSend(
+  owner: string,
+  username: string,
+  signedXdr: string,
+) {
+  const to = await recipient(owner, username);
+  const call = decodeCall(signedXdr);
+  if (call.fn !== "send" || call.args[2] !== to.address)
+    throw new ChainMismatchError(
+      "That is not the send you were given. Start again.",
+    );
+  const { hash, events } = await sendOwners(owner, signedXdr, "send");
+  await applyTx(hash, events, { strict: true });
+  return { hash, url: txUrl(config().network, hash), to: to.owner };
 }
 
 /** Sends a signed transaction the merchant was given, after checking it is theirs. */
@@ -1028,6 +1260,18 @@ export async function prepareVault(
     ? BigInt(Math.floor(input.lockUntil.getTime() / 1000))
     : 0n;
   const goal = input.goalMinor ? centsToUnits(input.goalMinor) : 0n;
+  // The contract refuses a looser lock on a pot that is still locked
+  // (Error::Loosened); say so now rather than after the wallet has signed.
+  const current = await chainVault(row.address, target[1]);
+  if (current) {
+    const held = await chainBalance(row.address, target);
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    if (
+      !vaultOpen(current, held, now) &&
+      !tighter(current, { lockUntil: lock, goalUnits: goal })
+    )
+      throw new InvoiceNotPayableError(LOOSENED);
+  }
   return { xdr: await setVaultTx(row.address, target[1], lock, goal) };
 }
 

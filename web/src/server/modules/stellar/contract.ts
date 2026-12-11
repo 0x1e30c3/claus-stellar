@@ -69,6 +69,34 @@ export const setRulesTx = (merchant: string, rules: ChainRule[]) =>
     xdr.ScVal.scvVec(rules.map(ruleVal)),
   ]);
 
+/** A top-up from any wallet: `from` signs and is the source. */
+export const depositTx = (
+  from: string,
+  merchant: string,
+  target: ChainTarget,
+  units: bigint,
+) =>
+  prepareInvoke(from, router(), "deposit", [
+    addr(from),
+    addr(merchant),
+    targetVal(target),
+    i128(units),
+  ]);
+
+/** One merchant's balance to another's, inside the contract. */
+export const sendTx = (
+  merchant: string,
+  target: ChainTarget,
+  to: string,
+  units: bigint,
+) =>
+  prepareInvoke(merchant, router(), "send", [
+    addr(merchant),
+    targetVal(target),
+    addr(to),
+    i128(units),
+  ]);
+
 export const withdrawTx = (
   merchant: string,
   target: ChainTarget,
@@ -120,6 +148,18 @@ export async function chainBalances(
       units: a.amount as bigint,
     }),
   );
+}
+
+/** One balance, read directly: a pot the current rules no longer name included. */
+export async function chainBalance(
+  merchant: string,
+  target: ChainTarget,
+): Promise<bigint> {
+  const value = await simulateView(router(), "balance", [
+    addr(merchant),
+    targetVal(target),
+  ]);
+  return typeof value === "bigint" ? value : BigInt((value as number) ?? 0);
 }
 
 export async function chainPlatformBalance(): Promise<bigint> {

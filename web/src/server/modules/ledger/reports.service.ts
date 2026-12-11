@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import type { Posting } from "../../../features/reconcile/match";
 import {
   type Entry,
@@ -7,7 +7,7 @@ import {
   settlementReport,
 } from "../../../features/reports/settlement";
 import { getDb, ledgerEntries, ledgerTxns } from "../../db/client";
-import { account } from "./accounts";
+import { account, parseAccount } from "./accounts";
 
 // The settlement report: the ledger, grouped by day, for one owner. The
 // arithmetic lives in `features/reports/settlement.ts`; this file only
@@ -34,14 +34,24 @@ export async function settlementFor(
     .innerJoin(ledgerTxns, eq(ledgerTxns.id, ledgerEntries.txnId))
     .where(
       and(
-        eq(ledgerTxns.owner, owner),
+        // A transfer between two owners is filed under the sender, so the
+        // recipient's side is fetched by kind and both are narrowed below.
+        or(eq(ledgerTxns.owner, owner), eq(ledgerTxns.kind, "transfer")),
         gte(ledgerEntries.createdAt, from),
         lt(ledgerEntries.createdAt, to),
       ),
     )
     .orderBy(asc(ledgerEntries.createdAt));
 
-  const entries: Entry[] = rows.map((row) => ({
+  // Of a transfer, each owner sees only their own side: the sender's
+  // balance going down, the recipient's going up. Read whole, it would net
+  // to nothing for the sender and be missing for the recipient.
+  const mine = rows.filter(
+    (row) =>
+      row.kind !== "transfer" || parseAccount(row.account).owner === owner,
+  );
+
+  const entries: Entry[] = mine.map((row) => ({
     day: row.createdAt.toISOString().slice(0, 10),
     kind: row.kind,
     account: row.account,

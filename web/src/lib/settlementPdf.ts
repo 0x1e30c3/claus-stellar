@@ -9,6 +9,8 @@ import { INVOICE_PDF_PALETTE as PALETTE } from "./invoicePdf";
 export type ReportRow = {
   day: string;
   takenMinor: string;
+  depositedMinor: string;
+  transfersMinor: string;
   feesMinor: string;
   refundedMinor: string;
   setAsideMinor: string;
@@ -36,6 +38,8 @@ const money = (minor: string) => formatMinor(BigInt(minor));
 
 const COLUMNS: { label: string; key: keyof Omit<ReportRow, "day"> }[] = [
   { label: "Taken", key: "takenMinor" },
+  { label: "Deposited", key: "depositedMinor" },
+  { label: "Transfers", key: "transfersMinor" },
   { label: "Fees", key: "feesMinor" },
   { label: "Refunded", key: "refundedMinor" },
   { label: "Set aside", key: "setAsideMinor" },
@@ -135,7 +139,7 @@ export async function renderSettlementPdf(data: ReportData) {
   doc.setTextColor(PALETTE.ash);
   const lines = [
     `USDC on Stellar moved by ${money(data.reconciliation.cashMovementMinor)}.`,
-    `Taken less fees, refunds and payouts comes to ${money(data.reconciliation.expectedMinor)}.`,
+    `Taken plus deposits, less fees, refunds and payouts, comes to ${money(data.reconciliation.expectedMinor)}.`,
     data.reconciliation.balanced
       ? "The two agree: every posting in this period is accounted for above."
       : `They differ by ${money(data.reconciliation.differenceMinor)} — something posted that this report has no category for.`,

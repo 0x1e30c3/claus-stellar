@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   stream: [] as unknown[],
   standing: { exists: true, trustline: true, units: 10n ** 12n },
   refunded: 0n,
+  vault: null as { lock_until: bigint; goal: bigint } | null,
+  potUnits: 0n,
 }));
 
 vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
@@ -55,9 +57,19 @@ vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
     simulateView: async (_id: string, fn: string) => {
       if (fn === "refunded") return state.refunded;
       if (fn === "platform_balance") return 0n;
-      if (fn === "vault") return null;
-      if (fn === "balance") return 0n;
+      if (fn === "vault") return state.vault;
+      if (fn === "balance") return state.potUnits;
       if (fn === "balances") return [];
+      if (fn === "rules")
+        return [
+          {
+            id: "pot",
+            kind: ["Percent"],
+            priority: 1,
+            target: ["Pot", "emergency"],
+            value: 1000n,
+          },
+        ];
       return null;
     },
     decodeCall: () => state.call,
@@ -621,6 +633,252 @@ describe.skipIf(!available)("Stellar rail (Postgres)", () => {
         amountMinor: 4001n,
       }),
     ).rejects.toThrow(/more than is left/);
+  });
+
+  it("mirrors a deposit, from the owner's wallet or anyone's, whole into the chosen balance", async () => {
+    const pot = await bal(ledger.account.pos(owner, "emergency"));
+    const payable = await bal(ledger.account.merchantPayable(owner));
+    const deposit = (
+      hash: string,
+      from: string,
+      target: unknown[],
+      cents: bigint,
+    ) => {
+      state.call = {
+        source: from,
+        contractId: ROUTER,
+        fn: "deposit",
+        args: [from, MERCHANT, target, cents * UNIT],
+      };
+      state.nextHash = hash;
+      state.txStatus.set(hash, "SUCCESS");
+      state.events.set(hash, [
+        event(hash, ["deposited", MERCHANT], {
+          amount: cents * UNIT,
+          from,
+          target,
+        }),
+      ]);
+      return stellar.completeDeposit(owner, "signed");
+    };
+
+    // The owner's own wallet, into a pot: not split, all $30 lands there.
+    await expect(
+      stellar.prepareDeposit(owner, {
+        target: "pos:emergency",
+        amountMinor: 3000n,
+        from: MERCHANT,
+      }),
+    ).resolves.toEqual({ xdr: `XDR:deposit:${MERCHANT}` });
+    expect(
+      await deposit(h(60), MERCHANT, ["Pot", "emergency"], 3000n),
+    ).toMatchObject({ fromSelf: true });
+    expect(await bal(ledger.account.pos(owner, "emergency"))).toBe(pot + 3000n);
+
+    // Someone else's wallet signs and is the source of its own deposit.
+    await expect(
+      stellar.prepareDeposit(owner, {
+        target: "merchant_payable",
+        amountMinor: 500n,
+        from: OTHER,
+      }),
+    ).resolves.toEqual({ xdr: `XDR:deposit:${OTHER}` });
+    expect(await deposit(h(61), OTHER, ["Payable"], 500n)).toMatchObject({
+      fromSelf: false,
+    });
+    expect(await bal(ledger.account.merchantPayable(owner))).toBe(
+      payable + 500n,
+    );
+
+    // Once, however it arrives.
+    state.stream = state.events.get(h(61)) ?? [];
+    await stellar.syncStellarEvents();
+    state.stream = [];
+    expect(await bal(ledger.account.merchantPayable(owner))).toBe(
+      payable + 500n,
+    );
+    expect(await ledger.trialBalance()).toBe(0n);
+
+    // A deposit is not a sale: no payout row, no invoice touched.
+    const rows = await db
+      .getDb()
+      .select()
+      .from(db.payouts)
+      .where(eq(db.payouts.txHash, h(61)));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("will not prepare a deposit the contract would refuse", async () => {
+    // "rent" is in the dashboard's rules but not in the ones the chain holds.
+    await expect(
+      stellar.prepareDeposit(owner, {
+        target: "pos:rent",
+        amountMinor: 100n,
+        from: MERCHANT,
+      }),
+    ).rejects.toThrow(/rules your contract holds/);
+    await expect(
+      stellar.prepareDeposit(owner, {
+        target: "platform_fee",
+        amountMinor: 100n,
+        from: MERCHANT,
+      }),
+    ).rejects.toThrow(/your own balances/);
+    state.standing = { exists: true, trustline: true, units: 99n * UNIT };
+    await expect(
+      stellar.prepareDeposit(owner, {
+        target: "merchant_payable",
+        amountMinor: 100n,
+        from: OTHER,
+      }),
+    ).rejects.toThrow(/does not hold enough USDC/);
+    state.standing = { exists: true, trustline: true, units: 10n ** 12n };
+  });
+
+  it("refuses a signed deposit that is not one into this owner's balance", async () => {
+    const ok: Call = {
+      source: OTHER,
+      contractId: ROUTER,
+      fn: "deposit",
+      args: [OTHER, MERCHANT, ["Payable"], UNIT],
+    };
+    for (const call of [
+      { ...ok, args: [OTHER, OTHER, ["Payable"], UNIT] }, // someone else's balance
+      { ...ok, source: MERCHANT }, // source is not the wallet paying
+      { ...ok, fn: "pay" },
+      { ...ok, contractId: SAC },
+    ]) {
+      state.call = call;
+      await expect(
+        stellar.completeDeposit(owner, "signed"),
+      ).rejects.toBeInstanceOf(errors.ChainMismatchError);
+    }
+  });
+
+  it("sends part of a balance to another account by @username, inside the contract", async () => {
+    // Before the recipient has turned the rail on there is nowhere to send.
+    await expect(
+      stellar.prepareSend(owner, {
+        username: "@Kopi",
+        target: "merchant_payable",
+        amountMinor: 100n,
+      }),
+    ).rejects.toThrow(/@kopi cannot receive yet/);
+    await db
+      .getDb()
+      .insert(db.stellarAccounts)
+      .values({
+        owner: "kopi",
+        address: OTHER,
+        rulesHash: "x",
+        activationTx: h(70),
+      });
+    await expect(
+      stellar.prepareSend(owner, {
+        username: owner,
+        target: "merchant_payable",
+        amountMinor: 100n,
+      }),
+    ).rejects.toThrow(/Withdraw instead/);
+
+    const mine = await bal(ledger.account.merchantPayable(owner));
+    const cash = await bal(ledger.account.stellarUsdc());
+    const prepared = await stellar.prepareSend(owner, {
+      username: "@Kopi",
+      target: "merchant_payable",
+      amountMinor: 400n,
+    });
+    // The address is the recipient's own activation, not anything typed.
+    expect(prepared.to).toEqual({ username: "kopi", address: OTHER });
+
+    const sendCall: Call = {
+      source: MERCHANT,
+      contractId: ROUTER,
+      fn: "send",
+      args: [MERCHANT, ["Payable"], OTHER, 400n * UNIT],
+    };
+    // Pointed at anyone but @kopi, it is refused before it is sent.
+    state.call = { ...sendCall, args: [MERCHANT, ["Payable"], PAYER, 1n] };
+    const before = state.submitted;
+    await expect(
+      stellar.completeSend(owner, "kopi", "signed"),
+    ).rejects.toBeInstanceOf(errors.ChainMismatchError);
+    expect(state.submitted).toBe(before);
+
+    state.call = sendCall;
+    state.nextHash = h(71);
+    state.txStatus.set(h(71), "SUCCESS");
+    state.events.set(h(71), [
+      event(h(71), ["sent", MERCHANT, OTHER], {
+        amount: 400n * UNIT,
+        target: ["Payable"],
+      }),
+    ]);
+    await expect(
+      stellar.completeSend(owner, "kopi", "signed"),
+    ).resolves.toMatchObject({ to: "kopi" });
+    expect(await bal(ledger.account.merchantPayable(owner))).toBe(mine - 400n);
+    expect(await bal(ledger.account.merchantPayable("kopi"))).toBe(400n);
+    // No USDC left the contract.
+    expect(await bal(ledger.account.stellarUsdc())).toBe(cash);
+    expect(await ledger.trialBalance()).toBe(0n);
+
+    // Each side's report sees its own half, and both still reconcile.
+    const reports = await import(
+      "../src/server/modules/ledger/reports.service"
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    const range = { from: today, to: today };
+    const theirs = await reports.settlementFor("kopi", range);
+    expect(theirs.totals.transfersMinor).toBe(400n);
+    expect(theirs.reconciliation.balanced).toBe(true);
+    const ours = await reports.settlementFor(owner, range);
+    expect(ours.totals.transfersMinor).toBe(-400n);
+    expect(ours.reconciliation.balanced).toBe(true);
+  });
+
+  it("refuses a looser lock on a locked pot before anyone signs", async () => {
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const day = 86_400n;
+    const at = (s: bigint) => new Date(Number(s) * 1000);
+    const vault = (lockUntil: Date | null, goalMinor: bigint | null) =>
+      stellar.prepareVault(owner, {
+        pot: "pos:emergency",
+        lockUntil,
+        goalMinor,
+      });
+    const loosened = /can only be made stricter until it opens/;
+
+    // Locked for thirty days or until $500, holding $2.50.
+    state.vault = { lock_until: now + 30n * day, goal: 50_000n * UNIT };
+    state.potUnits = 250n * UNIT;
+    await expect(vault(null, null)).rejects.toThrow(loosened);
+    await expect(vault(at(now + 29n * day), 50_000n)).rejects.toThrow(loosened);
+    await expect(vault(at(now + 30n * day), 100n)).rejects.toThrow(loosened);
+    // A later date, a higher goal or no goal at all is stricter, so it is prepared.
+    await expect(vault(at(now + 31n * day), 60_000n)).resolves.toEqual({
+      xdr: `XDR:set_vault:${MERCHANT}`,
+    });
+    await expect(vault(at(now + 30n * day), null)).resolves.toBeTruthy();
+
+    // A date lock with no goal may not gain one: that is a second way out.
+    state.vault = { lock_until: now + 30n * day, goal: 0n };
+    await expect(vault(at(now + 30n * day), 50_000n)).rejects.toThrow(loosened);
+
+    // Once the pot is open, by its goal or its date, any lock goes.
+    state.vault = { lock_until: now + 30n * day, goal: 100n * UNIT };
+    await expect(vault(null, null)).resolves.toBeTruthy();
+    state.vault = { lock_until: now - day, goal: 0n };
+    await expect(vault(null, null)).resolves.toBeTruthy();
+
+    // The sentence is the contract's own, should the chain refuse it instead.
+    const rpc = await import("../src/server/modules/stellar/rpc");
+    expect(
+      rpc.simulationSentence(new Error("HostError: Error(Contract, #19)")),
+    ).toMatch(loosened);
+
+    state.vault = null;
+    state.potUnits = 0n;
   });
 
   it("records a simulated bank withdrawal without touching the books", async () => {

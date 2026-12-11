@@ -92,6 +92,23 @@ describe("settlement report", () => {
     expect(report.reconciliation.balanced).toBe(true);
   });
 
+  it("counts a deposit as cash in that is not a sale, and still reconciles", () => {
+    const entries: Entry[] = [
+      ...capture("2026-11-01"),
+      // $30 topped up into a pot from a wallet.
+      e("2026-11-02", "deposit", "stellar_usdc", 3_000n, 0n),
+      e("2026-11-02", "deposit", "pos:lana:emergency", 0n, 3_000n),
+    ];
+    const report = settlementReport(entries, {
+      from: "2026-11-01",
+      to: "2026-11-02",
+    });
+    expect(report.totals.takenMinor).toBe(10_000n);
+    expect(report.totals.depositedMinor).toBe(3_000n);
+    expect(report.reconciliation.cashMovementMinor).toBe(12_900n);
+    expect(report.reconciliation.balanced).toBe(true);
+  });
+
   it("says so when something posted that it does not understand", () => {
     // A posting this report has no category for: cash moved and nothing
     // here explains it. Showing the difference is the whole point.

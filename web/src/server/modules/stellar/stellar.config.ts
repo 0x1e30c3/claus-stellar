@@ -17,6 +17,9 @@ const DEFAULTS: Record<
     usdcSac: string;
     usdcIssuer: string;
     reflectorFx: string;
+    /** Blend's pool and the asset it lends; empty means Grow is off. */
+    blendPool: string;
+    blendAsset: string;
   }
 > = {
   testnet: {
@@ -25,6 +28,12 @@ const DEFAULTS: Record<
     usdcSac: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     usdcIssuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     reflectorFx: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+    // Blend's TestnetV2 pool and the USDC it lends, which is Blend's own
+    // test token (USDC:GATALTGT…), not Circle's: the pool has no reserve for
+    // Circle's testnet USDC (get_reserve answers MissingValue). Read from
+    // blend-utils testnet.contracts.json and probed on 2026-12-11.
+    blendPool: "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+    blendAsset: "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
   },
   mainnet: {
     // SDF runs no public mainnet RPC: a provider's URL must be set.
@@ -33,6 +42,10 @@ const DEFAULTS: Record<
     usdcSac: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
     usdcIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
     reflectorFx: "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC",
+    // TODO(verify): which mainnet Blend pool to offer. None by default, so
+    // nothing is supplied anywhere until someone chooses one on purpose.
+    blendPool: "",
+    blendAsset: "",
   },
 };
 
@@ -48,6 +61,9 @@ export type StellarConfig = {
   platformAddress: string | null;
   reflectorFx: string;
   reflectorMaxAgeSeconds: number;
+  /** Empty strings when Grow is off. */
+  blendPool: string;
+  blendAsset: string;
 };
 
 /** Null when the rail is not configured — callers say so instead of failing. */
@@ -76,5 +92,7 @@ export function stellarConfig(): StellarConfig | null {
     // Fiat feeds do not move while the markets are shut, so the default
     // allows a weekend (three days); see the probe notes in HACKATHON.md.
     reflectorMaxAgeSeconds: Number(env.REFLECTOR_MAX_AGE_SECONDS ?? 86_400 * 3),
+    blendPool: env.BLEND_POOL_ID ?? d.blendPool,
+    blendAsset: env.BLEND_ASSET_ID ?? d.blendAsset,
   };
 }

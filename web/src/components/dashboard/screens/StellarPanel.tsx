@@ -1,9 +1,9 @@
 "use client";
 
+import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMinor } from "@/features/invoices/money";
-import { connectWallet, signXdr } from "@/features/payments/stellar/wallet";
 import {
   accountUrl,
   contractUrl,
@@ -12,9 +12,20 @@ import {
 } from "@/features/stellar/explorer";
 import { FX_CURRENCIES, type FxCurrency } from "@/features/stellar/fx";
 import { trpc } from "@/trpc/react";
+import { useSession } from "../../SessionProvider";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
-import { Cell, EmptyState, ErrorNote, Ledger, Money, Panel } from "./kit";
+import { GrowPanel } from "./GrowPanel";
+import {
+  Cell,
+  CopyButton,
+  EmptyState,
+  ErrorNote,
+  Ledger,
+  Money,
+  Panel,
+} from "./kit";
 import { useSignPayout } from "./ReleaseDialog";
+import { short, useRound, walletRound } from "./stellarRound";
 
 // The merchant's side of the Stellar rail. Turning it on is signing your own
 // split rules onto claus_router; from then on a USDC payment is divided by
@@ -24,35 +35,10 @@ import { useSignPayout } from "./ReleaseDialog";
 //
 // Every write is prepare → sign in your wallet → send. Claus holds no key.
 
-const short = (address: string) =>
-  `${address.slice(0, 4)}…${address.slice(-4)}`;
-
 const label =
   "text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase";
 const selectClass =
   "h-10 w-full rounded-(--dash-radius) border border-(--dash-line-strong) bg-(--dash-surface) px-3 text-sm";
-
-type Done = { hash: string; url: string } | null;
-
-/**
- * Connects the wallet, makes sure it is the address the rail is bound to,
- * and runs prepare → sign → complete.
- */
-async function walletRound(
-  network: StellarNetwork,
-  expected: string | null,
-  prepare: (address: string) => Promise<{ xdr: string }>,
-  complete: (signedXdr: string) => Promise<unknown>,
-) {
-  const address = await connectWallet(network);
-  if (expected && address !== expected)
-    throw new Error(
-      `Connect ${short(expected)}, the address your rail is bound to — this wallet is ${short(address)}.`,
-    );
-  const { xdr } = await prepare(address);
-  const signed = await signXdr(network, xdr, address);
-  return complete(signed);
-}
 
 export function StellarPanel() {
   const status = trpc.stellar.status.useQuery(undefined, { retry: false });
@@ -280,6 +266,7 @@ function Active({
             )}
           </p>
           <Actions network={network} address={address} pots={b.pots} />
+          <GrowPanel network={network} address={address} />
           <PendingReleases />
           <Escrows network={network} address={address} />
         </>
@@ -298,7 +285,14 @@ function Actions({
   pots: { target: string; label: string; chainMinor: string }[];
 }) {
   const [open, setOpen] = useState<
-    "withdraw" | "vault" | "refund" | "bank" | null
+    | "receive"
+    | "send"
+    | "deposit"
+    | "withdraw"
+    | "vault"
+    | "refund"
+    | "bank"
+    | null
   >(null);
   const toggle = (which: typeof open) =>
     setOpen((now) => (now === which ? null : which));
@@ -306,6 +300,27 @@ function Actions({
   return (
     <div className="grid gap-4 border-t border-(--dash-line) p-5">
       <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={dashButtonSecondary}
+          onClick={() => toggle("receive")}
+        >
+          Receive
+        </button>
+        <button
+          type="button"
+          className={dashButtonSecondary}
+          onClick={() => toggle("send")}
+        >
+          Send
+        </button>
+        <button
+          type="button"
+          className={dashButtonSecondary}
+          onClick={() => toggle("deposit")}
+        >
+          Deposit
+        </button>
         <button
           type="button"
           className={dashButtonSecondary}
@@ -337,6 +352,13 @@ function Actions({
           To a bank (simulated)
         </button>
       </div>
+      {open === "receive" ? <Receive address={address} /> : null}
+      {open === "send" ? (
+        <Send network={network} address={address} pots={pots} />
+      ) : null}
+      {open === "deposit" ? (
+        <Deposit network={network} address={address} pots={pots} />
+      ) : null}
       {open === "withdraw" ? (
         <Withdraw network={network} address={address} pots={pots} />
       ) : null}
@@ -355,58 +377,228 @@ function Actions({
   );
 }
 
-function useRound(network: StellarNetwork, address: string) {
-  const utils = trpc.useUtils();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<Done>(null);
-  const run = async (
-    prepare: () => Promise<{ xdr: string }>,
-    complete: (signedXdr: string) => Promise<{ hash: string; url: string }>,
-  ) => {
-    setBusy(true);
-    setError(null);
-    setDone(null);
-    try {
-      const result = (await walletRound(
-        network,
-        address,
-        prepare,
-        complete,
-      )) as {
-        hash: string;
-        url: string;
-      };
-      setDone(result);
-      await Promise.all([
-        utils.stellar.invalidate(),
-        utils.ledger.summary.invalidate(),
-      ]);
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const feedback = (
-    <>
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
-      {done ? (
-        <p className="text-sm">
-          Done.{" "}
-          <a
-            className="underline underline-offset-2"
-            href={done.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            See it on Stellar
-          </a>
-        </p>
-      ) : null}
-    </>
+/**
+ * Two ways to be paid, and they are not the same promise: the pay link is
+ * split and recorded, while USDC sent straight to the wallet address lands
+ * in the wallet, outside the pots and the books. The screen says which.
+ */
+function Receive({ address }: { address: string }) {
+  const { username } = useSession();
+  const [way, setWay] = useState<"link" | "address">("link");
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const link = username ? `${origin}/pay/${username}` : null;
+  const value = way === "link" && link ? link : address;
+  const tab = (which: typeof way, name: string) => (
+    <button
+      type="button"
+      aria-pressed={way === which}
+      className={way === which ? dashButtonPrimary : dashButtonSecondary}
+      onClick={() => setWay(which)}
+    >
+      {name}
+    </button>
   );
-  return { busy, run, feedback };
+  return (
+    <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-start">
+      <div className="aspect-square w-full max-w-48 rounded-(--dash-radius-sm) bg-[#fff] p-3">
+        <QRCodeSVG
+          value={value}
+          size={192}
+          fgColor="#0D0C14"
+          bgColor="#FFFFFF"
+          className="size-full"
+          title={way === "link" ? "Your pay link" : "Your Stellar address"}
+        />
+      </div>
+      <div className="grid min-w-0 gap-3">
+        <div className="flex flex-wrap gap-2">
+          {link ? tab("link", "Pay link") : null}
+          {tab("address", "Wallet address")}
+        </div>
+        <p className="break-all font-mono text-sm">{value}</p>
+        <div>
+          <CopyButton value={value} />
+        </div>
+        <p className="text-sm text-(--dash-ash)">
+          {way === "link" && link
+            ? "Anyone can pay you here from any Stellar wallet. The payment is split by your rules the moment it arrives and lands in your books with a receipt. Another Claus account can also send to you by your @username."
+            : "Your own wallet's address. USDC sent here lands in your wallet, not in your pots, and the books do not see it. To put it to work, use Deposit. The sender needs a USDC trustline on their side too."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Part of a balance to another account by @username. The address comes from
+ * the recipient's own activation on the server; nothing typed here becomes an
+ * address. The money never leaves the contract.
+ */
+function Send({
+  network,
+  address,
+  pots,
+}: {
+  network: StellarNetwork;
+  address: string;
+  pots: { target: string; label: string; chainMinor: string }[];
+}) {
+  const choices = pots.filter((p) => p.target !== "platform_fee");
+  const [target, setTarget] = useState(
+    choices.find((p) => p.target === "merchant_payable")?.target ??
+      choices[0]?.target ??
+      "merchant_payable",
+  );
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const prepare = trpc.stellar.prepareSend.useMutation();
+  const complete = trpc.stellar.completeSend.useMutation();
+  const { busy, run, feedback } = useRound(network, address);
+  const username = to.trim().replace(/^@/, "");
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(
+          () => prepare.mutateAsync({ username, target, amount }),
+          (signedXdr) => complete.mutateAsync({ signedXdr, username }),
+        ).then(() => setAmount(""));
+      }}
+    >
+      <p className="text-sm text-(--dash-ash) sm:col-span-3">
+        Send part of a balance to another Claus account. It moves inside the
+        contract, so it arrives in their balance the moment you sign, with no
+        withdrawal and no trustline on their side. A locked pot stays locked.
+      </p>
+      <label className="grid gap-1.5 text-sm">
+        <span className={label}>To</span>
+        <Input
+          value={to}
+          placeholder="@username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setTo(e.target.value)}
+        />
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className={label}>From</span>
+        <select
+          className={selectClass}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        >
+          {choices.map((p) => (
+            <option key={p.target} value={p.target}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className={label}>Amount (USDC)</span>
+        <Input
+          value={amount}
+          inputMode="decimal"
+          placeholder="10.00"
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </label>
+      <div className="grid gap-2 sm:col-span-3">
+        <div>
+          <button
+            type="submit"
+            className={dashButtonPrimary}
+            disabled={busy || !username || !amount.trim()}
+          >
+            {busy
+              ? "Waiting for your wallet…"
+              : username
+                ? `Sign and send to @${username}`
+                : "Sign and send"}
+          </button>
+        </div>
+        {feedback}
+      </div>
+    </form>
+  );
+}
+
+function Deposit({
+  network,
+  address,
+  pots,
+}: {
+  network: StellarNetwork;
+  address: string;
+  pots: { target: string; label: string }[];
+}) {
+  const choices = pots.filter((p) => p.target !== "platform_fee");
+  const [target, setTarget] = useState(
+    choices.find((p) => p.target.startsWith("pos:"))?.target ??
+      "merchant_payable",
+  );
+  const [amount, setAmount] = useState("");
+  const prepare = trpc.stellar.prepareDeposit.useMutation();
+  const complete = trpc.stellar.completeDeposit.useMutation();
+  const { busy, run, feedback } = useRound(network, address);
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(
+          (from) => prepare.mutateAsync({ target, amount, from }),
+          (signedXdr) => complete.mutateAsync({ signedXdr }),
+          { anyWallet: true },
+        ).then(() => setAmount(""));
+      }}
+    >
+      <p className="text-sm text-(--dash-ash) sm:col-span-3">
+        Put USDC straight into one of your balances. It is not a sale, so it is
+        not split: all of it goes where you choose, and the books record it as a
+        deposit. Sign with your own wallet, {short(address)}, or connect any
+        other wallet, a second one of yours or a friend topping up your savings.
+        Only the wallet that signs pays.
+      </p>
+      <label className="grid gap-1.5 text-sm">
+        <span className={label}>Into</span>
+        <select
+          className={selectClass}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        >
+          {choices.map((p) => (
+            <option key={p.target} value={p.target}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm">
+        <span className={label}>Amount (USDC)</span>
+        <Input
+          value={amount}
+          inputMode="decimal"
+          placeholder="50.00"
+          onChange={(e) => setAmount(e.target.value)}
+        />
+      </label>
+      <div className="grid gap-2 sm:col-span-3">
+        <div>
+          <button
+            type="submit"
+            className={dashButtonPrimary}
+            disabled={busy || !amount.trim()}
+          >
+            {busy ? "Waiting for the wallet…" : "Connect a wallet and deposit"}
+          </button>
+        </div>
+        {feedback}
+      </div>
+    </form>
+  );
 }
 
 function Withdraw({
@@ -519,8 +711,9 @@ function Vault({
     >
       <p className="text-sm text-(--dash-ash) sm:col-span-3">
         The contract refuses to release a locked pot until the date passes or
-        the pot reaches its goal — whichever comes first. Not even Claus can
-        open it early.
+        the pot reaches its goal, whichever comes first. While it is locked you
+        can only make it stricter: a later date, a higher goal. Nobody can open
+        it early, you included.
       </p>
       <label className="grid gap-1.5 text-sm">
         <span className={label}>Pot</span>

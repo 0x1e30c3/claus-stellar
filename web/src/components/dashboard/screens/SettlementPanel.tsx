@@ -29,10 +29,12 @@ function defaultRange() {
   return { from: iso(from), to: iso(to) };
 }
 
-/** The six money columns, named once so the table and the phone layout
+/** The eight money columns, named once so the table and the phone layout
  * cannot drift apart. */
 type MoneyRow = {
   takenMinor: string;
+  depositedMinor: string;
+  transfersMinor: string;
   feesMinor: string;
   refundedMinor: string;
   setAsideMinor: string;
@@ -42,6 +44,8 @@ type MoneyRow = {
 
 const COLUMNS: readonly { label: string; of: (row: MoneyRow) => string }[] = [
   { label: "Taken", of: (r) => r.takenMinor },
+  { label: "Deposited", of: (r) => r.depositedMinor },
+  { label: "Transfers", of: (r) => r.transfersMinor },
   { label: "Fees", of: (r) => r.feesMinor },
   { label: "Refunded", of: (r) => r.refundedMinor },
   { label: "Set aside", of: (r) => r.setAsideMinor },
@@ -236,7 +240,7 @@ export function SettlementPanel({ owner }: { owner: string }) {
                 role="status"
               >
                 {data.reconciliation.balanced
-                  ? `Reconciled: USDC on Stellar moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))}, which is exactly what taken less fees, refunds and payouts comes to.`
+                  ? `Reconciled: USDC on Stellar moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))}, which is exactly what taken plus deposits, less fees, refunds and payouts, comes to.`
                   : `Off by ${formatMinor(BigInt(data.reconciliation.differenceMinor))}: cash moved by ${formatMinor(BigInt(data.reconciliation.cashMovementMinor))} and these categories account for ${formatMinor(BigInt(data.reconciliation.expectedMinor))}. Something posted that this report has no category for.`}
               </p>
             </>

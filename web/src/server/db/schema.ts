@@ -844,3 +844,31 @@ export const escrows = pgTable(
   },
   (t) => [index("escrows_by_owner").on(t.owner, t.createdAt)],
 );
+
+export type GrowKind = "supply" | "withdraw";
+
+/**
+ * Savings supplied to (or taken back from) a Blend lending pool, one row per
+ * transaction the pool confirmed. The money is the owner's, in the owner's
+ * own Blend position: it never passes through claus_router or the ledger,
+ * so these rows are not postings. They are kept for one reason, to say how
+ * much of what the position is worth now was put in and how much the pool
+ * paid. Amounts are the pool's own event figures, in the asset's base units
+ * (7 decimals), because interest is almost never a whole number of cents.
+ */
+export const growMoves = pgTable(
+  "grow_moves",
+  {
+    /** The transaction hash: a replay finds its own row. */
+    id: text("id").primaryKey(),
+    owner: text("owner").notNull(),
+    address: text("address").notNull(),
+    pool: text("pool").notNull(),
+    asset: text("asset").notNull(),
+    kind: text("kind").$type<GrowKind>().notNull(),
+    units: numeric("units", { precision: 30, scale: 0 }).notNull(),
+    bTokens: numeric("b_tokens", { precision: 30, scale: 0 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("grow_moves_by_owner").on(t.owner, t.pool, t.createdAt)],
+);

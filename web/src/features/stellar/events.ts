@@ -45,6 +45,24 @@ export type WithdrawnEvent = {
   units: bigint;
 };
 
+/** Money put straight into one balance, from any wallet: not a sale. */
+export type DepositedEvent = {
+  kind: "deposited";
+  merchant: string;
+  from: string;
+  target: string;
+  units: bigint;
+};
+
+/** A balance moved from one merchant to another inside the contract. */
+export type SentEvent = {
+  kind: "sent";
+  merchant: string;
+  to: string;
+  target: string;
+  units: bigint;
+};
+
 export type RulesSetEvent = {
   kind: "rules_set";
   merchant: string;
@@ -154,6 +172,41 @@ export function readWithdrawn(e: ChainEvent): WithdrawnEvent {
     merchant,
     target: fromChainTarget((e.data as Record<string, unknown>)?.target),
     to: field(e.data, "to", isAddress),
+    units,
+  };
+}
+
+export function readDeposited(e: ChainEvent): DepositedEvent {
+  const [name, merchant] = e.topics;
+  if (name !== "deposited" || e.topics.length !== 2 || !isAddress(merchant))
+    throw new ChainShapeError("Not a deposited event.");
+  const units = field(e.data, "amount", isBigint);
+  if (units <= 0n) throw new ChainShapeError("A deposit of nothing.");
+  return {
+    kind: "deposited",
+    merchant,
+    from: field(e.data, "from", isAddress),
+    target: fromChainTarget((e.data as Record<string, unknown>)?.target),
+    units,
+  };
+}
+
+export function readSent(e: ChainEvent): SentEvent {
+  const [name, merchant, to] = e.topics;
+  if (
+    name !== "sent" ||
+    e.topics.length !== 3 ||
+    !isAddress(merchant) ||
+    !isAddress(to)
+  )
+    throw new ChainShapeError("Not a sent event.");
+  const units = field(e.data, "amount", isBigint);
+  if (units <= 0n) throw new ChainShapeError("A send of nothing.");
+  return {
+    kind: "sent",
+    merchant,
+    to,
+    target: fromChainTarget((e.data as Record<string, unknown>)?.target),
     units,
   };
 }

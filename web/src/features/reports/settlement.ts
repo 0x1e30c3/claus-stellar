@@ -29,6 +29,10 @@ export type DayTotals = {
   paidOutMinor: bigint;
   /** Recorded as a payout but not actually sent (a simulated off-ramp). */
   simulatedOutMinor: bigint;
+  /** Put straight into a balance from a wallet: cash in, but not a sale. */
+  depositedMinor: bigint;
+  /** Received from other accounts less sent to them: no cash moves. */
+  transfersMinor: bigint;
   /** Credited to tax and envelopes, net of anything taken back. */
   setAsideMinor: bigint;
   /** Credited to the merchant's own pot, net of refunds and payouts. */
@@ -61,6 +65,8 @@ const zero = (): DayTotals => ({
   refundedMinor: 0n,
   paidOutMinor: 0n,
   simulatedOutMinor: 0n,
+  depositedMinor: 0n,
+  transfersMinor: 0n,
   setAsideMinor: 0n,
   yoursMinor: 0n,
   platformMinor: 0n,
@@ -72,6 +78,8 @@ const add = (into: DayTotals, from: DayTotals): DayTotals => ({
   refundedMinor: into.refundedMinor + from.refundedMinor,
   paidOutMinor: into.paidOutMinor + from.paidOutMinor,
   simulatedOutMinor: into.simulatedOutMinor + from.simulatedOutMinor,
+  depositedMinor: into.depositedMinor + from.depositedMinor,
+  transfersMinor: into.transfersMinor + from.transfersMinor,
   setAsideMinor: into.setAsideMinor + from.setAsideMinor,
   yoursMinor: into.yoursMinor + from.yoursMinor,
   platformMinor: into.platformMinor + from.platformMinor,
@@ -122,6 +130,9 @@ export function settlementReport(
       totals.refundedMinor += entry.debitMinor;
     if (entry.kind === "payout" && CASH.has(account))
       totals.paidOutMinor += entry.creditMinor;
+    if (entry.kind === "transfer") totals.transfersMinor -= net;
+    if (entry.kind === "deposit" && CASH.has(account))
+      totals.depositedMinor += entry.debitMinor;
     if (entry.kind === "payout.simulated" && CASH.has(account))
       totals.simulatedOutMinor += entry.creditMinor;
   }
@@ -136,7 +147,8 @@ export function settlementReport(
   // less what went back to payers, less what was really sent out. A
   // simulated payout credits cash in the ledger too, so it counts here.
   const expected =
-    totals.takenMinor -
+    totals.takenMinor +
+    totals.depositedMinor -
     totals.feesMinor -
     totals.refundedMinor -
     totals.paidOutMinor -

@@ -88,6 +88,10 @@ export const serverEnvSchema = z.object({
   REFLECTOR_FX_CONTRACT_ID: optionalString,
   /** How old a Reflector price may be before it is refused, in seconds. */
   REFLECTOR_MAX_AGE_SECONDS: optionalString,
+  // Blend lending pool where savings can grow, and the asset it lends.
+  // Testnet defaults to Blend's own TestnetV2 pool and its test USDC.
+  BLEND_POOL_ID: optionalString,
+  BLEND_ASSET_ID: optionalString,
   /** Trustless Work's API; defaults to the dev (testnet) host. */
   TRUSTLESS_WORK_API_URL: optionalString,
   /** Without it escrow checkout is off. Server-only: never NEXT_PUBLIC. */
@@ -130,6 +134,8 @@ export function getServerEnv() {
     STELLAR_PLATFORM_ADDRESS: process.env.STELLAR_PLATFORM_ADDRESS,
     REFLECTOR_FX_CONTRACT_ID: process.env.REFLECTOR_FX_CONTRACT_ID,
     REFLECTOR_MAX_AGE_SECONDS: process.env.REFLECTOR_MAX_AGE_SECONDS,
+    BLEND_POOL_ID: process.env.BLEND_POOL_ID,
+    BLEND_ASSET_ID: process.env.BLEND_ASSET_ID,
     TRUSTLESS_WORK_API_URL: process.env.TRUSTLESS_WORK_API_URL,
     TRUSTLESS_WORK_API_KEY: process.env.TRUSTLESS_WORK_API_KEY,
     GAIAN_API_URL: process.env.GAIAN_API_URL,

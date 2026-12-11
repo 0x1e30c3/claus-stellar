@@ -14,6 +14,7 @@ import {
   PaymentNotFoundError,
 } from "../payments/payments.errors";
 import { requireUsername } from "../profiles/profiles.service";
+import { completeGrow, growView, prepareGrow } from "./blend.service";
 import {
   escrowForInvoice,
   ownerEscrows,
@@ -37,13 +38,17 @@ import {
 } from "./stellar.errors";
 import {
   completeActivation,
+  completeDeposit,
   completePayout,
   completeRefund,
+  completeSend,
   completeVault,
   completeWithdraw,
   prepareActivation,
+  prepareDeposit,
   preparePayout,
   prepareRefund,
+  prepareSend,
   prepareVault,
   prepareWithdraw,
   railFor,
@@ -131,6 +136,46 @@ export const stellarRouter = createTRPCRouter({
     }),
   ),
 
+  /** A top-up into one of the owner's balances, from whichever wallet is connected. */
+  prepareDeposit: protectedProcedure
+    .input(z.object({ target, amount, from: address }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () =>
+        prepareDeposit(await owner(ctx), {
+          target: input.target,
+          amountMinor: toMinor(input.amount),
+          from: input.from,
+        }),
+      ),
+    ),
+
+  completeDeposit: protectedProcedure
+    .input(signed)
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => completeDeposit(await owner(ctx), input.signedXdr)),
+    ),
+
+  /** Part of a balance to another account, by @username, inside the contract. */
+  prepareSend: protectedProcedure
+    .input(z.object({ username: z.string().min(1).max(64), target, amount }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () =>
+        prepareSend(await owner(ctx), {
+          username: input.username,
+          target: input.target,
+          amountMinor: toMinor(input.amount),
+        }),
+      ),
+    ),
+
+  completeSend: protectedProcedure
+    .input(signed.extend({ username: z.string().min(1).max(64) }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () =>
+        completeSend(await owner(ctx), input.username, input.signedXdr),
+      ),
+    ),
+
   prepareWithdraw: protectedProcedure
     .input(z.object({ target, amount, to: address.optional() }))
     .mutation(async ({ ctx, input }) =>
@@ -192,6 +237,34 @@ export const stellarRouter = createTRPCRouter({
     .input(signed)
     .mutation(async ({ ctx, input }) =>
       speak(async () => completeVault(await owner(ctx), input.signedXdr)),
+    ),
+
+  /** The owner's savings in a Blend pool: worth now, put in, earned, rate. */
+  grow: protectedProcedure.query(async ({ ctx }) =>
+    speak(async () => growView(await owner(ctx))),
+  ),
+
+  /** Supply to the pool, or take back (`amount: null` takes back all of it). */
+  prepareGrow: protectedProcedure
+    .input(
+      z.object({
+        kind: z.enum(["supply", "withdraw"]),
+        amount: amount.nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) =>
+      speak(async () =>
+        prepareGrow(await owner(ctx), {
+          kind: input.kind,
+          amountMinor: input.amount ? toMinor(input.amount) : null,
+        }),
+      ),
+    ),
+
+  completeGrow: protectedProcedure
+    .input(signed)
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => completeGrow(await owner(ctx), input.signedXdr)),
     ),
 
   refundable: protectedProcedure.query(async ({ ctx }) =>
