@@ -883,8 +883,14 @@ kept in [`docs/submission.md`](docs/submission.md) as a record.
 
 ## Documentation
 
+Every deployment serves **the docs site at `/docs`**: getting started, each
+part of the app, the API, webhooks, the SDK, the Agent Skill and self-hosting,
+with search. Its API, SDK, skill and setup pages are read from the files below,
+so the site and the repository say the same thing.
+
 | Doc | What's in it |
 |---|---|
+| [`/docs`](web/content/docs) | The docs site: product guide pages in `web/content/docs`, the rest read from the files below |
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
 | [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
 | [`HACKATHON.md`](HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |

@@ -296,6 +296,12 @@ export function Nav() {
               {item.label}
             </a>
           ))}
+          <Link
+            href="/docs"
+            className="py-3 text-lg text-white/80 hover:text-white"
+          >
+            Docs
+          </Link>
           <div className="mt-6">
             <Cta tone="light" />
           </div>
@@ -349,6 +355,17 @@ export function Nav() {
               {item.label}
             </a>
           ))}
+          <Link
+            href="/docs"
+            className={cn(
+              "rounded-full px-4 py-2 text-sm transition-colors duration-500",
+              d
+                ? "text-[#18161B]/70 hover:text-[#18161B]"
+                : "text-white/75 hover:text-white",
+            )}
+          >
+            Docs
+          </Link>
         </nav>
 
         <div className="hidden md:block">

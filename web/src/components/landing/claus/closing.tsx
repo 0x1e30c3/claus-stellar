@@ -5,10 +5,11 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { REPO_URL } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { Cta, SECTION } from "./kit";
 
-const REPO = "https://github.com/maulana-tech/payus-app";
+const REPO = REPO_URL;
 
 const FAQS: { question: string; answer: string }[] = [
   {
@@ -76,9 +77,11 @@ const FOOTER_LINKS: {
   {
     heading: "Build",
     items: [
-      { label: "Checkout API", href: "/developers" },
+      { label: "Docs", href: "/docs" },
+      { label: "API reference", href: "/docs/api" },
+      { label: "JavaScript SDK", href: "/docs/sdk" },
+      { label: "For AI agents", href: "/docs/agent-tools" },
       { label: "GitHub", href: REPO, external: true },
-      { label: "Docs", href: `${REPO}#readme`, external: true },
       { label: "Privacy", href: "/privacy" },
     ],
   },

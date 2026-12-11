@@ -3,3 +3,6 @@
 // every existing key and ciphertext unreadable.
 export const APP_NAME = "Claus";
 export const KEY_NS = "claus";
+
+/** The public repository: the footer, the docs' "source" links. One place. */
+export const REPO_URL = "https://github.com/maulana-tech/payus-app";
