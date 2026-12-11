@@ -255,7 +255,31 @@ export type ClausOptions = {
   baseUrl: string;
   /** Defaults to the global `fetch`; pass your own to log or retry. */
   fetch?: typeof fetch;
+  /**
+   * A secret key in a web page is a key anyone can read, so the constructor
+   * refuses to run in a browser. Set this only if the page itself is private
+   * (an internal tool behind a login) and you accept that.
+   */
+  dangerouslyAllowBrowser?: boolean;
 };
+
+/** Plain http is allowed only to this machine: a key must not cross a network in the clear. */
+function checkedBaseUrl(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`"${raw}" is not a URL; use e.g. "https://pay.example.com".`);
+  }
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local))
+    throw new Error(
+      "baseUrl must be https:// (plain http is allowed only for localhost), so your key is never sent in the clear.",
+    );
+  if (url.username || url.password)
+    throw new Error("Put the key in apiKey, not in the URL.");
+  return url.origin + url.pathname.replace(/\/$/, "");
+}
 
 export class Claus {
   readonly #apiKey: string;
@@ -265,8 +289,17 @@ export class Claus {
   constructor(options: ClausOptions) {
     if (!options.apiKey) throw new Error("A Claus API key is required.");
     if (!options.baseUrl) throw new Error("A Claus baseUrl is required.");
+    if (!/^claus_sk_/.test(options.apiKey))
+      throw new Error("That is not a Claus secret key (claus_sk_…).");
+    if (
+      typeof (globalThis as { document?: unknown }).document !== "undefined" &&
+      !options.dangerouslyAllowBrowser
+    )
+      throw new Error(
+        "Claus secret keys belong on a server. Call the API from your backend, or see dangerouslyAllowBrowser.",
+      );
     this.#apiKey = options.apiKey;
-    this.#baseUrl = options.baseUrl.replace(/\/$/, "");
+    this.#baseUrl = checkedBaseUrl(options.baseUrl);
     this.#fetch = options.fetch ?? globalThis.fetch;
   }
 

@@ -1004,10 +1004,46 @@ async function requireActivation(owner: string) {
   return row;
 }
 
+/**
+ * Where this owner's money has already gone with their signature: their own
+ * activated wallet, and every address a release was actually *paid* to. A
+ * pending release does not count; the same rule the Guardian and the Payer
+ * use. Lower-cased keys, original spelling as values.
+ */
+export async function knownDestinations(owner: string): Promise<Set<string>> {
+  const db = getDb();
+  const [wallet, paid] = await Promise.all([
+    db
+      .select({ address: stellarAccounts.address })
+      .from(stellarAccounts)
+      .where(eq(stellarAccounts.owner, owner))
+      .limit(1),
+    db
+      .select({ destination: payouts.destination })
+      .from(payouts)
+      .where(and(eq(payouts.owner, owner), eq(payouts.status, "paid"))),
+  ]);
+  return new Set(
+    [...wallet.map((w) => w.address), ...paid.map((p) => p.destination)].map(
+      (a) => a.toUpperCase(),
+    ),
+  );
+}
+
+const UNKNOWN_DESTINATION =
+  "Through the API, money can be withdrawn only to your own wallet or to an address you have already paid from the dashboard. Make the first payment to a new address there, where you can see it.";
+
 export async function prepareWithdraw(
   owner: string,
   input: { target: string; amountMinor: bigint; to?: string },
+  options: { knownOnly?: boolean } = {},
 ) {
+  if (
+    options.knownOnly &&
+    input.to &&
+    !(await knownDestinations(owner)).has(input.to.toUpperCase())
+  )
+    throw new InvoiceNotPayableError(UNKNOWN_DESTINATION);
   const row = await requireActivation(owner);
   const target: ChainTarget = toChainTarget(input.target);
   if (target[0] === "Platform")
@@ -1242,7 +1278,21 @@ export async function completePayout(
   return { ...result, status: after?.status ?? "pending" };
 }
 
-export async function completeWithdraw(owner: string, signedXdr: string) {
+export async function completeWithdraw(
+  owner: string,
+  signedXdr: string,
+  options: { knownOnly?: boolean } = {},
+) {
+  if (options.knownOnly) {
+    // Checked again on the way back: an API caller could hand in a signed
+    // withdrawal that this API never built.
+    const to = decodeCall(signedXdr).args[2];
+    if (
+      typeof to !== "string" ||
+      !(await knownDestinations(owner)).has(to.toUpperCase())
+    )
+      throw new InvoiceNotPayableError(UNKNOWN_DESTINATION);
+  }
   const { hash, events } = await sendOwners(owner, signedXdr, "withdraw");
   await applyTx(hash, events, { strict: true });
   return { hash, url: txUrl(config().network, hash) };

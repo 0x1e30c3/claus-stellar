@@ -44,7 +44,7 @@ const _sameShape = [
 ];
 void _sameShape;
 
-const BASE = "http://claus.test";
+const BASE = "https://claus.test";
 
 describe.skipIf(!available)("@claus/js end to end (Postgres)", () => {
   let temp: IsolatedDb;
@@ -147,7 +147,9 @@ describe.skipIf(!available)("@claus/js end to end (Postgres)", () => {
     await new Promise<void>((resolve) => hook.listen(0, "127.0.0.1", resolve));
     const port = (hook.address() as AddressInfo).port;
 
-    const { key } = await developer.createApiKey(owner, "sdk test");
+    const { key } = await developer.createApiKey(owner, "sdk test", {
+      scopes: ["read", "write", "move"],
+    });
     apiKey = key;
     ({ secret: hookSecret } = await developer.setWebhook(
       owner,

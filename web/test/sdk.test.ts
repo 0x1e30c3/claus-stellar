@@ -137,6 +137,40 @@ describe("@claus/js · checkouts", () => {
     ).toThrow(/API key/);
     expect(() => new Claus({ apiKey: "k", baseUrl: "" })).toThrow(/baseUrl/);
   });
+
+  it("never sends a key in the clear, in a URL, or from a web page", () => {
+    const key = "claus_sk_test";
+    expect(
+      () => new Claus({ apiKey: key, baseUrl: "http://pay.test" }),
+    ).toThrow(/https/);
+    expect(
+      () => new Claus({ apiKey: key, baseUrl: "https://u:p@pay.test" }),
+    ).toThrow(/not in the URL/);
+    expect(
+      () => new Claus({ apiKey: "sk_live_x", baseUrl: "https://pay.test" }),
+    ).toThrow(/claus_sk_/);
+    // Plain http to this machine is development, and allowed.
+    expect(
+      () => new Claus({ apiKey: key, baseUrl: "http://localhost:3000" }),
+    ).not.toThrow();
+    const g = globalThis as { document?: unknown };
+    g.document = {};
+    try {
+      expect(
+        () => new Claus({ apiKey: key, baseUrl: "https://pay.test" }),
+      ).toThrow(/server/);
+      expect(
+        () =>
+          new Claus({
+            apiKey: key,
+            baseUrl: "https://pay.test",
+            dangerouslyAllowBrowser: true,
+          }),
+      ).not.toThrow();
+    } finally {
+      delete g.document;
+    }
+  });
 });
 
 describe("@claus/js · stellarExplorerUrl", () => {

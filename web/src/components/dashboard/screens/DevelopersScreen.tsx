@@ -10,6 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  normaliseScopes,
+  SCOPE_LABEL,
+  SCOPES,
+  type Scope,
+} from "@/features/developer/scopes";
 import { trpc } from "@/trpc/react";
 import {
   dashButtonPrimary,
@@ -147,8 +153,11 @@ function KeyRow({
     id: string;
     name: string;
     preview: string;
+    scopes: Scope[];
     createdAt: string;
     lastUsedAt: string | null;
+    expiresAt: string | null;
+    expired: boolean;
   };
 }) {
   const utils = trpc.useUtils();
@@ -162,7 +171,13 @@ function KeyRow({
           <KeyRound className="size-4 text-(--dash-ash)" aria-hidden="true" />
         }
         title={<span className="font-medium">{apiKey.name}</span>}
-        meta={`${apiKey.preview} · created ${new Date(apiKey.createdAt).toLocaleDateString()}${
+        meta={`${apiKey.preview} · ${apiKey.scopes.join(", ")}${
+          apiKey.expired
+            ? " · expired"
+            : apiKey.expiresAt
+              ? ` · expires ${new Date(apiKey.expiresAt).toLocaleDateString()}`
+              : ""
+        }${
           apiKey.lastUsedAt
             ? ` · last used ${new Date(apiKey.lastUsedAt).toLocaleDateString()}`
             : " · never used"
@@ -307,11 +322,15 @@ function NameKeyDialog({
 }) {
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<Scope[]>(["read"]);
+  const [lifetime, setLifetime] = useState<30 | 90 | 365 | null>(90);
   const create = trpc.developer.createKey.useMutation({
     onSuccess: (created) => {
       void utils.developer.overview.invalidate();
       onOpenChange(false);
       setName("");
+      setScopes(["read"]);
+      setLifetime(90);
       onCreated({ name: created.name, key: created.key });
     },
   });
@@ -330,7 +349,7 @@ function NameKeyDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ name });
+            create.mutate({ name, scopes, lifetimeDays: lifetime });
           }}
         >
           <Field label="Name">
@@ -340,6 +359,56 @@ function NameKeyDialog({
               placeholder="Production server"
               required
             />
+          </Field>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm font-medium">What it may do</legend>
+            {SCOPES.map((scope) => (
+              <label key={scope} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={scopes.includes(scope)}
+                  onChange={(e) =>
+                    setScopes((now) =>
+                      normaliseScopes(
+                        e.target.checked
+                          ? [...now, scope]
+                          : now.filter((s) => s !== scope),
+                      ),
+                    )
+                  }
+                />
+                <span>
+                  <span className="font-medium">{scope}</span>
+                  <span className="block text-(--dash-ash)">
+                    {SCOPE_LABEL[scope]}
+                  </span>
+                </span>
+              </label>
+            ))}
+            <p className="text-xs text-(--dash-ash)">
+              Give it only what it needs. No key can sign: a{" "}
+              <span className="font-medium">move</span> key builds a
+              transaction, and your wallet still has to sign it.
+            </p>
+          </fieldset>
+          <Field label="Expires">
+            <select
+              className="h-10 rounded-(--dash-radius-sm) border border-(--dash-line-strong) bg-transparent px-3 text-sm"
+              value={lifetime ?? "never"}
+              onChange={(e) =>
+                setLifetime(
+                  e.target.value === "never"
+                    ? null
+                    : (Number(e.target.value) as 30 | 90 | 365),
+                )
+              }
+            >
+              <option value={30}>In 30 days</option>
+              <option value={90}>In 90 days</option>
+              <option value={365}>In a year</option>
+              <option value="never">When I revoke it</option>
+            </select>
           </Field>
           {create.error ? <ErrorNote>{create.error.message}</ErrorNote> : null}
           <div className="flex justify-end gap-3">
@@ -353,7 +422,7 @@ function NameKeyDialog({
             <button
               type="submit"
               className={dashButtonPrimary}
-              disabled={create.isPending}
+              disabled={create.isPending || scopes.length === 0}
             >
               {create.isPending ? "Creating…" : "Create key"}
             </button>

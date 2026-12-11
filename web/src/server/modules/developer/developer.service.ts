@@ -3,6 +3,11 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getServerEnv } from "../../../env.server";
 import {
+  LEGACY_SCOPES,
+  normaliseScopes,
+  type Scope,
+} from "../../../features/developer/scopes";
+import {
   SIGNATURE_HEADER,
   signWebhook,
 } from "../../../features/developer/signature";
@@ -17,10 +22,19 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 // ---- API keys --------------------------------------------------------------
 // Format: claus_sk_<12 hex id>_<secret>. Only sha256(key) is stored.
 
-export async function createApiKey(owner: string, name: string) {
+export async function createApiKey(
+  owner: string,
+  name: string,
+  options: { scopes?: readonly Scope[]; lifetimeDays?: number | null } = {},
+) {
   const id = randomBytes(6).toString("hex");
   const key = `claus_sk_${id}_${randomBytes(24).toString("base64url")}`;
   const now = new Date();
+  const scopes = normaliseScopes(options.scopes ?? LEGACY_SCOPES);
+  if (!scopes.length) throw new Error("A key needs at least one scope.");
+  const expiresAt = options.lifetimeDays
+    ? new Date(now.getTime() + options.lifetimeDays * 86_400_000)
+    : null;
   await getDb()
     .insert(apiKeys)
     .values({
@@ -28,11 +42,20 @@ export async function createApiKey(owner: string, name: string) {
       owner,
       name,
       secretHash: sha256(key),
+      scopes,
       createdAt: now,
       lastUsedAt: null,
+      expiresAt,
       revokedAt: null,
     });
-  return { id, name, key, createdAt: now.toISOString() };
+  return {
+    id,
+    name,
+    key,
+    scopes,
+    createdAt: now.toISOString(),
+    expiresAt: expiresAt?.toISOString() ?? null,
+  };
 }
 
 export async function listApiKeys(owner: string) {
@@ -45,8 +68,11 @@ export async function listApiKeys(owner: string) {
     id: row.id,
     name: row.name,
     preview: `claus_sk_${row.id}_…`,
+    scopes: normaliseScopes(row.scopes),
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    expired: row.expiresAt !== null && row.expiresAt <= new Date(),
   }));
 }
 
@@ -68,7 +94,7 @@ export async function revokeApiKey(owner: string, id: string) {
 /** Owner of a valid, unrevoked key from an `Authorization: Bearer` header. */
 export async function authenticateApiKey(
   header: string | null,
-): Promise<{ owner: string; keyId: string } | null> {
+): Promise<{ owner: string; keyId: string; scopes: Scope[] } | null> {
   const key = header?.match(
     /^Bearer (claus_sk_([0-9a-f]{12})_[A-Za-z0-9_-]{32})$/,
   );
@@ -84,11 +110,17 @@ export async function authenticateApiKey(
   const stored = Buffer.from(row.secretHash);
   if (given.length !== stored.length || !timingSafeEqual(given, stored))
     return null;
+  // An expired key is refused exactly as a revoked one is.
+  if (row.expiresAt && row.expiresAt <= new Date()) return null;
   void db
     .update(apiKeys)
     .set({ lastUsedAt: new Date() })
     .where(eq(apiKeys.id, row.id));
-  return { owner: row.owner, keyId: row.id };
+  return {
+    owner: row.owner,
+    keyId: row.id,
+    scopes: normaliseScopes(row.scopes),
+  };
 }
 
 // ---- Webhooks --------------------------------------------------------------

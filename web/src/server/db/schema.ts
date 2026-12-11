@@ -189,8 +189,13 @@ export const apiKeys = pgTable(
     owner: text("owner").notNull(),
     name: text("name").notNull(),
     secretHash: text("secret_hash").notNull(), // sha256 hex of the full key
+    // What the key may do (features/developer/scopes.ts). Keys made before
+    // scopes existed keep what they could do then: read and write.
+    scopes: text("scopes").array().notNull().default(["read", "write"]),
     createdAt: createdAt(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    // After this the key is refused as if revoked. Null: until revoked.
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [index("api_keys_by_owner").on(t.owner, t.createdAt)],

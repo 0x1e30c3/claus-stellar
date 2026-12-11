@@ -23,6 +23,16 @@ export function rateLimit(
   return { ok: true, retryAfterMs: 0 };
 }
 
+/** Whether `key` has used up its window, without counting this as a use. */
+export function exhausted(
+  key: string,
+  limit: number,
+  now: number = Date.now(),
+): boolean {
+  const w = buckets.get(key);
+  return !!w && now < w.resetAt && w.count >= limit;
+}
+
 function sweep(now: number): void {
   if (buckets.size < 1024) return;
   for (const [key, w] of buckets) if (now >= w.resetAt) buckets.delete(key);

@@ -48,11 +48,27 @@ const prepare = z.discriminatedUnion("action", [
     .strict(),
 ]);
 
+const label = (target: string) =>
+  target === "merchant_payable"
+    ? "your balance"
+    : target === "tax_reserve"
+      ? "your tax reserve"
+      : `your "${target.slice(4)}" pot`;
+
+/** The move in one sentence, from the same values the transaction was built from. */
+function summary(p: z.infer<typeof prepare>): string {
+  if (p.action === "deposit")
+    return `Deposit ${p.amount} USDC from ${p.from} into ${label(p.target)}.`;
+  if (p.action === "send")
+    return `Send ${p.amount} USDC from ${label(p.target)} to @${p.to.replace(/^@/, "")}.`;
+  return `Withdraw ${p.amount} USDC from ${label(p.target)} to ${p.to ?? "your own wallet"}.`;
+}
+
 /** POST /api/v1/stellar/transactions: an unsigned deposit, send or withdrawal. */
 export async function POST(request: Request) {
   return api(
     request,
-    async ({ owner, body }) => {
+    async ({ owner, body, note }) => {
       const p = prepare.parse(body);
       const amountMinor = toMinor(p.amount);
       let xdr: string;
@@ -71,13 +87,23 @@ export async function POST(request: Request) {
           amountMinor,
         }));
       } else {
-        ({ xdr } = await prepareWithdraw(owner, {
-          target: p.target,
-          amountMinor,
-          to: p.to,
-        }));
+        // Only to where this owner has already sent money with their own
+        // hands: a key, or an agent holding one, cannot introduce a new
+        // payee, however convincing the request that reached it.
+        ({ xdr } = await prepareWithdraw(
+          owner,
+          { target: p.target, amountMinor, to: p.to },
+          { knownOnly: true },
+        ));
       }
       const c = config();
+      const counterparty = p.action === "deposit" ? p.from : p.to;
+      note({
+        action: p.action,
+        target: p.target,
+        amount: p.amount,
+        counterparty: counterparty ?? "own wallet",
+      });
       return {
         object: "stellar_transaction",
         action: p.action,
@@ -86,6 +112,8 @@ export async function POST(request: Request) {
         network_passphrase: c.passphrase,
         /** Who must sign: the paying wallet for a deposit, the owner's rail address otherwise. */
         signer,
+        /** What signing this does, in words, to show the person before they sign. */
+        summary: summary(p),
         xdr,
       };
     },

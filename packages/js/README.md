@@ -69,6 +69,17 @@ latest.status; // "open" | "partially_paid" | "paid" | "void"
 The checkout is the authority on whether something is paid — a webhook you
 missed does not change what it says.
 
+## Safe by default
+
+- `baseUrl` must be `https://` (plain http only to `localhost`), and a key
+  in the URL is refused, so the key is never sent in the clear.
+- The constructor refuses to run in a browser: a secret key in a web page is
+  a key anyone can read. Call Claus from your server. (`dangerouslyAllowBrowser`
+  exists for private internal tools, and is named for what it is.)
+- Make the key with only the scopes you need (`read`, `write`, `move`) and an
+  expiry. A missing scope is `ClausError` with `status: 403` and
+  `code: "insufficient_scope"`.
+
 ## Everything else the API does
 
 ```ts

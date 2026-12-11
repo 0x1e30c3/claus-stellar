@@ -27,7 +27,15 @@ import {
   TxFailedError,
   TxPendingError,
 } from "../stellar/stellar.errors";
-import { apiError, authorize, publicOrigin } from "./http";
+import {
+  apiError,
+  apiJson,
+  authorize,
+  BodyTooLargeError,
+  publicOrigin,
+  readBody,
+  recordCall,
+} from "./http";
 
 // The merchant REST API's plumbing: one wrapper every /api/v1 route goes
 // through, so authentication, JSON parsing, validation and the mapping of a
@@ -44,6 +52,8 @@ function asResponse(e: unknown): Response | null {
     return apiError(400, "invalid_request", readable(e));
   if (e instanceof SyntaxError)
     return apiError(400, "invalid_json", "The body must be JSON.");
+  if (e instanceof BodyTooLargeError)
+    return apiError(413, "too_large", "The body is larger than 64 KiB.");
   if (
     e instanceof ApiNotFound ||
     e instanceof InvoiceNotFoundError ||
@@ -77,6 +87,8 @@ type Context = {
   url: URL;
   /** The parsed JSON body, or undefined for a request with none. */
   body: unknown;
+  /** Adds to what the audit log records about this call (never a secret). */
+  note: (detail: Record<string, unknown>) => void;
 };
 
 /**
@@ -91,22 +103,29 @@ export async function api(
 ): Promise<Response> {
   const auth = await authorize(request);
   if (auth instanceof Response) return auth;
+  const detail: Record<string, unknown> = {};
+  let response: Response;
   try {
-    const text = request.method === "GET" ? "" : await request.text();
-    const body = text ? (JSON.parse(text) as unknown) : undefined;
     const result = await work({
       owner: auth.owner,
       origin: publicOrigin(request),
       url: new URL(request.url),
-      body,
+      body: await readBody(request),
+      note: (d) => Object.assign(detail, d),
     });
-    return Response.json(result, { status });
+    response = apiJson(result, status);
   } catch (e) {
     const known = asResponse(e);
-    if (known) return known;
-    console.error("[api/v1]", e);
-    return apiError(500, "internal", "Something went wrong on our side.");
+    if (!known) {
+      // The cause goes to the server's log, never to the caller.
+      console.error("[api/v1]", e);
+    }
+    response =
+      known ?? apiError(500, "internal", "Something went wrong on our side.");
   }
+  // Refusals are recorded too: a key being used to try things is worth seeing.
+  await recordCall(auth, request, response.status, detail);
+  return response;
 }
 
 /** `?limit=` as a number between 1 and 100, 20 when absent. */

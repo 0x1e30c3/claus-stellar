@@ -49,7 +49,10 @@ export const developerRouter = createTRPCRouter({
   createKey: protectedProcedure
     .input(createKeyInput)
     .mutation(async ({ ctx, input }) =>
-      createApiKey(await owner(ctx), input.name),
+      createApiKey(await owner(ctx), input.name, {
+        scopes: input.scopes,
+        lifetimeDays: input.lifetimeDays,
+      }),
     ),
   revokeKey: protectedProcedure
     .input(keyIdInput)

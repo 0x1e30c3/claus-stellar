@@ -1,6 +1,7 @@
 import { checkoutFor, getCheckout } from "@/server/modules/developer/checkouts";
 import {
   apiError,
+  apiJson,
   authorize,
   publicOrigin,
 } from "@/server/modules/developer/http";
@@ -19,5 +20,5 @@ export async function GET(
     return apiError(404, "not_found", "No such checkout.");
   const invoice = await getCheckout(auth.owner, id);
   if (!invoice) return apiError(404, "not_found", "No such checkout.");
-  return Response.json(await checkoutFor(invoice, publicOrigin(request)));
+  return apiJson(await checkoutFor(invoice, publicOrigin(request)));
 }

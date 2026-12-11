@@ -7,8 +7,12 @@ import {
 import { checkoutInput } from "@/server/modules/developer/developer.schema";
 import {
   apiError,
+  apiJson,
   authorize,
+  BodyTooLargeError,
   publicOrigin,
+  readBody,
+  recordCall,
 } from "@/server/modules/developer/http";
 import { listInvoices } from "@/server/modules/invoices/invoices.service";
 
@@ -20,9 +24,11 @@ export async function POST(request: Request) {
   if (auth instanceof Response) return auth;
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
-    return apiError(400, "invalid_json", "The body must be JSON.");
+    body = await readBody(request);
+  } catch (e) {
+    return e instanceof BodyTooLargeError
+      ? apiError(413, "too_large", "The body is larger than 64 KiB.")
+      : apiError(400, "invalid_json", "The body must be JSON.");
   }
   const parsed = checkoutInput.safeParse(body);
   if (!parsed.success)
@@ -44,9 +50,8 @@ export async function POST(request: Request) {
     );
   }
   const invoice = await createCheckout(auth.owner, input);
-  return Response.json(await checkoutFor(invoice, publicOrigin(request)), {
-    status: 201,
-  });
+  await recordCall(auth, request, 201, { id: invoice.id });
+  return apiJson(await checkoutFor(invoice, publicOrigin(request)), 201);
 }
 
 /** GET /api/v1/checkouts: newest first; `?status=open|partially_paid|paid|void`, `?reference=`, `?limit=`. */

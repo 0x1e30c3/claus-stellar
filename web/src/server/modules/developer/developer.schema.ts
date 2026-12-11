@@ -1,8 +1,18 @@
 import { z } from "zod";
+import { SCOPES } from "@/features/developer/scopes";
 import { CURRENCIES } from "../../../features/invoices/money";
 
 export const createKeyInput = z
-  .object({ name: z.string().trim().min(1).max(60) })
+  .object({
+    name: z.string().trim().min(1).max(60),
+    scopes: z
+      .array(z.enum(SCOPES))
+      .min(1, "Give the key at least one thing it may do.")
+      .default(["read", "write"]),
+    lifetimeDays: z
+      .union([z.literal(30), z.literal(90), z.literal(365), z.null()])
+      .default(null),
+  })
   .strict();
 
 export const keyIdInput = z
