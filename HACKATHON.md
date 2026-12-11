@@ -105,7 +105,8 @@ tools.
 
 | | |
 |---|---|
-| `claus_router` | **`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`** (deployed 2026-12-09, wasm hash `1f91be3e…eb29f4`, 20 740 bytes) · https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2 |
+| `claus_router` | **`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`** (deployed 2026-12-09; upgraded 2026-12-11 to tighten-only locks, wasm hash `3fcd2ef3…767fb3`, 26 121 bytes, tx `628c4730…2f2844`) · https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2 |
+| Blend pool (Grow) | `TestnetV2` **`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`**, USDC reserve `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU` (index 3, 7 decimals). Probed 2026-12-11: Circle testnet USDC is **not** a reserve, so on testnet Grow lends Blend's test USDC from the wallet. `submit` simulated against the live pool: the encoding is accepted (it fails only on the random account's missing trustline, as it should). Faucet for Blend's test USDC: TODO(verify) |
 | admin | `GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU` (CLI identity `claus-admin`, in `~/.config/stellar`, never in the repo) |
 | token | testnet USDC SAC `CBIELTK6…DAMA` |
 | smoke test | demo merchant `GCUJDWOE…YO3X` set 20% tax / 10% `emergency`; a $25.00 `pay` split into 50 000 000 / 25 000 000 / 175 000 000 base units ([tx c7aeb0bc…](https://stellar.expert/explorer/testnet/tx/c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e)); paying `smoke_1` again failed with `Error(Contract, #2)` = `AlreadyPaid`; contract USDC balance = Σ pots; withdrawing Payable sent 17.50 USDC to the merchant ([tx 1cbffcce…](https://stellar.expert/explorer/testnet/tx/1cbffcce854606f04dcc83772f48ad294f557cbc93d7ea843cbdb2154d499c78)) |

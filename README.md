@@ -8,7 +8,9 @@
 <h1 align="center">Claus</h1>
 
 <p align="center">
-  Get paid with a username, a link, an invoice or a widget — and let a team of AI agents do the paperwork around the money without ever being the thing that moves it.
+  <b>Get paid once. Split on arrival.</b><br/>
+  A @username, payment links, invoices, a shop and a checkout API, paid in USDC on Stellar,
+  with a team of AI agents doing the paperwork around the money without ever being the thing that moves it.
 </p>
 
 <p align="center">
@@ -21,6 +23,19 @@
   <a href="#does-the-guard-actually-hold"><img src="https://img.shields.io/badge/TESTS-524%20%2B%2017%20CONTRACT-16a34a?style=flat-square&labelColor=555555&logo=vitest&logoColor=white" alt="524 web tests and 17 contract tests" /></a>
   <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-BUILD%20YOUR%20BRIDGE-8B5CF6?style=flat-square&labelColor=555555" alt="Build Your Bridge" /></a>
 </p>
+
+| | |
+| --- | --- |
+| **Try it** | **[payus-plum.vercel.app](https://payus-plum.vercel.app)** |
+| Code | [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) |
+| Contract (testnet) | [`CC4NA3IY…LSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2) on stellar.expert |
+| Plan and checked facts | [`HACKATHON.md`](HACKATHON.md) |
+| Development notes | [`docs/development.md`](docs/development.md) |
+
+**Everything here runs on the Stellar testnet.** Every contract call and every screen is live,
+and none of it touches real money. Bring a testnet wallet
+(Freighter, xBull, Albedo, Lobstr) with test USDC; [Run it on testnet](#run-it-on-testnet)
+says where to get it.
 
 ---
 
@@ -55,98 +70,6 @@ reads it back from the chain, posts it to the ledger and settles the invoice: on
 however many times it is reported. Releases and refunds are signed by the merchant's
 own wallet; the server holds no Stellar key at all. The one simulated thing is the
 bank off-ramp (Gaian), and it is labelled as such on every screen.
-
----
-
-## Build Your Bridge: Claus on Stellar
-
-Claus already let a merchant get paid and **divide the money by rules**: so much
-set aside for tax, so much into savings pots, the rest theirs. On a card processor
-that division is only bookkeeping: the merchant holds all of it, and the "tax pot"
-is a row in a database. During **Build Your Bridge (Dec 8–20, 2026)** Claus moved
-**entirely onto Stellar**, where the division is **enforced on chain**. A payer pays
-in **USDC**, a Soroban contract called **`claus_router`** splits the payment in the
-same transaction, and a locked savings pot cannot be emptied early, not even by
-Claus. The PayPal rail Claus started with has been removed.
-
-**Testnet contract:**
-[`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2)
-(first real payment:
-[`c7aeb0bc…8d8e`](https://stellar.expert/explorer/testnet/tx/c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e):
-$25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
-
-### Built during the hackathon vs. before
-
-| Built during Build Your Bridge | Existed before |
-|---|---|
-| `contracts/claus_router`: `pay` with a whole-cent largest-remainder split, `withdraw`, savings **vaults** (lock until a date or a goal), on-chain **refunds** out of the same pots, `upgrade`, 17 Rust tests | A PayPal rail — **removed** during the event, so every payment is now USDC on Stellar |
-| Split arithmetic held to the TypeScript engine by **shared test vectors** (`contracts/test-vectors/*.json`, generated from `features/split/evaluate.ts`) | Double-entry ledger, split engine, refunds arithmetic |
-| Stellar rail server: build, check and relay the payer's signed transaction, read it back, mirror `paid` / `withdrawn` / `refunded` events into the ledger, event watcher with cursor and gap detection | Invoices, payment links, storefronts, checkout API, embed widget |
-| **Pay with USDC** on invoices, payment links and shops; dashboard panel to activate, see each pot (chain vs. books), withdraw, lock a pot, refund | The Guardian and the six Claude agents |
-| **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `@claus/js` SDK, webhook signatures |
-| **Trustless Work** escrow for shop items, checkout API `rails` / `payments[].tx_hash`, SDK `stellarExplorerUrl`, simulated **Gaian** off-ramp | |
-| Releases as **Guardian-approved, wallet-signed withdrawals**, wallet-signed refunds | |
-
-### Stellar tools used
-
-| Tool | Where | Status |
-|---|---|---|
-| **Soroban** (soroban-sdk 30, `wasm32v1-none`) | `contracts/claus_router` | real, deployed on testnet |
-| **Stellar CLI** 30 | build, deploy, upgrade (`scripts/stellar/deploy.sh`) | real |
-| **`@stellar/stellar-sdk`** 17 | `server/modules/stellar/{rpc,contract}.ts`: simulate, prepare, decode, send | real |
-| **Stellar RPC** | `simulateTransaction`, `sendTransaction`, `getTransaction`, `getEvents` | real |
-| **Stellar Wallets Kit** 2.8 | `features/payments/stellar/wallet.ts`: Freighter, xBull, Albedo, Lobstr… | real |
-| **Circle USDC** (Stellar Asset Contract) | the token `claus_router` moves | real (testnet USDC) |
-| **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
-| **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
-| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: Gaian lists no Stellar route yet; labelled "simulated" on every screen, no money moves |
-| **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
-
-### How it holds together
-
-- **The chain is the source of truth for amounts.** A hash or a signed XDR from a
-  browser is a hint. Nothing is recorded until the transaction has been read back
-  and its `paid` event matches the payment row: same contract, payment id, merchant
-  and amount.
-- **The server signs nothing.** Every transaction is built with the person's own
-  address as its source and signed in their wallet. `submit` relays a signed
-  transaction only if it is exactly the payment that was started.
-- **One writer.** The browser's submit, the `confirm` retry and the
-  `/api/cron/stellar` watcher all end in the same `recordCapture`. The
-  ledger's deterministic transaction ids (`capture:stellar:<hash>`) make the second
-  arrival a no-op.
-- **The books mirror the chain.** Settlement uses the split the contract actually
-  made, read from the event, not today's rules. The dashboard shows each pot twice,
-  as the chain holds it and as the books say. The reconciliation line compares the
-  token balance of the contract with the `stellar_usdc` account and shows any
-  difference.
-- **A release is two acts.** The Guardian decides it (the owner's own button and
-  the agents take the same road), and it waits as `pending` until the merchant
-  signs the `withdraw` in their wallet. It posts to the books only when the
-  `withdrawn` event is read back, and the row becomes `paid` with its hash.
-- **Two money assumptions, stated.** Invoices stay in USD cents and **1 USDC = 1 USD**.
-  The contract splits in **whole cents** (100 000 base units each), so the chain
-  and the ledger can agree exactly.
-
-### Run it on testnet
-
-1. `cp web/.env.example web/.env.local`, then set the Stellar section:
-   `CLAUS_ROUTER_CONTRACT_ID=CC4NA3IY…LSR2` and
-   `STELLAR_READ_ACCOUNT=<any funded testnet G-address>`. Everything else
-   defaults to testnet.
-2. `pnpm install`, `pnpm --filter web db:migrate`, `pnpm dev`.
-3. In Freighter (or any Wallets Kit wallet), switch to **testnet**. Fund the account
-   with [Friendbot](https://friendbot.stellar.org), add a **USDC** trustline
-   (issuer `GBBD47IF…FLA5`), and get testnet USDC at
-   [faucet.circle.com](https://faucet.circle.com) (choose Stellar).
-4. As the merchant: add a split rule (e.g. 20% tax), then on the dashboard press
-   **Turn on USDC** and sign. As the payer, in another wallet: open an invoice and
-   press **Pay … in USDC**.
-5. Contract work: `pnpm contracts:test` (17 tests), `pnpm contracts:build`, and
-   `pnpm contracts:deploy` (`scripts/stellar/deploy.sh`) for your own deployment.
-
-The full plan, the facts checked against each tool, and what was verified live are
-in [`HACKATHON.md`](HACKATHON.md).
 
 ---
 
@@ -224,10 +147,125 @@ exactly the thing worth hearing about.
 
 ---
 
+## Build Your Bridge: Claus on Stellar
+
+Claus already let a merchant get paid and **divide the money by rules**: so much
+set aside for tax, so much into savings pots, the rest theirs. On a card processor
+that division is only bookkeeping: the merchant holds all of it, and the "tax pot"
+is a row in a database. During **Build Your Bridge (Dec 8–20, 2026)** Claus moved
+**entirely onto Stellar**, where the division is **enforced on chain**. A payer pays
+in **USDC**, a Soroban contract called **`claus_router`** splits the payment in the
+same transaction, and a savings pot can be locked until a date or a goal, so the
+contract refuses a withdrawal while the lock holds. A lock can only be made
+stricter until it opens, so not even its owner can talk their way out of it early.
+Savings can also **grow**: the owner lends them in a Blend pool from their own
+wallet and Claus reads the position and what it earned back from the chain. The
+PayPal rail Claus started with has been removed.
+
+**Testnet contract:**
+[`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2)
+(first real payment:
+[`c7aeb0bc…8d8e`](https://stellar.expert/explorer/testnet/tx/c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e):
+$25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
+Upgraded in place on 2026-12-11 to tighten-only locks. `deposit` and `send` are
+built and tested (28 contract tests) and go live with the next `upgrade`; until
+then the dashboard's Deposit and Send buttons will be refused by the deployed
+contract.
+
+### Built during the hackathon vs. before
+
+| Built during Build Your Bridge | Existed before |
+|---|---|
+| `contracts/claus_router`: `pay` with a whole-cent largest-remainder split, `withdraw`, savings **vaults** (lock until a date or a goal, tighten-only), **deposits** from any wallet straight into a pot, **send** to another account inside the contract, on-chain **refunds** out of the same pots, `upgrade`, 28 Rust tests | A PayPal rail — **removed** during the event, so every payment is now USDC on Stellar |
+| Split arithmetic held to the TypeScript engine by **shared test vectors** (`contracts/test-vectors/*.json`, generated from `features/split/evaluate.ts`) | Double-entry ledger, split engine, refunds arithmetic |
+| Stellar rail server: build, check and relay the payer's signed transaction, read it back, mirror `paid` / `withdrawn` / `refunded` events into the ledger, event watcher with cursor and gap detection | Invoices, payment links, storefronts, checkout API, embed widget |
+| **Pay with USDC** on invoices, payment links and shops; dashboard panel to activate, see each pot (chain vs. books), receive (pay link or address, with QR), send to @username, deposit, withdraw, lock a pot, refund, grow | The Guardian and the six Claude agents |
+| **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `@claus/js` SDK, webhook signatures |
+| **Trustless Work** escrow for shop items, checkout API `rails` / `payments[].tx_hash`, SDK `stellarExplorerUrl`, simulated **Gaian** off-ramp | |
+| Releases as **Guardian-approved, wallet-signed withdrawals**, wallet-signed refunds | |
+
+### Stellar tools used
+
+| Tool | Where | Status |
+|---|---|---|
+| **Soroban** (soroban-sdk 30, `wasm32v1-none`) | `contracts/claus_router` | real, deployed on testnet |
+| **Stellar CLI** 30 | build, deploy, upgrade (`scripts/stellar/deploy.sh`) | real |
+| **`@stellar/stellar-sdk`** 17 | `server/modules/stellar/{rpc,contract}.ts`: simulate, prepare, decode, send | real |
+| **Stellar RPC** | `simulateTransaction`, `sendTransaction`, `getTransaction`, `getEvents` | real |
+| **Stellar Wallets Kit** 2.8 | `features/payments/stellar/wallet.ts`: Freighter, xBull, Albedo, Lobstr… | real |
+| **Circle USDC** (Stellar Asset Contract) | the token `claus_router` moves | real (testnet USDC) |
+| **Blend** v2 lending pool | `server/modules/stellar/blend.service.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
+| **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
+| **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
+| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: Gaian lists no Stellar route yet; labelled "simulated" on every screen, no money moves |
+| **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
+
+### How it holds together
+
+- **The chain is the source of truth for amounts.** A hash or a signed XDR from a
+  browser is a hint. Nothing is recorded until the transaction has been read back
+  and its `paid` event matches the payment row: same contract, payment id, merchant
+  and amount.
+- **The server signs nothing.** Every transaction is built with the person's own
+  address as its source and signed in their wallet. `submit` relays a signed
+  transaction only if it is exactly the payment that was started.
+- **One writer.** The browser's submit, the `confirm` retry and the
+  `/api/cron/stellar` watcher all end in the same `recordCapture`. The
+  ledger's deterministic transaction ids (`capture:stellar:<hash>`) make the second
+  arrival a no-op.
+- **The books mirror the chain.** Settlement uses the split the contract actually
+  made, read from the event, not today's rules. The dashboard shows each pot twice,
+  as the chain holds it and as the books say. The reconciliation line compares the
+  token balance of the contract with the `stellar_usdc` account and shows any
+  difference.
+- **A release is two acts.** The Guardian decides it (the owner's own button and
+  the agents take the same road), and it waits as `pending` until the merchant
+  signs the `withdraw` in their wallet. It posts to the books only when the
+  `withdrawn` event is read back, and the row becomes `paid` with its hash.
+- **Moving a balance is a contract call, not a promise.** A **deposit** takes USDC
+  from whichever wallet signs it and puts all of it into the pot named, unsplit,
+  because a top-up is not a sale. A **send** to `@username` debits one of your
+  balances and credits theirs without the token ever leaving the contract, under
+  the same guards as a withdrawal: a locked pot stays locked. The recipient's
+  address is looked up from their own activation, never typed.
+- **Savings can earn, outside the books.** Grow lends from the owner's own wallet in
+  a Blend pool. Claus builds `submit` with the owner as `from`, `spender` and `to`,
+  refuses any other shape, and reads worth now, what went in and the rate back from
+  the pool each time. It is not a ledger posting and the screen says so.
+- **Two money assumptions, stated.** Invoices stay in USD cents and **1 USDC = 1 USD**.
+  The contract splits in **whole cents** (100 000 base units each), so the chain
+  and the ledger can agree exactly.
+
+### Run it on testnet
+
+1. `cp web/.env.example web/.env.local`, then set the Stellar section:
+   `CLAUS_ROUTER_CONTRACT_ID=CC4NA3IY…LSR2` and
+   `STELLAR_READ_ACCOUNT=<any funded testnet G-address>`. Everything else
+   defaults to testnet.
+2. `pnpm install`, `pnpm --filter web db:migrate`, `pnpm dev`.
+3. In Freighter (or any Wallets Kit wallet), switch to **testnet**. Fund the account
+   with [Friendbot](https://friendbot.stellar.org), add a **USDC** trustline
+   (issuer `GBBD47IF…FLA5`), and get testnet USDC at
+   [faucet.circle.com](https://faucet.circle.com) (choose Stellar).
+4. As the merchant: add a split rule (e.g. 20% tax), then on the dashboard press
+   **Turn on USDC** and sign. As the payer, in another wallet: open an invoice and
+   press **Pay … in USDC**.
+5. Your balance: **Receive** shows your pay link or wallet address as a QR,
+   **Deposit** tops up a pot from any connected wallet, **Send** moves part of a
+   balance to another `@username`, and **Grow** lends from your wallet in Blend's
+   testnet pool (it lends Blend's own test USDC, not Circle's; the screen says so).
+6. Contract work: `pnpm contracts:test` (28 tests), `pnpm contracts:build`, and
+   `pnpm contracts:deploy` (`scripts/stellar/deploy.sh`) for your own deployment.
+
+The full plan, the facts checked against each tool, and what was verified live are
+in [`HACKATHON.md`](HACKATHON.md).
+
+---
+
 ## The council of twelve
 
 Twelve seats in the order a payment travels. The table on the landing page is
-generated from `web/src/components/landing/editorial/agents.ts`, so a claim there is
+generated from `web/src/components/landing/claus/agents.ts`, so a claim there is
 a claim about this repository.
 
 | # | Seat | Role | Runs on | What it may do |
@@ -294,16 +332,19 @@ executor: a pending release, keyed sha256(owner|amount|currency|destination|inte
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **524 tests across 76 files**, plus **17 contract tests**
+Not an argument — a suite. **549 tests across 79 files**, plus **28 contract tests**
 in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
 
 | Guarantee | Checked by | Tests |
 |---|---|---|
-| A payment posts once, however many ways it arrives | `stellarPayment.test.ts` — real ledger, real invoice logic, only the Stellar RPC stubbed | 15 |
+| A payment posts once, however many ways it arrives | `stellarPayment.test.ts` — real ledger, real invoice logic, only the Stellar RPC stubbed | 20 |
+| A deposit lands whole, a send moves inside the contract, both post once | `stellarPayment.test.ts`, `settlementReport.test.ts`, and `cargo test` | 4 + 1 + 5 |
+| A locked pot can only be locked tighter | `stellarVault.test.ts`, `stellarPayment.test.ts`, and `cargo test` | 3 + 1 + 6 |
+| Grow signs only what it built, and earned is worth less net put in | `stellarGrow.test.ts` — real Postgres, Blend stubbed; `blendGrow.test.ts` against a live reserve | 9 + 7 |
 | A release waits for, and is carried out only by, the withdrawal it names | `settlement.test.ts`, `stellarPayment.test.ts` | 6 |
-| The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 17 |
+| The contract and the TypeScript split agree to the cent | `stellarSplitVectors.test.ts`, and `cargo test` over the same vectors | 4 + 28 |
 | The books balance, and a replay writes nothing | `ledger.test.ts` | 8 |
 | A split loses no cent and invents none | `split.test.ts` | 13 |
 | A refund comes out of the pots the payment went into | `refundReversal.test.ts`, `stellarPayment.test.ts` | 7 |
@@ -353,7 +394,19 @@ testnet is a manual check, not a test.
 - **Your own splits**: a share for tax, a pot of your own, a platform fee — percentages
   settled by largest remainder, the remainder yours
 - **Splits enforced on chain**: the contract divides each payment into your pots in the
-  same transaction, and a locked vault cannot be emptied early
+  same transaction, and the contract refuses a withdrawal from a pot while its lock
+  holds. A lock can only be tightened until it opens (contract error 19)
+- **Deposit from any wallet**: top up a pot, the tax reserve or what is yours from your
+  own wallet or anyone else's (only the signer pays). Not a sale, so not split, and the
+  books and the settlement report count it on its own line
+- **Send to @username** from any open balance: it moves inside the contract, so it lands
+  in their balance the moment you sign, with no token transfer and no trustline on their
+  side. The address is looked up from their own activation, never typed
+- **Receive** with a QR: your pay link (split and recorded) or your wallet address (lands
+  in the wallet, outside the books, and the screen says so)
+- **Grow your savings** in a Blend lending pool: you sign `submit` in your own wallet,
+  Claus shows worth now, what you put in, what the pool paid and today's rate, all
+  read from the chain. Outside the books and outside the locks, and the screen says so
 - **Release what is left**, through the Guardian, signed by your own wallet, never twice
 - **Refunds in proportion**, out of the pots the contract says the payment went into;
   the invoice is owed again and no second receipt goes out
@@ -398,7 +451,9 @@ testnet is a manual check, not a test.
 
 ### What is deliberately not here
 
-Yield and treasury, subscriptions, KYC, custody, and an embedded wallet. The pots
+Pooled treasury, subscriptions, KYC, custody, and an embedded wallet. Yield exists
+only as Grow, a position in the merchant's own name in Blend: Claus builds the
+transaction and reads the result, and never holds the money. The pots
 live in a contract the merchant controls with their own signature, and Claus holds
 no key that could move them; holding someone's funds is a different promise and a
 different licence.
@@ -431,7 +486,7 @@ rail is unaffected.
 
 | Component | File | What it does |
 |---|---|---|
-| **The contract** | [`contracts/claus_router`](contracts/claus_router) | `set_rules`, `pay` (split in whole cents), `withdraw`, vaults, `refund`, `upgrade` |
+| **The contract** | [`contracts/claus_router`](contracts/claus_router) | `set_rules`, `pay` (split in whole cents), `deposit`, `send`, `withdraw`, tighten-only vaults, `refund`, `upgrade` |
 | **Start a payment** | [`stellar.service.ts`](web/src/server/modules/stellar/stellar.service.ts) | Creates the invoice where needed and an unsigned `pay` call with the payer's own address as source |
 | **Relay it** | the same file | `submit` decodes the signed transaction and refuses anything but exactly that payment |
 | **Read it back** | [`features/stellar/events.ts`](web/src/features/stellar/events.ts) | `whyNotOurs()` — same contract, payment id, merchant and amount, or nothing is recorded |
@@ -439,6 +494,8 @@ rail is unaffected.
 | **Settlement** | [`settlement.service.ts`](web/src/server/modules/ledger/settlement.service.ts) | Credits each pot with the contract's own allocations, inline, queued if that throws |
 | **Release** | [`payouts.service.ts`](web/src/server/modules/payments/payouts.service.ts) | A pending release to a G-address, Guardian-decided; carried out by the merchant's signed `withdraw` |
 | **Refund** | `stellar.service.ts` | A signed `refund`; the books follow the contract's `refunded` event |
+| **Deposit / Send** | `stellar.service.ts` | A signed `deposit` from any wallet, or `send` to an `@username`; mirrored from `deposited` / `sent` as `deposit` and `transfer` postings |
+| **Grow** | [`blend.service.ts`](web/src/server/modules/stellar/blend.service.ts) | Blend `submit` for the owner's wallet; position and rate read from the pool; moves kept in `grow_moves`, outside the ledger |
 | **FX** | [`reflector.ts`](web/src/server/modules/stellar/reflector.ts) | Prices an invoice in a local currency at Reflector's on-chain rate |
 | **Escrow** | [`escrow.service.ts`](web/src/server/modules/stellar/escrow.service.ts) | Trustless Work single-release escrow for shop items |
 | **Checkout API** | [`api/v1/checkouts`](web/src/app/api/v1/checkouts/route.ts) | API-key authed; reports `rails` and each payment's `tx_hash` |
@@ -512,6 +569,9 @@ flowchart LR
     INF -->|"remainder"| MP["merchant_payable"]
     MP -->|"release: Guardian, then your signed withdraw"| W["A Stellar address"]
     MP -->|"refund, signed, in proportion"| P
+    D["Any wallet"] -->|"deposit, signed, unsplit"| POS
+    MP -->|"send to @username, inside the contract"| OMP["merchant_payable: theirs"]
+    W -->|"Grow: lend, signed by you"| B["Blend pool (outside the books)"]
 
     style W fill:#16a34a,color:#fff
     style MP fill:#0f0f0f,color:#fff
@@ -531,7 +591,7 @@ web/src/server/       tRPC modules (router → service → schema → errors),
                       one file per agent seat, Drizzle schema + migrations
 web/src/app/          App Router: the dashboard group, the canvas group,
                       public pay/invoice/shop pages, embed pages, REST + cron
-web/src/components/   screens, the canvas, the landing's editorial language
+web/src/components/   screens, the canvas, the landing (components/landing/claus)
 packages/js/          @claus/js — dependency-free, fetch + Web Crypto
 ```
 
@@ -608,6 +668,8 @@ Sign in → claim @username → make a link, an invoice or a shop → get paid �
 5. **Be paid**: the payment is split on chain, read back, posted, and the invoice
    settles, once
 6. **Release**: decide it through the Guardian, then sign the withdrawal
+7. **Use the balance**: receive by QR, deposit from any wallet, send to an
+   `@username`, lock a pot (tighter only), or grow savings in Blend
 
 ### Payer flow
 
@@ -665,6 +727,8 @@ Four steps, and only the last two may change what anyone is owed.
 | 4 | **Settlement** — `in_flight` into the pots | The contract's own allocations, which `features/split/evaluate.ts` reproduces to the cent; Σ allocations === the amount in |
 | 5 | **Release** — out to a Stellar address | Guardian first, then the merchant's signed `withdraw`; posted as `withdraw:stellar:<hash>` |
 | 6 | **Refund** — the way back | A signed `refund`; out of the same pots, as the contract's event says |
+| 7 | **Deposit** — a top-up, from any wallet | Not a sale, so not split and no invoice; posted as `deposit:stellar:<hash>` and its own line in the settlement report |
+| 8 | **Send** — to another `@username` | No token moves; `transfer` posting across both owners (`send:stellar:<hash>`), each report sees its own side |
 
 ### The ledger, in eight accounts
 
@@ -784,6 +848,7 @@ kept in [`docs/submission.md`](docs/submission.md) as a record.
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
 | [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
 | [`HACKATHON.md`](HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |
+| [Development notes](docs/development.md) | Open design questions (savings pots and their locks first), remaining work, and the checklist to the deadline |
 | [The earlier plan](docs/plan.md) | Archived: the PayPal-era work plan, written as it happened |
 | [The earlier submission](docs/submission.md) | Archived: the PayPal AI Hackathon write-up |
 | [`CLAUDE.md`](CLAUDE.md) | The map for anyone, or anything, changing this code |
