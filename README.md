@@ -167,10 +167,10 @@ PayPal rail Claus started with has been removed.
 (first real payment:
 [`c7aeb0bc…8d8e`](https://stellar.expert/explorer/testnet/tx/c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e):
 $25.00 split $5.00 tax · $2.50 emergency pot · $17.50 to the merchant).
-Upgraded in place on 2026-12-11 to tighten-only locks. `deposit` and `send` are
-built and tested (28 contract tests) and go live with the next `upgrade`; until
-then the dashboard's Deposit and Send buttons will be refused by the deployed
-contract.
+Upgraded in place on 2026-12-11 (same contract id, same storage) to tighten-only
+locks, `deposit` from any wallet and `send` to another account: wasm
+`defb664e…8fa0ce`, upgrade tx
+[`14ba4d6f…ee8ac2`](https://stellar.expert/explorer/testnet/tx/14ba4d6f69fdb4636e0b148cfc7071350b265c177ff01715640903ffb3ee8ac2).
 
 ### Built during the hackathon vs. before
 

@@ -105,7 +105,7 @@ tools.
 
 | | |
 |---|---|
-| `claus_router` | **`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`** (deployed 2026-12-09; upgraded 2026-12-11 to tighten-only locks, wasm hash `3fcd2ef3…767fb3`, 26 121 bytes, tx `628c4730…2f2844`) · https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2 |
+| `claus_router` | **`CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2`** (deployed 2026-12-09; upgraded 2026-12-11 to tighten-only locks, wasm `3fcd2ef3…767fb3`, tx `628c4730…2f2844`; upgraded again 2026-12-11 with `deposit` and `send`, wasm hash `defb664e…8fa0ce`, 29 205 bytes, tx `14ba4d6f…ee8ac2`. Simulated live after the upgrade: `deposit` into Payable and into the `emergency` pot both emit `deposited`; a deposit into an unknown pot is refused with #20, a `send` to a non-activated address with #1 and to oneself with #21) · https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2 |
 | Blend pool (Grow) | `TestnetV2` **`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`**, USDC reserve `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU` (index 3, 7 decimals). Probed 2026-12-11: Circle testnet USDC is **not** a reserve, so on testnet Grow lends Blend's test USDC from the wallet. `submit` simulated against the live pool: the encoding is accepted (it fails only on the random account's missing trustline, as it should). Faucet for Blend's test USDC: TODO(verify) |
 | admin | `GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU` (CLI identity `claus-admin`, in `~/.config/stellar`, never in the repo) |
 | token | testnet USDC SAC `CBIELTK6…DAMA` |
