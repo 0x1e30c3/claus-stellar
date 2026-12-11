@@ -25,6 +25,7 @@ const updateSettingsInput = z
       invoicePaid: z.boolean(),
       paymentPing: z.boolean(),
       requestReceived: z.boolean().default(true),
+      growWatch: z.boolean().default(true),
     }),
   })
   .superRefine((data, ctx) => {

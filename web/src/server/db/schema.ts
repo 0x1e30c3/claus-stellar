@@ -229,6 +229,8 @@ export type NotificationEvents = {
   invoicePaid: boolean;
   paymentPing: boolean;
   requestReceived: boolean;
+  /** A Blend position that cannot be paid out in full, or a crowded pool. Absent means on. */
+  growWatch?: boolean;
 };
 
 export const notificationSettings = pgTable("notification_settings", {
@@ -247,6 +249,7 @@ export type NotificationEventType =
   | "invoiceReminder"
   | "paymentPing"
   | "requestReceived"
+  | "growWatch"
   | "test";
 
 /** One row per sent notification: its id is the event key, so it is sent once. */
@@ -873,7 +876,37 @@ export const growMoves = pgTable(
     kind: text("kind").$type<GrowKind>().notNull(),
     units: numeric("units", { precision: 30, scale: 0 }).notNull(),
     bTokens: numeric("b_tokens", { precision: 30, scale: 0 }).notNull(),
+    /**
+     * The pot this move was set aside for (`pos:<slug>`), or null for money
+     * grown loose. A supply adds its bTokens to the pot's share and a
+     * withdrawal takes them out, so a pot's part of the one Blend position is
+     * exact rather than a proportion (features/stellar/grow.ts).
+     */
+    pot: text("pot"),
     createdAt: createdAt(),
   },
   (t) => [index("grow_moves_by_owner").on(t.owner, t.pool, t.createdAt)],
+);
+
+/**
+ * One reading a day of an owner's Blend position, so the screen can draw
+ * what it has been worth and what the pool paid over time. Every figure is
+ * what the pool said that day; nothing here is projected.
+ */
+export const growSnapshots = pgTable(
+  "grow_snapshots",
+  {
+    owner: text("owner").notNull(),
+    pool: text("pool").notNull(),
+    day: text("day").notNull(), // YYYY-MM-DD, UTC
+    valueUnits: numeric("value_units", { precision: 30, scale: 0 }).notNull(),
+    principalUnits: numeric("principal_units", {
+      precision: 30,
+      scale: 0,
+    }).notNull(),
+    aprBps: integer("apr_bps").notNull(),
+    utilizationBps: integer("utilization_bps").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("grow_snapshots_one_a_day").on(t.owner, t.pool, t.day)],
 );

@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getServerEnv } from "../../../env.server";
+import { toDecimal } from "../../../features/invoices/money";
 import type { InvoiceView } from "../../../features/invoices/types";
 import { APP_NAME } from "../../../lib/brand";
 import { getDb, profiles } from "../../db/client";
@@ -22,7 +23,9 @@ async function dispatch(params: {
   const env = getServerEnv();
   if (!env.RESEND_API_KEY) return;
   const settings = await findSettings(params.userId);
-  if (!settings?.enabled || !settings.events[params.eventType]) return;
+  // An event added after someone saved their settings is on until they say
+  // otherwise; the three original ones are always present.
+  if (!settings?.enabled || settings.events[params.eventType] === false) return;
   if (
     !(await recordNotificationLog(
       params.eventKey,
@@ -200,6 +203,43 @@ export async function notifyRequestReceived(
       title: "New payment request",
       message: `@${from} sent you a payment request. Open ${APP_NAME} to see the details and pay.`,
       path: "/requests",
+    },
+  });
+}
+
+/**
+ * The owner's Blend position cannot be paid out in full, or the pool is so
+ * nearly fully lent that it soon may not be. At most one a day per kind. The
+ * email names amounts the pool reported; it does not predict anything.
+ */
+export async function notifyGrowWarning(
+  username: string,
+  warning:
+    | { kind: "liquidity"; withdrawableMinor: string; valueMinor: string }
+    | { kind: "crowded"; utilizationBps: number },
+) {
+  const profile = await ownerOf(username);
+  if (!profile) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const message =
+    warning.kind === "liquidity"
+      ? `Your savings in Blend are worth ${toDecimal(BigInt(warning.valueMinor))} USDC, and the pool can pay out ${toDecimal(BigInt(warning.withdrawableMinor))} USDC of it right now, because the rest is lent out. It keeps earning, and it becomes withdrawable as borrowers repay. Nothing is lost; it is only not available today.`
+      : `The Blend pool your savings are in is ${(warning.utilizationBps / 100).toFixed(1)}% lent out. Its rate rises steeply from here to pull money back in, and if it reaches 100% withdrawals wait until borrowers repay. If you may need this money soon, consider taking some back while you can.`;
+  await dispatch({
+    userId: profile.userId,
+    eventKey: `grow-${warning.kind}:${username}:${day}`,
+    eventType: "growWatch",
+    email: {
+      subject:
+        warning.kind === "liquidity"
+          ? "Part of your savings cannot be withdrawn today"
+          : "Your savings pool is nearly fully lent",
+      title:
+        warning.kind === "liquidity"
+          ? "Blend is short of cash today"
+          : "Blend is nearly fully lent",
+      message,
+      path: "/dashboard",
     },
   });
 }

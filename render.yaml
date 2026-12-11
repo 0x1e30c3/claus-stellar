@@ -125,6 +125,31 @@ services:
           name: claus
           envVarKey: CRON_SECRET
 
+  # Grow's watch: a reading of each Blend position, and an email when one
+  # cannot be paid out in full or its pool is nearly fully lent. Hourly so a
+  # warning is timely; the email itself goes at most once a day.
+  - type: cron
+    name: claus-grow
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    schedule: "17 * * * *"
+    dockerCommand: node /app/web/scripts/cron.mjs grow
+    envVars:
+      - key: RUN_MIGRATIONS
+        value: "false"
+      - key: APP_URL
+        fromService:
+          type: web
+          name: claus
+          property: host
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: claus
+          envVarKey: CRON_SECRET
+
   # Recurring invoices and overdue reminders.
   - type: cron
     name: claus-invoices

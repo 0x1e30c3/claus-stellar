@@ -48,7 +48,7 @@ export function useRound(network: StellarNetwork, address: string) {
     prepare: (signer: string) => Promise<{ xdr: string }>,
     complete: (signedXdr: string) => Promise<{ hash: string; url: string }>,
     options: { anyWallet?: boolean } = {},
-  ) => {
+  ): Promise<{ hash: string; url: string } | null> => {
     setBusy(true);
     setError(null);
     setDone(null);
@@ -67,8 +67,10 @@ export function useRound(network: StellarNetwork, address: string) {
         utils.stellar.invalidate(),
         utils.ledger.summary.invalidate(),
       ]);
+      return result;
     } catch (cause) {
       setError((cause as Error).message);
+      return null;
     } finally {
       setBusy(false);
     }

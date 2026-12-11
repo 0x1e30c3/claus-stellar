@@ -28,7 +28,12 @@ const state = vi.hoisted(() => ({
   wallet: 0n,
   bTokens: 0n,
   bRate: 1_000_000_000_000n,
+  dSupply: 500_000_000n,
   blend: true,
+  /** claus_router's view of this owner's pots, for Grow per pot. */
+  pots: [] as string[],
+  potUnits: 0n,
+  vault: null as null | { lock_until: bigint; goal: bigint },
 }));
 
 vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
@@ -56,6 +61,16 @@ vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
       return `XDR:${fn}:${source}`;
     },
     simulateView: async (id: string, fn: string) => {
+      if (id === "CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2") {
+        if (fn === "balances")
+          return state.pots.map((pot) => ({
+            target: ["Pot", pot],
+            amount: state.potUnits,
+          }));
+        if (fn === "balance") return state.potUnits;
+        if (fn === "vault") return state.vault;
+        return null;
+      }
       if (id === ASSET && fn === "balance") return state.wallet;
       if (fn === "get_config") return { bstop_rate: 1_000_000 };
       if (fn === "get_positions")
@@ -78,7 +93,7 @@ vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
             d_rate: 1_000_000_000_000n,
             ir_mod: 10_000_000n,
             b_supply: 1_000_000_000n,
-            d_supply: 500_000_000n,
+            d_supply: state.dSupply,
           },
         };
       return null;
@@ -281,5 +296,168 @@ describe.skipIf(!available)("Grow with Blend (Postgres)", () => {
     expect(
       rpc.simulationSentence(new Error("Error(Contract, #1217)"), POOL),
     ).toMatch(/nothing of yours/);
+  });
+
+  describe("per pot", () => {
+    const USDC = 10_000_000n;
+    const future = BigInt(Math.floor(Date.now() / 1000) + 86_400 * 30);
+    const supplyCall = (usdc: bigint) =>
+      submitCall([{ address: ASSET, amount: usdc * USDC, request_type: 0 }]);
+    const withdrawCall = (units: bigint) =>
+      submitCall([{ address: ASSET, amount: units, request_type: 1 }]);
+
+    it("sets a supply aside for a pot the contract holds, and refuses one it does not", async () => {
+      state.bRate = 1_000_000_000_000n;
+      state.dSupply = 0n; // plenty of cash in the pool
+      state.wallet = 500n * USDC;
+      state.pots = ["emergency"];
+      state.potUnits = 300n * USDC;
+      state.vault = { lock_until: future, goal: 1_000n * USDC };
+
+      await expect(
+        grow.prepareGrow(owner, {
+          kind: "supply",
+          amountMinor: 1_000n,
+          pot: "pos:holiday",
+        }),
+      ).rejects.toThrow(/not one your contract holds/);
+
+      state.call = supplyCall(50n);
+      state.nextHash = h(10);
+      state.events.set(h(10), [
+        poolEvent(h(10), "supply", 50n * USDC, 50n * USDC),
+      ]);
+      await grow.completeGrow(owner, "signed", { pot: "pos:emergency" });
+
+      state.call = supplyCall(20n);
+      state.nextHash = h(11);
+      state.events.set(h(11), [
+        poolEvent(h(11), "supply", 20n * USDC, 20n * USDC),
+      ]);
+      await grow.completeGrow(owner, "signed");
+    });
+
+    it("shows each pot's part at today's rate, its lock, and its goal counting what grows", async () => {
+      state.bTokens = 70n * USDC;
+      state.bRate = 1_100_000_000_000n; // +10%
+      const view = await grow.growView(owner);
+      if (!view.available) throw new Error("Grow should be on");
+      expect(view.pots).toEqual([
+        {
+          pot: "pos:emergency",
+          label: "emergency",
+          chainMinor: "30000",
+          valueMinor: "5500",
+          principalMinor: "5000",
+          earnedMinor: "500",
+          commitment: {
+            until: expect.any(String),
+            goalMinor: "100000",
+            open: false,
+          },
+          progressBps: 3_550, // (300 + 55) / 1000
+        },
+      ]);
+      // Loose money carries its whole history: the earlier 100 in and 101.50
+      // out leave -1.50 of principal, so 20 more in makes 18.50.
+      expect(view.loose).toEqual({
+        valueMinor: "2200",
+        principalMinor: "1850",
+        earnedMinor: "350",
+      });
+      expect(view.drifted).toBe(false);
+      expect(view.warnings).toEqual([]);
+      // Today's reading is kept, so the screen can draw it tomorrow.
+      expect(view.history).toEqual([
+        {
+          day: new Date().toISOString().slice(0, 10),
+          valueMinor: "7700",
+          principalMinor: expect.any(String),
+          aprBps: expect.any(Number),
+        },
+      ]);
+    });
+
+    it("will not build, or accept, a withdrawal from a locked pot", async () => {
+      await expect(
+        grow.prepareGrow(owner, {
+          kind: "withdraw",
+          amountMinor: 1_000n,
+          pot: "pos:emergency",
+        }),
+      ).rejects.toThrow(/locked until/);
+      // Signed elsewhere and handed in: still refused, before anything is sent.
+      state.call = withdrawCall(10n * USDC);
+      state.nextHash = h(12);
+      await expect(
+        grow.completeGrow(owner, "signed", { pot: "pos:emergency" }),
+      ).rejects.toThrow(/locked until/);
+    });
+
+    it("keeps loose withdrawals to the loose money, so 'all' cannot empty a pot", async () => {
+      await expect(
+        grow.prepareGrow(owner, { kind: "withdraw", amountMinor: 3_000n }),
+      ).rejects.toThrow(/more than is growing outside your pots: 22.00/);
+      // A signed request for the pool's "everything" is refused too.
+      state.call = withdrawCall((1n << 127n) - 1n);
+      await expect(grow.completeGrow(owner, "signed")).rejects.toBeInstanceOf(
+        errors.ChainMismatchError,
+      );
+      await expect(
+        grow.prepareGrow(owner, { kind: "withdraw", amountMinor: 2_000n }),
+      ).resolves.toEqual({ xdr: `XDR:submit:${ME}` });
+    });
+
+    it("lets the pot's Grow money go once its goal is met, counting what grows", async () => {
+      state.potUnits = 950n * USDC; // 950 in the pot + 55 growing ≥ 1000
+      await expect(
+        grow.prepareGrow(owner, {
+          kind: "withdraw",
+          amountMinor: null,
+          pot: "pos:emergency",
+        }),
+      ).resolves.toEqual({ xdr: `XDR:submit:${ME}` });
+      state.potUnits = 300n * USDC;
+    });
+
+    it("warns when the pool cannot pay the whole position, and will not build more than it has", async () => {
+      // The pool's 100 bTokens are worth 110 at today's rate; 70 is lent.
+      state.dSupply = 700_000_000n;
+      state.vault = null;
+      const view = await grow.growView(owner);
+      if (!view.available) throw new Error("Grow should be on");
+      expect(view.warnings).toEqual([
+        { kind: "liquidity", withdrawableMinor: "4000", valueMinor: "7700" },
+      ]);
+      expect(view.withdrawableMinor).toBe("4000");
+      await expect(
+        grow.prepareGrow(owner, {
+          kind: "withdraw",
+          amountMinor: 5_000n,
+          pot: "pos:emergency",
+        }),
+      ).rejects.toThrow(/can pay out 40.00 USDC right now/);
+    });
+
+    it("watches every position on a schedule", async () => {
+      expect(await grow.watchGrow()).toEqual({ watched: 1, warned: 1 });
+      state.dSupply = 0n;
+      expect(await grow.watchGrow()).toEqual({ watched: 1, warned: 0 });
+    });
+
+    it("records a pot's withdrawal against that pot alone", async () => {
+      state.call = withdrawCall(11n * USDC);
+      state.nextHash = h(13);
+      state.events.set(h(13), [
+        poolEvent(h(13), "withdraw", 11n * USDC, 10n * USDC),
+      ]);
+      await grow.completeGrow(owner, "signed", { pot: "pos:emergency" });
+      state.bTokens = 60n * USDC;
+      const view = await grow.growView(owner);
+      if (!view.available) throw new Error("Grow should be on");
+      expect(view.pots[0]).toMatchObject({ valueMinor: "4400" });
+      expect(view.loose.valueMinor).toBe("2200");
+      expect(view.moves[0]).toMatchObject({ pot: "pos:emergency" });
+    });
   });
 });

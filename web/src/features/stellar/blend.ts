@@ -86,6 +86,18 @@ export function utilization(reserve: BlendReserve): bigint {
   return (liabilities * SCALAR_7) / supply;
 }
 
+/**
+ * Cash the reserve holds right now, in base units: what has been supplied
+ * less what is lent out. A withdrawal larger than this cannot be paid today.
+ */
+export function available(reserve: BlendReserve): bigint {
+  const supply =
+    (big(reserve.data.b_supply) * big(reserve.data.b_rate)) / SCALAR_12;
+  const liabilities =
+    (big(reserve.data.d_supply) * big(reserve.data.d_rate)) / SCALAR_12;
+  return supply > liabilities ? supply - liabilities : 0n;
+}
+
 /** The borrow rate at a utilisation, with 7 decimals (interest.rs). */
 export function borrowRate(reserve: BlendReserve, util: bigint): bigint {
   const c = reserve.config;

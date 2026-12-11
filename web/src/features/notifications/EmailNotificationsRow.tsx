@@ -34,6 +34,7 @@ export function EmailNotificationsRow() {
     invoicePaid: true,
     paymentPing: true,
     requestReceived: true,
+    growWatch: true,
   });
 
   const hasPrefilledRef = useRef(false);
@@ -48,6 +49,7 @@ export function EmailNotificationsRow() {
       setEvents({
         ...query.data.settings.events,
         requestReceived: query.data.settings.events.requestReceived ?? true,
+        growWatch: query.data.settings.events.growWatch ?? true,
       });
       hasPrefilledRef.current = true;
     } else if (query.data && !query.data.settings) {
@@ -237,6 +239,26 @@ export function EmailNotificationsRow() {
                   <p className="text-xs text-(--dash-ash)">
                     When someone requests a payment from you. The amount stays
                     encrypted.
+                  </p>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={events.growWatch}
+                  onChange={(e) =>
+                    setEvents({ ...events, growWatch: e.target.checked })
+                  }
+                  className="mt-0.5 size-4 rounded border-(--dash-line-strong) bg-(--dash-surface) text-(--dash-fg) focus:ring-(--dash-fg)"
+                />
+                <div>
+                  <span className="text-sm font-medium text-(--dash-fg)">
+                    Savings in Blend need attention
+                  </span>
+                  <p className="text-xs text-(--dash-ash)">
+                    When the pool cannot pay out all of your savings today, or
+                    is nearly fully lent. At most once a day.
                   </p>
                 </div>
               </label>

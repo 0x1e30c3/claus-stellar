@@ -7,6 +7,7 @@ const routes = {
   outbox: "/api/cron/outbox",
   invoices: "/api/cron/invoices",
   stellar: "/api/cron/stellar",
+  grow: "/api/cron/grow",
 };
 const path = routes[job];
 if (!path)

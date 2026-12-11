@@ -462,24 +462,24 @@ function GrowthChart() {
 
 const STEPS: { title: string; body: string }[] = [
   {
-    title: "Move savings to your wallet",
-    body: "Withdraw from a pot that is open. Locked pots stay locked: Grow cannot reach them.",
+    title: "Set it aside for a pot",
+    body: "Move savings out of a pot that is open and lend them in Blend, for that pot. Two signatures in your own wallet; the position is in your name, not ours.",
   },
   {
-    title: "Lend it in a Blend pool",
-    body: "You sign one Blend transaction in your own wallet. The position is in your name, not ours.",
+    title: "It counts toward the goal",
+    body: "The pot's goal counts what is in the pot and what is growing for it. Claus keeps the pot's lock for its Grow money too, and will not build that withdrawal early.",
   },
   {
-    title: "Watch it, take it back",
-    body: "Worth now, what you put in and what the pool paid, read from the chain each time. Take it back whenever the pool has the cash.",
+    title: "Watched, every hour",
+    body: "Worth now, what you put in and what the pool paid, read from the chain. If the pool cannot pay out all of it today, or is nearly fully lent, you hear about it.",
   },
 ];
 
 const HONEST: string[] = [
   "The rate moves with every loan and repayment. What you see is a reading, not a promise.",
   "Blend is a third-party contract. Lending carries its risk, and the screen says so before you sign.",
-  "Money in Blend is outside your locked pots and outside Claus's books. We build the transaction and read the result back, nothing more.",
-  "On testnet Blend lends its own test USDC, so Grow uses that token. On mainnet it is the same USDC your pots hold.",
+  "Money in Blend is outside Claus's books. A pot's lock reaches into Blend only as far as Claus refusing to build the withdrawal: Blend itself would pay you, because the position is yours.",
+  "On testnet Blend lends its own test USDC, so Grow uses that token and moving a pot straight in waits for mainnet, where it is the same USDC your pots hold.",
 ];
 
 export function Grow() {

@@ -106,6 +106,12 @@ async function speak<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+const growPot = z
+  .string()
+  .regex(/^pos:[a-z0-9][a-z0-9-]{0,40}$/, "A pot, as pos:<name>.")
+  .nullable()
+  .optional();
+
 export const stellarRouter = createTRPCRouter({
   /** Whether a username takes USDC. Public: the pay pages ask it. */
   rail: publicProcedure
@@ -250,6 +256,8 @@ export const stellarRouter = createTRPCRouter({
       z.object({
         kind: z.enum(["supply", "withdraw"]),
         amount: amount.nullable(),
+        /** `pos:<slug>`: set a supply aside for a pot, or take from its share. */
+        pot: growPot,
       }),
     )
     .mutation(async ({ ctx, input }) =>
@@ -257,14 +265,17 @@ export const stellarRouter = createTRPCRouter({
         prepareGrow(await owner(ctx), {
           kind: input.kind,
           amountMinor: input.amount ? toMinor(input.amount) : null,
+          pot: input.pot,
         }),
       ),
     ),
 
   completeGrow: protectedProcedure
-    .input(signed)
+    .input(signed.extend({ pot: growPot }))
     .mutation(async ({ ctx, input }) =>
-      speak(async () => completeGrow(await owner(ctx), input.signedXdr)),
+      speak(async () =>
+        completeGrow(await owner(ctx), input.signedXdr, { pot: input.pot }),
+      ),
     ),
 
   refundable: protectedProcedure.query(async ({ ctx }) =>
