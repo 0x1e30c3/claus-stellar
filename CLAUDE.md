@@ -234,7 +234,7 @@ A separate language from the app, modelled on a warm-paper editorial look: a ful
 - Video gets `muted` through a ref as well as the prop: React does not always reflect it, and an unmuted video may not autoplay. Films live in `public/landing/` (`split`, `arrive`, `together`, `council`).
 
 ### UI
-Tailwind v4 (`@tailwindcss/postcss`), shadcn-style primitives in `web/src/components/ui/` (incl. `glass.ts`), Base UI, lucide icons, GSAP/Motion, sonner toasts. Dashboard chrome: `AppShell` → `DashboardBackground` → `DashboardShell` (nav, mode toggle, account menu) with `DashboardPageHeader`, `DashboardNotice`, `styles.ts`. The landing is self-contained in `components/landing/claus/`; `components/landing/DitherField.tsx` is only used by the dashboard background now. `.agents/skills/` holds vendored UI skills (`ui-taste`, `ios-design`, symlinked from `.kiro/skills/`).
+Tailwind v4 (`@tailwindcss/postcss`), shadcn-style primitives in `web/src/components/ui/` (incl. `glass.ts`), Base UI, lucide icons, GSAP/Motion, sonner toasts. Dashboard chrome: `AppShell` → `DashboardBackground` → `DashboardShell` (nav, mode toggle, account menu) with `DashboardPageHeader`, `DashboardNotice`, `styles.ts`. The landing is self-contained in `components/landing/claus/`; `components/landing/DitherField.tsx` is only used by the dashboard background now. `.agents/skills/` holds vendored UI skills (`ui-taste`, `ios-design`).
 
 ## Conventions
 - Formatting: Biome (2-space, double quotes, organized imports).
