@@ -32,6 +32,18 @@ build the transaction, not the venue refusing to pay.
 one flow, with two signatures. It is offered where the venue takes the same
 USDC your pots hold.
 
+## How a deposit goes
+
+```sequence
+actors: You, Claus, Wallet, Venue
+You -> Claus: put 50.00 to work for a pot
+Claus --> You: a supply, in your own name
+You -> Wallet: review and sign
+Wallet -> Venue: the signed transaction
+Venue --> Claus: what moved, from its own event
+note Claus: worth is read from the chain each time
+```
+
 ## What you see
 
 - **Worth now**, **what you put in**, and **earned**, which is the first less

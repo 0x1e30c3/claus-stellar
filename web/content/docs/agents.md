@@ -31,6 +31,13 @@ is unaffected.
 
 ## Why they can be trusted near money
 
+```flow
+Facts :: Read from the ledger and handed over, never remembered
+Answer :: The model replies inside a fixed schema
+Checks :: Shape, figures and destinations, all decided by code
+Guardian :: The proposal is allowed, asked about or refused
+```
+
 - **They hold no limits.** Your limits live in one place, the Guardian.
 - **Facts come from the ledger.** A model is never asked to remember a
   balance.

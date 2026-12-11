@@ -163,3 +163,325 @@
   border: 0;
   border-top: 1px solid rgb(24 22 27 / 0.1);
 }
+
+/* ── Diagrams, drawn at build time by features/docs/diagrams.ts ───────── */
+
+.docs-prose .docs-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.docs-prose .docs-flow > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.95rem 1rem 1rem;
+  border: 1px solid rgb(24 22 27 / 0.1);
+  border-radius: 14px;
+  background: #fff;
+}
+.docs-prose .docs-flow > li::marker {
+  content: none;
+}
+/* The arrow sits in the gap after every step but the last. */
+.docs-flow > li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: -0.62rem;
+  z-index: 1;
+  display: grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #fbfaf8;
+  color: rgb(24 22 27 / 0.55);
+  font-size: 12px;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+.docs-flow-n {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #18161b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.docs-flow-t {
+  margin-top: 0.25rem;
+  color: #18161b;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.docs-flow-d {
+  color: rgb(24 22 27 / 0.72);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .docs-prose .docs-flow {
+    grid-template-columns: 1fr;
+  }
+  .docs-flow > li:not(:last-child)::after {
+    content: "↓";
+    top: auto;
+    right: auto;
+    bottom: -0.68rem;
+    left: 1.25rem;
+    transform: none;
+  }
+}
+
+.docs-seq {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  overflow-x: auto;
+  border: 1px solid rgb(24 22 27 / 0.1);
+  border-radius: 14px;
+  background: #fff;
+}
+.docs-seq svg {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+}
+.seq-actor {
+  fill: #18161b;
+}
+.seq-actor-t {
+  fill: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+.seq-life {
+  stroke: rgb(24 22 27 / 0.18);
+  stroke-dasharray: 3 4;
+}
+.seq-msg {
+  fill: none;
+  stroke: #18161b;
+  stroke-width: 1.3;
+}
+.seq-reply {
+  stroke: rgb(24 22 27 / 0.55);
+  stroke-dasharray: 5 4;
+}
+.seq-arrow {
+  fill: #18161b;
+}
+.seq-label {
+  fill: #18161b;
+  font-size: 12px;
+  text-anchor: middle;
+}
+.seq-note {
+  fill: #f4f0ed;
+  stroke: rgb(24 22 27 / 0.12);
+}
+.seq-note-t {
+  fill: rgb(24 22 27 / 0.78);
+  font-size: 12px;
+  font-style: italic;
+  text-anchor: middle;
+}
+
+.docs-split {
+  margin: 1.5rem 0;
+  padding: 1.1rem 1.2rem 1rem;
+  border: 1px solid rgb(24 22 27 / 0.1);
+  border-radius: 14px;
+  background: #fff;
+}
+.docs-split-in {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+  color: rgb(24 22 27 / 0.7);
+  font-size: 13px;
+}
+.docs-split-in strong {
+  color: #18161b;
+  font-size: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.docs-split-bar {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.docs-split-seg {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.docs-split-seg[data-i="0"],
+.docs-split-dot[data-i="0"] {
+  background: #c2410c;
+}
+.docs-split-seg[data-i="1"],
+.docs-split-dot[data-i="1"] {
+  background: #0f766e;
+}
+.docs-split-seg[data-i="2"],
+.docs-split-dot[data-i="2"] {
+  background: #6d28d9;
+}
+.docs-split-seg[data-i="3"],
+.docs-split-dot[data-i="3"] {
+  background: #a16207;
+}
+.docs-split-seg[data-i="4"],
+.docs-split-dot[data-i="4"] {
+  background: #be185d;
+}
+/* The remainder is always ink. */
+.docs-split-seg[data-i="rest"],
+.docs-split-dot[data-i="rest"] {
+  background: #18161b;
+}
+.docs-prose .docs-split ul {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.docs-prose .docs-split li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0.45rem 0;
+  border-top: 1px solid rgb(24 22 27 / 0.07);
+  font-size: 14px;
+}
+.docs-split-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 3px;
+}
+.docs-split-rule {
+  color: rgb(24 22 27 / 0.7);
+  font-size: 13px;
+}
+.docs-split-amt {
+  min-width: 4.5rem;
+  color: #18161b;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.docs-split figcaption {
+  margin-top: 0.6rem;
+  color: rgb(24 22 27 / 0.7);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.docs-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+}
+.docs-prose a.docs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 2.2rem 1rem 1.05rem;
+  border: 1px solid rgb(24 22 27 / 0.1);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.docs-prose a.docs-card:hover {
+  border-color: rgb(24 22 27 / 0.35);
+  transform: translateY(-1px);
+}
+.docs-card-t {
+  color: #18161b;
+  font-size: 15px;
+  font-weight: 500;
+}
+.docs-card-d {
+  color: rgb(24 22 27 / 0.72);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.docs-card-go {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  color: rgb(24 22 27 / 0.45);
+}
+
+.docs-callout {
+  margin: 1.4rem 0;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid;
+  border-radius: 12px;
+}
+.docs-callout > * + * {
+  margin-top: 0.5em;
+}
+.docs-callout-t {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.docs-callout[data-kind="note"] {
+  border-color: rgb(29 78 216 / 0.25);
+  background: rgb(239 246 255);
+}
+.docs-callout[data-kind="note"] .docs-callout-t {
+  color: #1d4ed8;
+}
+.docs-callout[data-kind="tip"] {
+  border-color: rgb(21 128 61 / 0.25);
+  background: rgb(240 253 244);
+}
+.docs-callout[data-kind="tip"] .docs-callout-t {
+  color: #15803d;
+}
+.docs-callout[data-kind="warning"] {
+  border-color: rgb(180 83 9 / 0.3);
+  background: rgb(255 251 235);
+}
+.docs-callout[data-kind="warning"] .docs-callout-t {
+  color: #b45309;
+}
+
+.docs-seq-hint {
+  display: none;
+  margin-top: 0.6rem;
+  color: rgb(24 22 27 / 0.7);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .docs-seq-hint {
+    display: block;
+    position: sticky;
+    left: 0;
+  }
+}

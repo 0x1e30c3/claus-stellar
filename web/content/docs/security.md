@@ -10,6 +10,13 @@ stored unencrypted.
 
 ## Claus signs nothing
 
+```flow
+Build :: Claus writes the transaction, with your address as its source
+Sign :: Your wallet shows it, and only you can sign it
+Check :: Claus refuses anything but exactly what it built
+Read back :: The books follow the chain's own event, never the request
+```
+
 Every transaction that moves money is built unsigned, with **your** address
 as its source, signed in your wallet, and checked on the way back:
 

@@ -62,6 +62,19 @@ the signed transaction is exactly that payment before sending it. Once it is
 read back from the chain, the invoice turns **paid**, you are notified,
 the client gets a receipt, and your server gets a webhook, each once.
 
+```sequence
+actors: Payer, Wallet, Claus, Contract
+Payer -> Claus: open the pay page
+Claus --> Payer: an unsigned pay call
+Payer -> Wallet: review and sign
+Wallet -> Claus: the signed transaction
+note Claus: is it exactly that payment?
+Claus -> Contract: send it
+note Contract: split into your pots
+Contract --> Claus: the event, read back
+note Claus: invoice paid, books, webhook
+```
+
 ## Refunds
 
 Refund a payment from its row. You sign `refund` in your wallet, and the

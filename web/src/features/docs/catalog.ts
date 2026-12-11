@@ -29,6 +29,11 @@ export type DocGroup = { title: string; pages: DocPage[] };
 const own = (name: string): DocSource[] => [
   { file: `web/content/docs/${name}.md`, preamble: true, sections: ["*"] },
 ];
+/** A diagram drawn ahead of a page that is read from elsewhere. */
+const lead = (name: string): DocSource => ({
+  file: `web/content/docs/lead/${name}.md`,
+  preamble: true,
+});
 const API = "docs/api.md";
 const SETUP = "docs/setup.md";
 
@@ -106,7 +111,9 @@ export const DOCS: DocGroup[] = [
         title: "API overview",
         summary: "Every endpoint, and how a payment becomes paid.",
         sources: [
-          { file: API, preamble: true, sections: ['How "paid" is known'] },
+          { file: API, preamble: true },
+          lead("api"),
+          { file: API, sections: ['How "paid" is known'] },
         ],
       },
       {
@@ -144,6 +151,7 @@ export const DOCS: DocGroup[] = [
         title: "Moving money",
         summary: "Build a deposit, send or withdrawal for a wallet to sign.",
         sources: [
+          lead("moving-money"),
           {
             file: API,
             sections: [
@@ -157,7 +165,7 @@ export const DOCS: DocGroup[] = [
         slug: "webhooks",
         title: "Webhooks",
         summary: "Signed events, and how to verify them.",
-        sources: [{ file: API, sections: ["Webhooks"] }],
+        sources: [lead("webhooks"), { file: API, sections: ["Webhooks"] }],
       },
       {
         slug: "api-security",

@@ -9,6 +9,14 @@ Around the money sits a team of agents. They draft, propose and explain. They
 never move money. Every movement is a **proposal**, and a deterministic
 function called the **Guardian** decides it against the limits you set.
 
+```flow
+A customer pays :: One `pay` call in their own Stellar wallet, for exactly what is due
+The contract splits :: Tax, pots, fees and your share, in the same transaction
+Claus reads it back :: Nothing is recorded until the chain's own event matches
+You are told :: The invoice is paid, the books balance, your webhook fires once
+```
+
+> [!NOTE]
 > Everything runs on the **Stellar testnet** today. Every contract call and
 > every screen is live, and none of it touches real money.
 
@@ -25,12 +33,19 @@ function called the **Guardian** decides it against the limits you set.
 
 ## How these docs are organised
 
-- **Getting started**: what Claus is, your first payment, and the few ideas
-  everything else rests on.
-- **Using Claus**: each part of the app, from the payer's side and yours.
-- **Developers**: the widget, the REST API, webhooks, the SDK and the tools
-  for AI agents.
-- **Self-hosting**: run your own deployment.
+```cards
+Quickstart | From sign-in to your first payment, in five steps | /docs/quickstart
+Core concepts | USDC in cents, the contract, pots, the ledger, the Guardian | /docs/concepts
+Getting paid | Profile, links, invoices, shops and refunds | /docs/getting-paid
+API overview | Checkouts, invoices, links and balances over REST | /docs/api
+JavaScript SDK | `@claus/js`: the whole API, dependency-free | /docs/sdk
+For AI agents | The Agent Skill, `llms.txt`, and what an agent may do | /docs/agent-tools
+```
+
+**Getting started** is what Claus is and the few ideas everything else rests
+on. **Using Claus** is each part of the app. **Developers** is the widget, the
+REST API, webhooks, the SDK and the tools for AI agents. **Self-hosting** is
+running your own deployment.
 
 ## Three promises the code keeps
 

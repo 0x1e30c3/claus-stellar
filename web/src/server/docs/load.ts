@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Marked, type Tokens } from "marked";
 import { createHighlighter, type Highlighter } from "shiki";
+import { isDiagram, renderDiagram } from "@/features/docs/diagrams";
 import {
   ALL_PAGES,
   type DocPage,
@@ -137,6 +138,16 @@ async function render(page: DocPage): Promise<RenderedPage> {
         },
         code({ text, lang }: Tokens.Code) {
           const language = (lang ?? "").split(/\s/)[0];
+          if (isDiagram(language)) {
+            try {
+              return renderDiagram(language, text);
+            } catch (e) {
+              // A diagram that cannot be read fails the build, with where.
+              throw new Error(
+                `${piece.file}: ${language} diagram: ${(e as Error).message}`,
+              );
+            }
+          }
           const known = LANGS.includes(language) ? language : null;
           const body = known
             ? hl.codeToHtml(text, { lang: known, theme: "github-light" })
@@ -151,6 +162,16 @@ async function render(page: DocPage): Promise<RenderedPage> {
             ? ' target="_blank" rel="noopener noreferrer"'
             : "";
           return `<a href="${escapeHtml(to)}"${t}${ext}>${this.parser.parseInline(tokens)}</a>`;
+        },
+        blockquote({ tokens }: Tokens.Blockquote) {
+          const inner = this.parser.parse(tokens);
+          const m = /^<p>\[!(NOTE|TIP|WARNING)\]\s*/.exec(inner);
+          if (!m) return `<blockquote>${inner}</blockquote>`;
+          const kind = m[1].toLowerCase();
+          const title = { note: "Note", tip: "Tip", warning: "Warning" }[
+            kind as "note" | "tip" | "warning"
+          ];
+          return `<div class="docs-callout" data-kind="${kind}" role="note"><p class="docs-callout-t">${title}</p><p>${inner.slice(m[0].length)}</div>`;
         },
         table(token: Tokens.Table) {
           const head = token.header

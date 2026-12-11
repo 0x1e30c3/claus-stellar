@@ -23,6 +23,16 @@ own signed rules** in the same transaction. It holds a balance per target:
 | **Pot** | A named pot of your own, such as `emergency` |
 | **Platform** | A fee, if the deployment takes one |
 
+For example, with a tax reserve of 12.5%, an emergency pot of 15% and a fixed
+platform fee of 0.30, a payment of 48.99 divides like this:
+
+```split
+amount: 48.99
+Tax | tax_reserve | 12.5%
+Emergency | pos:emergency | 15%
+Platform fee | platform_fee | 0.30
+```
+
 Percentages are of the whole amount, settled by largest remainder, and the
 remainder is yours. A rule that asks for more than is left gets what is left.
 The invariant every test checks first: the allocations always add up to the
@@ -31,10 +41,12 @@ amount that came in.
 ## Pots and locks
 
 A pot can be **locked** until a date, until it reaches a goal, or both. While
-the lock holds, the contract refuses to let money out of that pot. A lock can
-only be made **stricter** until it opens (a later date, a higher goal): the
-contract refuses anything looser with error 19, `Loosened`. Not even you can
-talk your way out of it early.
+the lock holds, the contract refuses to let money out of that pot.
+
+> [!WARNING]
+> A lock can only be made **stricter** until it opens (a later date, a higher
+> goal): the contract refuses anything looser with error 19, `Loosened`. Not
+> even you can talk your way out of it early.
 
 ## The ledger
 
@@ -55,6 +67,13 @@ facts, it answers:
 - **allow**: within every limit, it can go ahead;
 - **ask**: it needs your approval (on the dashboard or in Telegram);
 - **refuse**: it breaks a rule, and the reason is recorded.
+
+```flow
+Proposal :: An agent, or your own **Release** button, says what it wants to move
+Guardian :: Every rule is checked; the answer is `allow`, `ask` or `refuse`
+Your approval :: When asked, given for the proposal's hash, not its id
+Execute :: Only if the hash still matches what you approved
+```
 
 Your approval is bound to a hash of exactly what was proposed. If the
 proposal changes, the approval no longer counts. Your own **Release** button

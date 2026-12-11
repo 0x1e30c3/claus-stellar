@@ -43,6 +43,13 @@ how the agents propose paying someone. It is two acts: the Guardian approves
 a pending release, then you sign the withdrawal. A release can only ever be
 paid once.
 
+```flow
+Propose :: An agent or your **Release** button names an amount and an address
+Decide :: The Guardian checks it; a pending release is written, nothing moves
+Sign :: You sign `withdraw` in your wallet for exactly that release
+Settle :: The contract's event marks the release paid, with its hash
+```
+
 ## Escrow
 
 A shop item can be sold through **Trustless Work** escrow: the money is held
