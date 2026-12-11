@@ -70,6 +70,157 @@ export type CreateCheckout = {
   due_date?: string;
 };
 
+export type List<T> = {
+  object: "list";
+  data: T[];
+  /** More match than were returned: ask again with a higher `limit`. */
+  has_more: boolean;
+};
+
+export type Status = "open" | "partially_paid" | "paid" | "void";
+
+export type Invoice = {
+  id: string;
+  object: "invoice";
+  number: string;
+  status: Status;
+  client_name: string;
+  currency: string;
+  amount: string;
+  amount_minor: string;
+  paid_minor: string;
+  due_date: string;
+  recurrence: "none" | "weekly" | "monthly";
+  notes: string;
+  items: { description: string; quantity: number; unit_price: string }[];
+  /** The public page your client pays on. */
+  url: string;
+  created_at: string;
+  paid_reported_at: string | null;
+};
+
+export type CreateInvoice = {
+  /** Your invoice number; one is made up when you leave it out. */
+  number?: string;
+  client_name: string;
+  client_email?: string;
+  /** YYYY-MM-DD. */
+  due_date: string;
+  notes?: string;
+  currency?: string;
+  recurrence?: "none" | "weekly" | "monthly";
+  /** `unit_price` is a decimal string: "120.00". */
+  items: { description: string; quantity: number; unit_price: string }[];
+};
+
+export type PaymentLink = {
+  id: string;
+  object: "payment_link";
+  slug: string;
+  title: string;
+  description: string | null;
+  /** Null when the payer chooses the amount. */
+  amount: string | null;
+  amount_minor: string | null;
+  currency: string;
+  active: boolean;
+  url: string;
+  created_at: string;
+};
+
+export type CreatePaymentLink = {
+  /** Lowercase letters, numbers and single hyphens; part of the URL. */
+  slug: string;
+  title: string;
+  description?: string;
+  /** Leave out to let the payer choose. */
+  amount?: string;
+};
+
+export type UpdatePaymentLink = {
+  title?: string;
+  description?: string | null;
+  amount?: string | null;
+  active?: boolean;
+};
+
+export type Balances = {
+  object: "balances";
+  currency: "USD";
+  stellar: { network: StellarNetwork; address: string } | null;
+  balances: {
+    /** `merchant_payable`, `tax_reserve` or `pos:<name>`. */
+    target: string;
+    label: string;
+    books_minor: string;
+    chain_minor: string | null;
+    lock: {
+      until: string | null;
+      goal_minor: string | null;
+      open: boolean;
+    } | null;
+  }[];
+};
+
+type Totals = {
+  taken_minor: string;
+  deposited_minor: string;
+  transfers_minor: string;
+  fees_minor: string;
+  refunded_minor: string;
+  set_aside_minor: string;
+  yours_minor: string;
+  paid_out_minor: string;
+  simulated_out_minor: string;
+  platform_minor: string;
+};
+
+export type SettlementReport = {
+  object: "settlement_report";
+  currency: "USD";
+  from: string;
+  to: string;
+  days: (Totals & { day: string })[];
+  totals: Totals;
+  reconciliation: {
+    cash_movement_minor: string;
+    expected_minor: string;
+    difference_minor: string;
+    balanced: boolean;
+  };
+};
+
+/** A target is `merchant_payable`, `tax_reserve` or `pos:<name>`. */
+export type PrepareTransaction =
+  | { action: "deposit"; target: string; amount: string; from: string }
+  | { action: "send"; target: string; amount: string; to: string }
+  | { action: "withdraw"; target: string; amount: string; to?: string };
+
+export type UnsignedTransaction = {
+  object: "stellar_transaction";
+  action: PrepareTransaction["action"];
+  status: "unsigned";
+  network: StellarNetwork;
+  network_passphrase: string;
+  /** The wallet that must sign a deposit; null means the owner's own rail address. */
+  signer: string | null;
+  xdr: string;
+};
+
+export type SubmitTransaction =
+  | { action: "deposit" | "withdraw"; signed_xdr: string }
+  | { action: "send"; signed_xdr: string; to: string };
+
+export type ConfirmedTransaction = {
+  object: "stellar_transaction";
+  action: PrepareTransaction["action"];
+  status: "confirmed";
+  hash: string;
+  url: string;
+};
+
+export type ListOptions = { limit?: number };
+
 export type WebhookEvent = {
   id: string;
   type: "checkout.paid" | "invoice.paid" | "test";
@@ -126,10 +277,97 @@ export class Claus {
 
   /** Reads one back — the authority on whether it is paid. */
   async getCheckout(id: string): Promise<Checkout> {
-    return this.#call<Checkout>(
-      "GET",
-      `/api/v1/checkouts/${encodeURIComponent(id)}`,
-    );
+    return this.#call<Checkout>("GET", `/api/v1/checkouts/${seg(id)}`);
+  }
+
+  /** Newest first. Filter by `status` or by your own `reference`. */
+  async listCheckouts(
+    options: ListOptions & { status?: Status; reference?: string } = {},
+  ): Promise<List<Checkout>> {
+    return this.#call("GET", `/api/v1/checkouts${query(options)}`);
+  }
+
+  /** Closes a checkout nobody has paid. A paid one cannot be voided. */
+  async voidCheckout(id: string): Promise<Checkout> {
+    return this.#call("POST", `/api/v1/checkouts/${seg(id)}/void`);
+  }
+
+  // ── invoices ─────────────────────────────────────────────────────────────
+
+  async createInvoice(input: CreateInvoice): Promise<Invoice> {
+    return this.#call("POST", "/api/v1/invoices", input);
+  }
+
+  async listInvoices(
+    options: ListOptions & { status?: Status } = {},
+  ): Promise<List<Invoice>> {
+    return this.#call("GET", `/api/v1/invoices${query(options)}`);
+  }
+
+  async getInvoice(id: string): Promise<Invoice> {
+    return this.#call("GET", `/api/v1/invoices/${seg(id)}`);
+  }
+
+  async voidInvoice(id: string): Promise<Invoice> {
+    return this.#call("POST", `/api/v1/invoices/${seg(id)}/void`);
+  }
+
+  // ── payment links ────────────────────────────────────────────────────────
+
+  async createPaymentLink(input: CreatePaymentLink): Promise<PaymentLink> {
+    return this.#call("POST", "/api/v1/payment_links", input);
+  }
+
+  async listPaymentLinks(
+    options: ListOptions & { active?: boolean } = {},
+  ): Promise<List<PaymentLink>> {
+    return this.#call("GET", `/api/v1/payment_links${query(options)}`);
+  }
+
+  async getPaymentLink(id: string): Promise<PaymentLink> {
+    return this.#call("GET", `/api/v1/payment_links/${seg(id)}`);
+  }
+
+  /** Change the words or the amount, or switch it off (`active: false`). */
+  async updatePaymentLink(
+    id: string,
+    change: UpdatePaymentLink,
+  ): Promise<PaymentLink> {
+    return this.#call("POST", `/api/v1/payment_links/${seg(id)}`, change);
+  }
+
+  // ── money ────────────────────────────────────────────────────────────────
+
+  /** Each balance as the books hold it and, once USDC is on, as the contract does. */
+  async getBalances(): Promise<Balances> {
+    return this.#call("GET", "/api/v1/balances");
+  }
+
+  /** The settlement report, by day, ending in the reconciliation. Dates are YYYY-MM-DD. */
+  async getSettlementReport(range: {
+    from: string;
+    to: string;
+  }): Promise<SettlementReport> {
+    return this.#call("GET", `/api/v1/reports/settlement${query(range)}`);
+  }
+
+  /**
+   * Builds a deposit, send or withdrawal for a wallet to sign. Claus never
+   * signs, and neither does this library: sign `xdr` with the wallet named
+   * by `signer` (the owner's own rail address when it is null), then pass
+   * the result to `submitTransaction`.
+   */
+  async prepareTransaction(
+    input: PrepareTransaction,
+  ): Promise<UnsignedTransaction> {
+    return this.#call("POST", "/api/v1/stellar/transactions", input);
+  }
+
+  /** Sends a transaction `prepareTransaction` built, once it is signed. */
+  async submitTransaction(
+    input: SubmitTransaction,
+  ): Promise<ConfirmedTransaction> {
+    return this.#call("POST", "/api/v1/stellar/transactions/submit", input);
   }
 
   async #call<T>(
@@ -160,6 +398,18 @@ export class Claus {
   }
 }
 
+/** One path segment, escaped: an id is never pasted into a URL as is. */
+const seg = (id: string) => encodeURIComponent(id);
+
+/** `?a=1&b=2` from the options that are set. */
+function query(options: Record<string, string | number | boolean | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options))
+    if (value !== undefined) params.set(key, String(value));
+  const out = params.toString();
+  return out ? `?${out}` : "";
+}
+
 const encoder = new TextEncoder();
 
 /** Constant time, so a wrong signature tells an attacker nothing. */
@@ -170,10 +420,7 @@ function sameString(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function sign(
-  secret: string,
-  payload: string,
-): Promise<string> {
+async function sign(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),

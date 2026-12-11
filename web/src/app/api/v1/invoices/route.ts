@@ -1,0 +1,39 @@
+import { invoiceInput } from "@/features/invoices/input";
+import {
+  api,
+  invoiceApi,
+  invoiceCreate,
+  limitOf,
+  list,
+} from "@/server/modules/developer/api";
+import {
+  createInvoice,
+  listInvoices,
+} from "@/server/modules/invoices/invoices.service";
+
+export const dynamic = "force-dynamic";
+
+/** GET /api/v1/invoices: newest first; `?status=open|partially_paid|paid|void`, `?limit=`. */
+export async function GET(request: Request) {
+  return api(request, async ({ owner, origin, url }) => {
+    const status = url.searchParams.get("status");
+    const all = (await listInvoices(owner))
+      .filter((i) => i.source === "dashboard")
+      .map((i) => invoiceApi(i, origin))
+      .filter((i) => !status || i.status === status);
+    const limit = limitOf(url);
+    return list(all.slice(0, limit), all.length > limit);
+  });
+}
+
+/** POST /api/v1/invoices: the same invoice the dashboard's form makes. */
+export async function POST(request: Request) {
+  return api(
+    request,
+    async ({ owner, origin, body }) => {
+      const input = invoiceInput.parse(invoiceCreate.parse(body));
+      return invoiceApi(await createInvoice(owner, input), origin);
+    },
+    201,
+  );
+}

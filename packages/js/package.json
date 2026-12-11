@@ -1,7 +1,7 @@
 {
   "name": "@claus/js",
-  "version": "0.1.0",
-  "description": "The Claus checkout API and webhook verification, in one small file.",
+  "version": "0.2.0",
+  "description": "The Claus API (checkouts, invoices, payment links, balances, reports, wallet-signed Stellar moves) and webhook verification, in one small file.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

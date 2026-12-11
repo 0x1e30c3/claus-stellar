@@ -1,4 +1,5 @@
 import { toMinor } from "@/features/invoices/money";
+import { api, limitOf, list } from "@/server/modules/developer/api";
 import {
   checkoutFor,
   createCheckout,
@@ -9,6 +10,7 @@ import {
   authorize,
   publicOrigin,
 } from "@/server/modules/developer/http";
+import { listInvoices } from "@/server/modules/invoices/invoices.service";
 
 export const dynamic = "force-dynamic";
 
@@ -44,5 +46,28 @@ export async function POST(request: Request) {
   const invoice = await createCheckout(auth.owner, input);
   return Response.json(await checkoutFor(invoice, publicOrigin(request)), {
     status: 201,
+  });
+}
+
+/** GET /api/v1/checkouts: newest first; `?status=open|partially_paid|paid|void`, `?reference=`, `?limit=`. */
+export async function GET(request: Request) {
+  return api(request, async ({ owner, origin, url }) => {
+    const status = url.searchParams.get("status");
+    const reference = url.searchParams.get("reference");
+    const limit = limitOf(url);
+    const out = [];
+    let more = false;
+    for (const invoice of await listInvoices(owner)) {
+      if (invoice.source !== "api") continue;
+      if (reference && invoice.reference !== reference) continue;
+      const checkout = await checkoutFor(invoice, origin);
+      if (status && checkout.status !== status) continue;
+      if (out.length === limit) {
+        more = true;
+        break;
+      }
+      out.push(checkout);
+    }
+    return list(out, more);
   });
 }

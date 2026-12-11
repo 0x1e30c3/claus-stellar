@@ -1,6 +1,7 @@
 # @claus/js
 
-The Claus checkout API and webhook verification, with no dependencies.
+The Claus API (checkouts, invoices, payment links, balances, reports and
+wallet-signed Stellar moves) and webhook verification, with no dependencies.
 Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 
 ```sh
@@ -67,6 +68,57 @@ latest.status; // "open" | "partially_paid" | "paid" | "void"
 
 The checkout is the authority on whether something is paid — a webhook you
 missed does not change what it says.
+
+## Everything else the API does
+
+```ts
+// Checkouts: list by status or your own reference, close an unpaid one.
+const open = await claus.listCheckouts({ status: "open", limit: 50 });
+await claus.voidCheckout(open.data[0].id);
+
+// Invoices, the same ones the dashboard sends.
+const invoice = await claus.createInvoice({
+  client_name: "Acme",
+  due_date: "2027-01-31",
+  items: [{ description: "Design", quantity: 2, unit_price: "60.00" }],
+});
+invoice.url; // send this to your client
+
+// Payment links: a fixed price, or leave `amount` out to let the payer choose.
+const link = await claus.createPaymentLink({ slug: "tips", title: "Tips" });
+await claus.updatePaymentLink(link.id, { active: false });
+
+// Balances, from the books and from the contract, and the settlement report.
+const { balances } = await claus.getBalances();
+const report = await claus.getSettlementReport({ from: "2026-12-01", to: "2026-12-31" });
+report.reconciliation.balanced; // true when every posting is accounted for
+```
+
+Every list is `{ object: "list", data, has_more }`, and every amount is a
+decimal string or integer minor units in a string.
+
+## Moving money: you build it, a wallet signs it
+
+Claus signs nothing, and neither does this library or your API key. A
+deposit, a send to another `@username` or a withdrawal is built here and
+signed by the wallet the money moves from:
+
+```ts
+const tx = await claus.prepareTransaction({
+  action: "withdraw",
+  target: "merchant_payable", // or "tax_reserve", or "pos:<name>"
+  amount: "50.00",
+});
+// tx.signer is null: your own rail address signs. tx.network_passphrase says where.
+const signed_xdr = await yourWallet.sign(tx.xdr, tx.network_passphrase);
+const done = await claus.submitTransaction({ action: "withdraw", signed_xdr });
+done.url; // the transaction on stellar.expert
+```
+
+A `deposit` names the paying wallet as `from` (anyone may top up your pots);
+a `send` names the recipient as `to: "@username"` on both calls. A locked
+pot refuses until its lock opens, and the error says so (`ClausError`,
+`status: 422`).
 
 ## USDC on Stellar
 
