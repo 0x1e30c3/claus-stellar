@@ -43,8 +43,9 @@ const DEFAULTS: Record<
     usdcSac: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
     usdcIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
     reflectorFx: "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC",
-    // TODO(verify): which mainnet Blend pool to offer. None by default, so
-    // nothing is supplied anywhere until someone chooses one on purpose.
+    // Legacy single-pool setting (BLEND_POOL_ID). Savings venues come from
+    // features/savings/venues.ts DEFAULT_VENUES.mainnet, read and simulated
+    // live on 2026-12-11 (test/savingsLive.test.ts, LIVE_STELLAR=mainnet).
     blendPool: "",
     blendAsset: "",
   },

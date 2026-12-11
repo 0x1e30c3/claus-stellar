@@ -1032,6 +1032,16 @@ and fails on chain ("outside of the footprint"), now a sentence telling the
 owner to start again; Blend Regional's rate rounds to 0 bps (ir_mod at its
 floor, 6.7% lent), now shown as "under 0.01%".
 
+**Mainnet, read-only (2026-12-11)**, `LIVE_STELLAR=mainnet`: nothing signed or
+sent. Blend Fixed v2.1 read 2.11% a year at 79% lent with ~2.64M USDC of cash,
+and a 10 USDC deposit from a public USDC holder *simulated* successfully;
+USTRY's DEX price was 1.0830 against Etherfuse's own 1.08326, 10 USDC quoted
+9.229 USTRY, and the path payment with its 1% floor built and read back.
+Mainnet needs `STELLAR_RPC_URL` (SDF runs no public one; `mainnet.sorobanrpc.com`,
+`soroban-rpc.mainnet.stellar.gateway.fm` and `rpc.lightsail.network` answered).
+What is *not* done on mainnet: claus_router is not deployed there, and no real
+money has moved through any of this.
+
 ## 12. Risks and fallbacks
 
 | Risk | Fallback |

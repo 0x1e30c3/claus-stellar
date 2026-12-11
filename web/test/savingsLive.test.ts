@@ -15,6 +15,8 @@ import { DEFAULT_VENUES } from "../src/features/savings/venues";
 // Nothing here is stubbed: the reads, the quotes, the transactions built
 // for a wallet, what the venues answer.
 const LIVE = process.env.LIVE_STELLAR === "1";
+/** Read-only on mainnet: simulations and quotes, nothing signed or sent. */
+const MAINNET = process.env.LIVE_STELLAR === "mainnet";
 const ROUTER = "CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2";
 
 describe.skipIf(!LIVE)("savings venues, live on testnet", () => {
@@ -276,4 +278,93 @@ describe.skipIf(!LIVE)("real round trips with Blend's test USDC", () => {
     console.log("took", took);
     expect((await blend.position(v, at)).shares).toBe(0n);
   }, 240_000);
+});
+
+describe.skipIf(!MAINNET)("mainnet, read-only", () => {
+  const MAINNET_USDC =
+    "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+  let holder = "";
+
+  it("finds a public account holding Circle USDC to simulate from", async () => {
+    process.env.CLAUS_ROUTER_CONTRACT_ID = ROUTER;
+    process.env.STELLAR_NETWORK = "mainnet";
+    process.env.STELLAR_RPC_URL ??= "https://mainnet.sorobanrpc.com";
+    const res = await fetch(
+      `https://horizon.stellar.org/accounts?asset=${MAINNET_USDC}&limit=200`,
+    );
+    const body = (await res.json()) as {
+      _embedded: {
+        records: {
+          id: string;
+          balances: {
+            asset_code?: string;
+            asset_issuer?: string;
+            balance: string;
+          }[];
+        }[];
+      };
+    };
+    for (const a of body._embedded.records) {
+      const usdc = a.balances.find(
+        (b) =>
+          b.asset_code === "USDC" &&
+          b.asset_issuer === MAINNET_USDC.split(":")[1],
+      );
+      if (usdc && Number(usdc.balance) >= 20) {
+        holder = a.id;
+        break;
+      }
+    }
+    expect(holder).toMatch(/^G/);
+    process.env.STELLAR_READ_ACCOUNT = holder;
+  }, 60_000);
+
+  it("reads every mainnet venue, and the issuer's own bond price", async () => {
+    const { blend } = await import(
+      "../src/server/modules/stellar/savings/blend"
+    );
+    const { bond } = await import("../src/server/modules/stellar/savings/bond");
+    for (const v of DEFAULT_VENUES.mainnet) {
+      const pos = await (v.kind === "blend" ? blend : bond).position(v, holder);
+      console.log(v.id, {
+        oneTokenWorth: pos.worth(10_000_000n),
+        aprBps: pos.aprBps,
+        utilizationBps: pos.utilizationBps,
+        cashUnits: pos.cashUnits,
+        priceE12: pos.priceE12,
+        supplyOpen: pos.supplyOpen,
+        notes: pos.notes,
+      });
+      expect(pos.supplyOpen).toBe(true);
+      if (v.kind === "bond") expect(pos.priceE12).toBeGreaterThan(10n ** 12n);
+      if (v.kind === "blend") expect(pos.aprBps).not.toBeNull();
+    }
+  }, 120_000);
+
+  it("would accept a real 10 USDC deposit in Blend Fixed v2.1 (simulated, not signed)", async () => {
+    const { blend } = await import(
+      "../src/server/modules/stellar/savings/blend"
+    );
+    const v = DEFAULT_VENUES.mainnet.find((x) => x.kind === "blend");
+    if (!v) throw new Error("no mainnet pool");
+    // prepareInvoke simulates against mainnet and throws if the pool refuses.
+    const xdr = await blend.prepareSupply(v, holder, 10n * 10_000_000n);
+    expect(xdr.length).toBeGreaterThan(100);
+  }, 120_000);
+
+  it("would buy USTRY on the mainnet DEX within its 1% floor (built, not signed)", async () => {
+    const { bond } = await import("../src/server/modules/stellar/savings/bond");
+    const { decodePathPayment, dexQuote } = await import(
+      "../src/server/modules/stellar/rpc"
+    );
+    const v = DEFAULT_VENUES.mainnet.find((x) => x.kind === "bond");
+    if (!v) throw new Error("no mainnet bond");
+    const quote = await dexQuote(v.asset, 10n * 10_000_000n, v.contract);
+    console.log("10 USDC buys USTRY", quote);
+    const pay = decodePathPayment(
+      await bond.prepareSupply(v, holder, 10n * 10_000_000n),
+    );
+    expect(pay.receive).toBe(v.contract);
+    expect(pay.minUnits).toBeGreaterThan(0n);
+  }, 120_000);
 });
