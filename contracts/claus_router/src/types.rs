@@ -117,4 +117,13 @@ pub enum Error {
     RefundTooLarge = 17,
     /// The refund is for a payment to a different merchant.
     WrongMerchant = 18,
+    /// A pot that is still locked may only have its lock made stricter: no
+    /// earlier date, no lower goal, and no goal added where there was none.
+    Loosened = 19,
+    /// A deposit names a pot the merchant's current rules do not name, or
+    /// the platform's share. Money with nowhere the books can show it is
+    /// refused rather than parked.
+    UnknownTarget = 20,
+    /// A send from a merchant to themselves: a withdrawal or nothing.
+    SameMerchant = 21,
 }

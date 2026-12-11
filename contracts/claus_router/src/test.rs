@@ -7,7 +7,7 @@ use soroban_sdk::{
 };
 
 use crate::{
-    split, Allocation, ClausRouter, ClausRouterClient, Error, Paid, Rule, RuleKind, Target,
+    split, Allocation, ClausRouter, Deposited, Sent, ClausRouterClient, Error, Paid, Rule, RuleKind, Target,
     UNIT,
 };
 
@@ -320,6 +320,156 @@ fn withdraw_moves_only_what_is_held_and_needs_the_merchant() {
     assert_books_balance(&t, &[&m]);
 }
 
+// ── deposit ────────────────────────────────────────────────────────────────
+
+#[test]
+fn deposit_goes_whole_into_the_named_balance_from_any_wallet() {
+    let t = setup();
+    let m = Address::generate(&t.env);
+    let friend = Address::generate(&t.env);
+    t.usdc_admin.mint(&m, &dollars(50));
+    t.usdc_admin.mint(&friend, &dollars(20));
+    t.router.set_rules(&m, &demo_rules(&t.env));
+
+    // The merchant's own top-up: not split, all of it in the pot.
+    t.router.deposit(&m, &m, &pot(&t.env, "emergency"), &dollars(30));
+    assert_eq!(t.router.balance(&m, &pot(&t.env, "emergency")), dollars(30));
+    assert_eq!(t.router.balance(&m, &Target::Tax), 0);
+
+    // Someone else's wallet: only they sign.
+    t.router.deposit(&friend, &m, &Target::Payable, &dollars(20));
+    assert_eq!(t.env.auths()[0].0, friend);
+    let event = Deposited {
+        merchant: m.clone(),
+        from: friend.clone(),
+        target: Target::Payable,
+        amount: dollars(20),
+    };
+    assert_eq!(
+        t.env.events().all().filter_by_contract(&t.router.address),
+        [event.to_xdr(&t.env, &t.router.address)]
+    );
+    assert_eq!(t.router.balance(&m, &Target::Payable), dollars(20));
+    assert_eq!(t.usdc.balance(&friend), 0);
+    assert_books_balance(&t, &[&m]);
+}
+
+#[test]
+fn deposit_refuses_somewhere_the_books_cannot_show() {
+    let t = setup();
+    let m = Address::generate(&t.env);
+    let stranger = Address::generate(&t.env);
+    t.usdc_admin.mint(&m, &dollars(10));
+    assert_eq!(
+        t.router.try_deposit(&m, &stranger, &Target::Payable, &dollars(1)),
+        Err(Ok(Error::NotActivated))
+    );
+    t.router.set_rules(&m, &demo_rules(&t.env));
+    assert_eq!(
+        t.router.try_deposit(&m, &m, &pot(&t.env, "holiday"), &dollars(1)),
+        Err(Ok(Error::UnknownTarget))
+    );
+    assert_eq!(
+        t.router.try_deposit(&m, &m, &Target::Platform, &dollars(1)),
+        Err(Ok(Error::UnknownTarget))
+    );
+    assert_eq!(
+        t.router.try_deposit(&m, &m, &Target::Tax, &(UNIT + 1)),
+        Err(Ok(Error::NotWholeCents))
+    );
+    assert_eq!(
+        t.router.try_deposit(&m, &m, &Target::Tax, &0),
+        Err(Ok(Error::BadAmount))
+    );
+    assert_eq!(t.usdc.balance(&m), dollars(10));
+}
+
+#[test]
+fn a_deposit_into_a_locked_pot_stays_locked() {
+    let t = setup();
+    let m = Address::generate(&t.env);
+    t.usdc_admin.mint(&m, &dollars(10));
+    t.router.set_rules(&m, &demo_rules(&t.env));
+    t.router.set_vault(&m, &s(&t.env, "emergency"), &u64::MAX, &dollars(100));
+    t.router.deposit(&m, &m, &pot(&t.env, "emergency"), &dollars(10));
+    assert_eq!(
+        t.router.try_withdraw(&m, &pot(&t.env, "emergency"), &m, &dollars(10)),
+        Err(Ok(Error::Locked))
+    );
+}
+
+// ── send ───────────────────────────────────────────────────────────────────
+
+#[test]
+fn send_moves_a_balance_to_another_merchant_inside_the_contract() {
+    let t = setup();
+    let a = Address::generate(&t.env);
+    let b = Address::generate(&t.env);
+    t.usdc_admin.mint(&a, &dollars(50));
+    t.router.set_rules(&a, &demo_rules(&t.env));
+    t.router.set_rules(&b, &demo_rules(&t.env));
+    t.router.deposit(&a, &a, &Target::Payable, &dollars(50));
+    let held = t.usdc.balance(&t.router.address);
+
+    t.router.send(&a, &Target::Payable, &b, &dollars(20));
+    assert_eq!(t.env.auths()[0].0, a);
+    let event = Sent {
+        merchant: a.clone(),
+        to: b.clone(),
+        target: Target::Payable,
+        amount: dollars(20),
+    };
+    assert_eq!(
+        t.env.events().all().filter_by_contract(&t.router.address),
+        [event.to_xdr(&t.env, &t.router.address)]
+    );
+    assert_eq!(t.router.balance(&a, &Target::Payable), dollars(30));
+    assert_eq!(t.router.balance(&b, &Target::Payable), dollars(20));
+    // Not one token moved: the contract holds what it held.
+    assert_eq!(t.usdc.balance(&t.router.address), held);
+    assert_books_balance(&t, &[&a, &b]);
+}
+
+#[test]
+fn send_keeps_the_same_guards_as_a_withdrawal() {
+    let t = setup();
+    let a = Address::generate(&t.env);
+    let b = Address::generate(&t.env);
+    let nobody = Address::generate(&t.env);
+    t.usdc_admin.mint(&a, &dollars(20));
+    t.router.set_rules(&a, &demo_rules(&t.env));
+    t.router.set_rules(&b, &demo_rules(&t.env));
+    t.router.deposit(&a, &a, &pot(&t.env, "emergency"), &dollars(10));
+    t.router.deposit(&a, &a, &Target::Payable, &dollars(10));
+
+    assert_eq!(
+        t.router.try_send(&a, &Target::Payable, &nobody, &dollars(1)),
+        Err(Ok(Error::NotActivated))
+    );
+    assert_eq!(
+        t.router.try_send(&a, &Target::Payable, &a, &dollars(1)),
+        Err(Ok(Error::SameMerchant))
+    );
+    assert_eq!(
+        t.router.try_send(&a, &Target::Payable, &b, &dollars(11)),
+        Err(Ok(Error::Insufficient))
+    );
+    assert_eq!(
+        t.router.try_send(&a, &Target::Platform, &b, &dollars(1)),
+        Err(Ok(Error::NotYours))
+    );
+    assert_eq!(
+        t.router.try_send(&a, &Target::Payable, &b, &(UNIT + 1)),
+        Err(Ok(Error::NotWholeCents))
+    );
+    t.router.set_vault(&a, &s(&t.env, "emergency"), &u64::MAX, &0);
+    assert_eq!(
+        t.router.try_send(&a, &pot(&t.env, "emergency"), &b, &dollars(1)),
+        Err(Ok(Error::Locked))
+    );
+    assert_eq!(t.router.balance(&b, &Target::Payable), 0);
+}
+
 #[test]
 fn a_locked_pot_opens_by_date_or_by_goal() {
     let t = setup();
@@ -349,6 +499,119 @@ fn a_locked_pot_opens_by_date_or_by_goal() {
         9_000
     );
     assert_books_balance(&t, &[&m]);
+}
+
+/// A merchant with $2.50 in "emergency" and a lock on it until t=5000 or
+/// a $10 goal, at t=1000: locked by both roads.
+fn locked_pot<'a>() -> (Setup<'a>, Address) {
+    let t = setup();
+    let m = Address::generate(&t.env);
+    let payer = Address::generate(&t.env);
+    t.usdc_admin.mint(&payer, &dollars(1000));
+    t.router.set_rules(&m, &demo_rules(&t.env));
+    t.env.ledger().set_timestamp(1_000);
+    t.router.set_vault(&m, &s(&t.env, "emergency"), &5_000, &(1000 * UNIT));
+    t.router.pay(&payer, &m, &s(&t.env, "p1"), &dollars(25));
+    (t, m)
+}
+
+#[test]
+fn a_locked_pot_cannot_be_unlocked_by_its_owner() {
+    let (t, m) = locked_pot();
+    let e = &t.env;
+    let name = s(e, "emergency");
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &0, &0),
+        Err(Ok(Error::Loosened))
+    );
+    // The refusal changed nothing: the lock and the money are where they were.
+    assert_eq!(t.router.vault(&m, &name).unwrap().lock_until, 5_000);
+    assert_eq!(
+        t.router.try_withdraw(&m, &pot(e, "emergency"), &m, &UNIT),
+        Err(Ok(Error::Locked))
+    );
+}
+
+#[test]
+fn a_locked_pot_refuses_an_earlier_date() {
+    let (t, m) = locked_pot();
+    let name = s(&t.env, "emergency");
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &4_999, &(1000 * UNIT)),
+        Err(Ok(Error::Loosened))
+    );
+}
+
+#[test]
+fn a_locked_pot_refuses_a_lower_goal() {
+    let (t, m) = locked_pot();
+    let name = s(&t.env, "emergency");
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &5_000, &(999 * UNIT)),
+        Err(Ok(Error::Loosened))
+    );
+    // Down to one base unit, which the $2.50 held would satisfy at once.
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &5_000, &1),
+        Err(Ok(Error::Loosened))
+    );
+}
+
+#[test]
+fn a_locked_pot_without_a_goal_refuses_one_being_added() {
+    let t = setup();
+    let e = &t.env;
+    let m = Address::generate(e);
+    let name = s(e, "emergency");
+    e.ledger().set_timestamp(1_000);
+    t.router.set_vault(&m, &name, &5_000, &0);
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &9_000, &(1_000_000 * UNIT)),
+        Err(Ok(Error::Loosened))
+    );
+}
+
+#[test]
+fn a_locked_pot_accepts_a_later_date_a_higher_goal_or_no_goal() {
+    let (t, m) = locked_pot();
+    let e = &t.env;
+    let name = s(e, "emergency");
+    // The same lock again is not looser.
+    assert_eq!(t.router.try_set_vault(&m, &name, &5_000, &(1000 * UNIT)), Ok(Ok(())));
+    assert_eq!(t.router.try_set_vault(&m, &name, &6_000, &(2000 * UNIT)), Ok(Ok(())));
+    // Dropping the goal takes a road away, so it tightens.
+    assert_eq!(t.router.try_set_vault(&m, &name, &6_000, &0), Ok(Ok(())));
+    let v = t.router.vault(&m, &name).unwrap();
+    assert_eq!((v.lock_until, v.goal), (6_000, 0));
+    // And once dropped it cannot come back while the pot is locked.
+    assert_eq!(
+        t.router.try_set_vault(&m, &name, &6_000, &(2000 * UNIT)),
+        Err(Ok(Error::Loosened))
+    );
+}
+
+#[test]
+fn an_open_pot_accepts_any_new_lock() {
+    // Open by date.
+    let (t, m) = locked_pot();
+    let e = &t.env;
+    let name = s(e, "emergency");
+    e.ledger().set_timestamp(5_000);
+    assert_eq!(t.router.try_set_vault(&m, &name, &0, &0), Ok(Ok(())));
+    assert_eq!(t.router.try_set_vault(&m, &name, &7_000, &(500 * UNIT)), Ok(Ok(())));
+
+    // Open by goal: $100 more puts $10 more in the pot, past the $10 goal.
+    let (t, m) = locked_pot();
+    let e = &t.env;
+    let name = s(e, "emergency");
+    let payer = Address::generate(e);
+    t.usdc_admin.mint(&payer, &dollars(100));
+    t.router.pay(&payer, &m, &s(e, "p2"), &dollars(100));
+    assert_eq!(t.router.try_set_vault(&m, &name, &1_500, &0), Ok(Ok(())));
+
+    // A pot that never had a vault is open too.
+    let fresh = Address::generate(e);
+    assert_eq!(t.router.try_set_vault(&fresh, &name, &9_000, &1), Ok(Ok(())));
 }
 
 #[test]

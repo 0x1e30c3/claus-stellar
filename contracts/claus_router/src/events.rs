@@ -67,3 +67,30 @@ pub struct PlatformWithdrawn {
     pub to: Address,
     pub amount: i128,
 }
+
+/// Money was put straight into one of the merchant's balances, from any
+/// wallet: the merchant's own, or someone else topping it up. Not a payment,
+/// so it is not split; the books mirror it as a deposit, not as income.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Deposited {
+    #[topic]
+    pub merchant: Address,
+    pub from: Address,
+    pub target: Target,
+    pub amount: i128,
+}
+
+/// One merchant sent another part of a balance, inside the contract: no
+/// token moved, so the contract's USDC is unchanged. It lands in what is the
+/// recipient's to withdraw.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sent {
+    #[topic]
+    pub merchant: Address,
+    #[topic]
+    pub to: Address,
+    pub target: Target,
+    pub amount: i128,
+}

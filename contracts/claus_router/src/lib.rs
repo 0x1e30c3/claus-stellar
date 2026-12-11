@@ -25,7 +25,9 @@ use soroban_sdk::{
     contract, contractimpl, token, Address, BytesN, ContractExecutable, Env, String, Vec,
 };
 
-pub use events::{Paid, PlatformWithdrawn, Refunded, RulesSet, VaultSet, Withdrawn};
+pub use events::{
+    Deposited, Paid, PlatformWithdrawn, Refunded, RulesSet, Sent, VaultSet, Withdrawn,
+};
 pub use split::{BASIS_POINTS, MAX_RULES};
 pub use types::{Allocation, DataKey, Error, PaidRecord, Rule, RuleKind, Target, Vault};
 
@@ -101,6 +103,29 @@ fn stored_rules(env: &Env, merchant: &Address) -> Vec<Rule> {
 // ── validation ─────────────────────────────────────────────────────────────
 
 /// `^[a-z0-9][a-z0-9-]{0,40}$`, the same pattern `accountFor` enforces.
+/// Whether a pot may give money out now: it has no vault, the ledger time
+/// has reached `lock_until`, or it holds at least a goal above zero. The one
+/// answer `withdraw` and `set_vault` both ask, so they cannot disagree about
+/// whether a pot is locked.
+fn vault_open(env: &Env, merchant: &Address, pot: &String, held: i128) -> bool {
+    let key = DataKey::Vault(merchant.clone(), pot.clone());
+    match env.storage().persistent().get::<DataKey, Vault>(&key) {
+        None => true,
+        Some(vault) => {
+            let by_time = env.ledger().timestamp() >= vault.lock_until;
+            let by_goal = vault.goal > 0 && held >= vault.goal;
+            by_time || by_goal
+        }
+    }
+}
+
+/// Whether `new` opens no sooner than `old` by either road. A goal of 0
+/// means there is no goal road at all, so dropping a goal tightens and
+/// adding one where there was none loosens.
+fn tighter(old: &Vault, new: &Vault) -> bool {
+    new.lock_until >= old.lock_until && (new.goal == 0 || (old.goal > 0 && new.goal >= old.goal))
+}
+
 fn valid_pot_name(name: &String) -> bool {
     let len = name.len();
     if len == 0 || len > MAX_POT_NAME {
@@ -257,6 +282,51 @@ impl ClausRouter {
         Ok(allocations)
     }
 
+    /// Puts `amount` from `from` straight into one of the merchant's
+    /// balances: what is theirs, the tax reserve, or a pot their rules name.
+    /// Anyone may deposit, since adding to someone's savings takes nothing
+    /// from them; only `from` signs. Not split, because a top-up is not a
+    /// sale, and whole cents only, so the books mirror it exactly.
+    pub fn deposit(
+        env: Env,
+        from: Address,
+        merchant: Address,
+        target: Target,
+        amount: i128,
+    ) -> Result<(), Error> {
+        from.require_auth();
+        if amount <= 0 {
+            return Err(Error::BadAmount);
+        }
+        if amount % UNIT != 0 {
+            return Err(Error::NotWholeCents);
+        }
+        let rules = stored_rules(&env, &merchant);
+        if rules.is_empty() {
+            return Err(Error::NotActivated);
+        }
+        let known = match &target {
+            Target::Platform => false,
+            Target::Payable | Target::Tax => true,
+            Target::Pot(_) => rules.iter().any(|r| r.target == target),
+        };
+        if !known {
+            return Err(Error::UnknownTarget);
+        }
+        token_client(&env).transfer(&from, &env.current_contract_address(), &amount);
+        let key = balance_key(&merchant, &target);
+        write_i128(&env, &key, read_i128(&env, &key) + amount);
+        bump_instance(&env);
+        Deposited {
+            merchant,
+            from,
+            target,
+            amount,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
     /// Moves `amount` out of one of the merchant's balances to `to`. A pot
     /// with a vault only opens once its date or its goal is reached — the
     /// contract enforces that, not the screen.
@@ -280,13 +350,8 @@ impl ClausRouter {
             return Err(Error::Insufficient);
         }
         if let Target::Pot(name) = &target {
-            let vault_key = DataKey::Vault(merchant.clone(), name.clone());
-            if let Some(vault) = env.storage().persistent().get::<DataKey, Vault>(&vault_key) {
-                let by_time = env.ledger().timestamp() >= vault.lock_until;
-                let by_goal = vault.goal > 0 && held >= vault.goal;
-                if !by_time && !by_goal {
-                    return Err(Error::Locked);
-                }
+            if !vault_open(&env, &merchant, name, held) {
+                return Err(Error::Locked);
             }
         }
         write_i128(&env, &key, held - amount);
@@ -295,6 +360,59 @@ impl ClausRouter {
             merchant,
             target,
             to,
+            amount,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Moves `amount` from one of the merchant's balances into what is
+    /// `to`'s to withdraw, without the money leaving the contract: one
+    /// signature, no token transfer, and the recipient's books see it the
+    /// moment it lands. The same rules as `withdraw` guard the sender's side
+    /// (a locked pot stays locked); the recipient must have turned the rail
+    /// on, so a balance is never credited to an address nobody can withdraw.
+    pub fn send(
+        env: Env,
+        merchant: Address,
+        target: Target,
+        to: Address,
+        amount: i128,
+    ) -> Result<(), Error> {
+        merchant.require_auth();
+        if amount <= 0 {
+            return Err(Error::BadAmount);
+        }
+        if amount % UNIT != 0 {
+            return Err(Error::NotWholeCents);
+        }
+        if target == Target::Platform {
+            return Err(Error::NotYours);
+        }
+        if to == merchant {
+            return Err(Error::SameMerchant);
+        }
+        if stored_rules(&env, &to).is_empty() {
+            return Err(Error::NotActivated);
+        }
+        let key = balance_key(&merchant, &target);
+        let held = read_i128(&env, &key);
+        if amount > held {
+            return Err(Error::Insufficient);
+        }
+        if let Target::Pot(name) = &target {
+            if !vault_open(&env, &merchant, name, held) {
+                return Err(Error::Locked);
+            }
+        }
+        write_i128(&env, &key, held - amount);
+        let theirs = balance_key(&to, &Target::Payable);
+        write_i128(&env, &theirs, read_i128(&env, &theirs) + amount);
+        bump_instance(&env);
+        Sent {
+            merchant,
+            to,
+            target,
             amount,
         }
         .publish(&env);
@@ -377,7 +495,11 @@ impl ClausRouter {
     }
 
     /// Locks a savings pot until a time (unix seconds) or a goal (base
-    /// units, 0 for none). Setting `lock_until` to 0 and `goal` to 0 unlocks it.
+    /// units, 0 for none). While the pot is still locked the new lock may
+    /// only be stricter (`tighter`): a commitment the owner could undo with
+    /// one more signature would not be a commitment. Once the pot has
+    /// opened, by date or by goal, any new lock is accepted, including
+    /// `(0, 0)`, which leaves it open.
     pub fn set_vault(
         env: Env,
         merchant: Address,
@@ -394,7 +516,14 @@ impl ClausRouter {
         }
         let key = DataKey::Vault(merchant.clone(), pot.clone());
         let store = env.storage().persistent();
-        store.set(&key, &Vault { lock_until, goal });
+        let new = Vault { lock_until, goal };
+        if let Some(old) = store.get::<DataKey, Vault>(&key) {
+            let held = read_i128(&env, &balance_key(&merchant, &Target::Pot(pot.clone())));
+            if !vault_open(&env, &merchant, &pot, held) && !tighter(&old, &new) {
+                return Err(Error::Loosened);
+            }
+        }
+        store.set(&key, &new);
         store.extend_ttl(&key, BUMP_THRESHOLD, BUMP_TO);
         VaultSet {
             merchant,
