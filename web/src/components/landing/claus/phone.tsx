@@ -123,6 +123,13 @@ export function Pocket() {
           </Reveal>
         </div>
 
+        <div
+          ref={ref}
+          className="flex justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:self-center"
+        >
+          <Phone scene={scene} />
+        </div>
+
         <div className="max-w-xl md:col-start-1 md:row-start-2">
           <ol className="border-t border-[#18161B]/10 md:mt-10">
             {STEPS.map((s, i) => {
@@ -186,13 +193,6 @@ export function Pocket() {
             </code>
             .
           </p>
-        </div>
-
-        <div
-          ref={ref}
-          className="flex justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:self-center"
-        >
-          <Phone scene={scene} />
         </div>
       </div>
     </section>
