@@ -273,14 +273,27 @@ and is dropped.
     `GET /api/v2/orders/{id}`.
   - Auth is HMAC: `X-Gaian-Key`, `X-Gaian-Signature`, `X-Gaian-Timestamp`.
   - API keys are self-serve.
-  - **Stellar `chainId` not found in the docs. The sandbox sample is VietQR only.**
-    [VERIFY]
+  - ~~Stellar `chainId` not found~~ **Checked 2026-12-12: Stellar is listed.**
+    `chainId` `148`, "Stellar settles in USDC only", `tokenAddress` is
+    `code:issuer`, the payer's `G…` goes in `fromAddress`. Place-order returns
+    `encodedTransaction`, an **unsigned** base64 XDR the payer signs and sends
+    (a `MEMO_TEXT` that must not change, valid until `expiresAt`; optional
+    `sourceAsset: "XLM"` makes it a path payment). Payout markets: VN, PH, BR,
+    AR, PE, TH, **ID (IDR)**, CO. Quote and order need a **KYC'd user**.
+    Whether the **sandbox** serves Stellar is not stated [VERIFY with a key].
+    Sources: developer.gaian.network/v2/api-reference/payments/quote.md and
+    place-order.md#paying-on-stellar.
 - **Fystack:**
   - Hosted REST API (Wallets, Transfers, Web3 Sign, Approval Group, Policies)
     with SDKs for JS, Python and Go. Sign up at `https://app.fystack.io/auth`.
   - Open-source `fystack/mpcium` and `fystack/stellar-wallet` (Go, 2-of-3,
     **unaudited, testnet only**).
-  - Stellar endpoints in the hosted API: **not found** [VERIFY].
+  - **Checked 2026-12-12:** the hosted API's networks page lists 8 mainnets
+    and **no Stellar**; Web3 sign is EVM and Solana only. Stellar appears only
+    on the marketing homepage and in `fystack/stellar-wallet` (self-run on
+    mpcium with NATS/Consul, Go, "Unaudited — testnet only", payments and path
+    payments, no Soroban or arbitrary XDR). The homepage says to ask the team
+    for a network that is not listed.
 
 ---
 
