@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://payus-plum.vercel.app"><img src="https://img.shields.io/badge/LIVE%20DEMO-VERCEL-000000?style=flat-square&labelColor=555555&logo=vercel&logoColor=white" alt="Live demo" /></a>
-  <a href="https://github.com/maulana-tech/payus-app"><img src="https://img.shields.io/badge/SOURCE-GITHUB-000000?style=flat-square&labelColor=555555&logo=github&logoColor=white" alt="Source on GitHub" /></a>
+  <a href="https://github.com/0x1e30c3/claus-stellar"><img src="https://img.shields.io/badge/SOURCE-GITHUB-000000?style=flat-square&labelColor=555555&logo=github&logoColor=white" alt="Source on GitHub" /></a>
   <a href="#the-money-path"><img src="https://img.shields.io/badge/PAYMENTS-USDC%20ON%20STELLAR-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="USDC on Stellar" /></a>
   <a href="#the-council-of-twelve"><img src="https://img.shields.io/badge/AGENTS-CLAUDE-D97757?style=flat-square&labelColor=555555&logo=anthropic&logoColor=white" alt="Claude" /></a>
   <a href="#the-ledger-in-eight-accounts"><img src="https://img.shields.io/badge/LEDGER-DOUBLE%20ENTRY-166534?style=flat-square&labelColor=555555" alt="Double-entry ledger" /></a>
@@ -27,7 +27,7 @@
 | | |
 | --- | --- |
 | **Try it** | **[payus-plum.vercel.app](https://payus-plum.vercel.app)** |
-| Code | [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) |
+| Code | [github.com/0x1e30c3/claus-stellar](https://github.com/0x1e30c3/claus-stellar) |
 | Contract (testnet) | [`CC4NA3IY…LSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2) on stellar.expert |
 | Plan and checked facts | [`HACKATHON.md`](HACKATHON.md) |
 | Development notes | [`docs/development.md`](docs/development.md) |
@@ -861,7 +861,7 @@ contract, what was built during the event, and the tools used.
 | **Payments** | USDC on Stellar testnet through the `claus_router` Soroban contract |
 | **Models** | Claude, over the first-party API or Amazon Bedrock |
 | **Live demo** | [payus-plum.vercel.app](https://payus-plum.vercel.app) |
-| **Source** | [github.com/maulana-tech/payus-app](https://github.com/maulana-tech/payus-app) |
+| **Source** | [github.com/0x1e30c3/claus-stellar](https://github.com/0x1e30c3/claus-stellar) |
 | **Licence** | MIT |
 
 Claus was first built for the PayPal AI Hackathon 2026 (November); that write-up is
