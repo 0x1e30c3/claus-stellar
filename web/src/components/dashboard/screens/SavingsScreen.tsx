@@ -39,9 +39,9 @@ export function SavingsScreen() {
             </Link>
           }
         >
-          Every savings position is held in your own wallet's name, so there has
-          to be one first. Activate it on Overview, under USDC on Stellar, then
-          come back here to choose where your money grows.
+          Every savings position is held in the name of your own wallet, so
+          there has to be one first. Activate it on Overview, under USDC on
+          Stellar, then come back here to choose where your money grows.
         </EmptyState>
       </Panel>
     );
