@@ -24,8 +24,31 @@ const off: StellarStatus = {
   network: "testnet",
   contractId: "CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2",
   usdcSac: null,
+  usdcIssuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
   activated: null,
 };
+
+describe("turning the rail on", () => {
+  it("is four steps, in order, ending in the one signature", async () => {
+    const { StellarPanel } = await import(
+      "../src/components/dashboard/screens/StellarPanel"
+    );
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(
+      getQueryKey(trpc.stellar.status, undefined, "query"),
+      off,
+    );
+    renderWithTRPC(<StellarPanel />, { queryClient });
+    const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(steps[0]).toMatch(/Get a Stellar wallet.*Testnet/);
+    expect(steps[1]).toMatch(/Fund it with test XLM.*Friendbot/);
+    // The trustline names the issuer the rail actually takes, copyable.
+    expect(steps[2]).toMatch(/Let it hold USDC/);
+    expect(screen.getByRole("button", { name: /Copy issuer/ })).toBeTruthy();
+    expect(steps[3]).toMatch(/Sign your split rules/);
+    expect(screen.getByRole("button", { name: "Turn on USDC" })).toBeTruthy();
+  });
+});
 
 describe("the Savings page", () => {
   it("sends someone without an activated wallet to turn it on", () => {

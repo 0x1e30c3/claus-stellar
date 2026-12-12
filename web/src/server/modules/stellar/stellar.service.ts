@@ -116,6 +116,8 @@ export type StellarStatus = {
   network: "testnet" | "mainnet" | null;
   contractId: string | null;
   usdcSac: string | null;
+  /** Who issues the USDC the rail takes: what a wallet's trustline names. */
+  usdcIssuer: string | null;
   activated: null | {
     address: string;
     activatedAt: string;
@@ -161,6 +163,7 @@ export async function stellarStatus(owner: string): Promise<StellarStatus> {
       network: null,
       contractId: null,
       usdcSac: null,
+      usdcIssuer: null,
       activated: null,
     };
   const row = await activation(owner);
@@ -177,6 +180,7 @@ export async function stellarStatus(owner: string): Promise<StellarStatus> {
     network: c.network,
     contractId: c.contractId,
     usdcSac: c.usdcSac,
+    usdcIssuer: c.usdcIssuer,
     activated: row
       ? {
           address: row.address,

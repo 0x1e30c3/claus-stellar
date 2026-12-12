@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMinor } from "@/features/invoices/money";
 import {
@@ -91,7 +91,7 @@ export function StellarPanel() {
           inSync={s.activated.rulesInSync}
         />
       ) : (
-        <Activate network={network} />
+        <Activate network={network} issuer={s.usdcIssuer} />
       )}
     </Panel>
   );
@@ -99,9 +99,11 @@ export function StellarPanel() {
 
 function Activate({
   network,
+  issuer = null,
   again = false,
 }: {
   network: StellarNetwork;
+  issuer?: string | null;
   again?: boolean;
 }) {
   const utils = trpc.useUtils();
@@ -128,36 +130,116 @@ function Activate({
     }
   };
 
-  return (
-    <div className="grid gap-3 p-5">
-      {again ? null : (
-        <p className="text-sm text-(--dash-ash)">
-          Sign your split rules onto the contract with your own Stellar wallet
-          (Freighter, xBull, Lobstr…). Payers then get a{" "}
-          <strong>Pay with USDC</strong> button on your invoices, links and
-          shop, and tax and pots are set aside on chain before the money reaches
-          you.
-          {network === "testnet"
-            ? " On testnet, fund the wallet with Friendbot and add a USDC trustline first."
-            : ""}
-        </p>
-      )}
-      <div>
-        <button
-          type="button"
-          className={again ? dashButtonSecondary : dashButtonPrimary}
-          disabled={busy}
-          onClick={go}
-        >
-          {busy
-            ? "Waiting for your wallet…"
-            : again
-              ? "Sign the current rules"
-              : "Turn on USDC"}
-        </button>
+  const button = (
+    <button
+      type="button"
+      className={again ? dashButtonSecondary : dashButtonPrimary}
+      disabled={busy}
+      onClick={go}
+    >
+      {busy
+        ? "Waiting for your wallet…"
+        : again
+          ? "Sign the current rules"
+          : "Turn on USDC"}
+    </button>
+  );
+
+  if (again)
+    return (
+      <div className="grid gap-3 p-5">
+        <div>{button}</div>
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>
+    );
+
+  // Four things have to be true before the one signature, and the first
+  // three happen in the wallet, not here. Said as steps, in order, so a
+  // refusal from the server ("fund it first", "add a trustline") reads as
+  // a step skipped rather than as something broken.
+  const testnet = network === "testnet";
+  return (
+    <div className="grid gap-5 p-5">
+      <p className="max-w-2xl text-sm leading-6 text-(--dash-ash)">
+        Once this is on, everyone who pays you gets a{" "}
+        <strong className="text-(--dash-fg)">Pay with USDC</strong> button, and
+        the contract sets tax and pots aside before the money reaches you. It
+        takes about two minutes, in your own wallet.
+      </p>
+      <ol className="grid gap-px border border-(--dash-line-solid) bg-(--dash-line-solid)">
+        <Step n={1} title="Get a Stellar wallet">
+          <a
+            href="https://www.freighter.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4"
+          >
+            Freighter
+          </a>
+          , xBull or Lobstr.
+          {testnet ? " Switch it to Testnet in its settings." : ""}
+        </Step>
+        <Step
+          n={2}
+          title={testnet ? "Fund it with test XLM" : "Hold a little XLM"}
+        >
+          {testnet ? (
+            <>
+              A new account does not exist on Stellar until it holds XLM. In
+              Freighter on Testnet, press{" "}
+              <strong className="text-(--dash-fg)">Fund with Friendbot</strong>.
+              It is free.
+            </>
+          ) : (
+            "Every Stellar account keeps a small XLM reserve, and pays its fees in XLM."
+          )}
+        </Step>
+        <Step n={3} title="Let it hold USDC">
+          Add USDC as an asset (a trustline) in the wallet: code{" "}
+          <code>USDC</code>
+          {issuer ? (
+            <>
+              , issuer <code title={issuer}>{short(issuer)}</code>{" "}
+              <CopyButton value={issuer} label="Copy issuer" />
+            </>
+          ) : null}
+          .
+        </Step>
+        <Step n={4} title="Sign your split rules">
+          <span className="block">
+            Your wallet opens with the rules from Split rules below. Nothing is
+            paid; it only tells the contract how to divide what arrives.
+          </span>
+          <span className="mt-3 block">{button}</span>
+        </Step>
+      </ol>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
     </div>
+  );
+}
+
+function Step({
+  n,
+  title,
+  children,
+}: {
+  n: number;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[2rem_1fr] gap-3 bg-(--dash-surface) p-4">
+      <span
+        className="flex size-7 items-center justify-center rounded-full border border-(--dash-line-strong) text-xs font-medium tabular-nums"
+        aria-hidden="true"
+      >
+        {n}
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="mt-1 text-sm leading-6 text-(--dash-ash)">{children}</p>
+      </div>
+    </li>
   );
 }
 

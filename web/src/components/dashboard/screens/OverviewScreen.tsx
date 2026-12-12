@@ -31,9 +31,14 @@ export function OverviewScreen({ username }: { username: string }) {
   const [releasing, setReleasing] = useState(false);
   const data = summary.data;
   const payable = data?.payableMinor ?? "0";
+  // Until the rail is on, turning it on is the first thing to do here, so it
+  // leads the page instead of waiting below seven panels for a scroll.
+  const rail = trpc.stellar.status.useQuery(undefined, { retry: false });
+  const setup = Boolean(rail.data?.configured && !rail.data.activated);
 
   return (
     <div className="grid gap-4">
+      {setup ? <StellarPanel /> : null}
       <Ledger className="sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Outstanding"
@@ -157,7 +162,7 @@ export function OverviewScreen({ username }: { username: string }) {
 
       <SplitRulesPanel rules={data?.rules ?? []} />
 
-      <StellarPanel />
+      {setup ? null : <StellarPanel />}
 
       <Panel
         title="Latest invoices"
