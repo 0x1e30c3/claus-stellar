@@ -1,7 +1,24 @@
 import "server-only";
+import {
+  type Candle,
+  candles,
+  changeBps,
+  type HorizonCandle,
+  type HorizonLevel,
+  type HorizonTrade,
+  history,
+  type Level,
+  levels,
+  type Point,
+  type Summary,
+  spreadBps,
+  summarise,
+  type Trade,
+  trades,
+} from "../../../features/markets/book";
 import { E7, fromFeed, fromTrade } from "../../../features/markets/price";
-import { feedPrices } from "./reflector";
-import { dexQuote } from "./rpc";
+import { feedHistory, feedPrices } from "./reflector";
+import { dexMarket, dexQuote } from "./rpc";
 import { savingsVenues } from "./savings/savings.service";
 import { stellarConfig } from "./stellar.config";
 
@@ -181,4 +198,174 @@ export async function marketWatch(): Promise<MarketWatch> {
     crypto,
     assets,
   };
+}
+
+// --- One market, in detail -------------------------------------------------
+
+export type MarketRef = { source: "fx" | "crypto" | "dex"; code: string };
+
+export type MarketDetail =
+  | { available: false; reason: string }
+  | {
+      available: true;
+      kind: "oracle";
+      network: "testnet" | "mainnet";
+      source: "fx" | "crypto";
+      code: string;
+      name: string;
+      oracle: string;
+      /** Oldest first. */
+      points: Point[];
+      /** First to last point, basis points. */
+      changeBps: string | null;
+      /** How many hours back the feed still answered. */
+      hoursKept: number;
+      checkedAt: string;
+      reason: string | null;
+    }
+  | {
+      available: true;
+      kind: "dex";
+      network: "testnet" | "mainnet";
+      code: string;
+      name: string;
+      /** "native" or CODE:ISSUER, as the explorer wants it. */
+      base: string;
+      counter: string;
+      counterCode: string;
+      bids: Level[];
+      asks: Level[];
+      spreadBps: string | null;
+      trades: Trade[];
+      candles: Candle[];
+      day: Summary;
+      checkedAt: string;
+      reason: string | null;
+    };
+
+/** The DEX markets this page offers, by code: the same list as the watch. */
+function dexMarkets(usdc: string) {
+  const list = new Map<
+    string,
+    { name: string; base: string; counter: string }
+  >();
+  list.set("XLM", { name: "Stellar lumens", base: "native", counter: usdc });
+  for (const v of savingsVenues())
+    if (v.kind === "bond") {
+      const [code] = v.contract.split(":");
+      list.set(code, { name: v.name, base: v.contract, counter: v.asset });
+    }
+  return list;
+}
+
+export async function marketDetail(ref: MarketRef): Promise<MarketDetail> {
+  const c = stellarConfig();
+  if (!c)
+    return {
+      available: false,
+      reason: "This deployment has not turned the Stellar rail on.",
+    };
+  const checkedAt = new Date().toISOString();
+
+  if (ref.source === "dex") {
+    // The code chooses a market from our own list; it is never turned into
+    // an asset by itself, so a guessed code finds nothing.
+    const m = dexMarkets(`USDC:${c.usdcIssuer}`).get(ref.code);
+    if (!m)
+      return {
+        available: false,
+        reason: `${ref.code} is not one of the markets this page reads.`,
+      };
+    const counterCode =
+      m.counter === "native" ? "XLM" : m.counter.split(":")[0];
+    const empty = {
+      available: true as const,
+      kind: "dex" as const,
+      network: c.network,
+      code: ref.code,
+      name: m.name,
+      base: m.base,
+      counter: m.counter,
+      counterCode,
+      checkedAt,
+    };
+    try {
+      const raw = await dexMarket(m.base, m.counter);
+      const bids = levels("bids", raw.bids as HorizonLevel[]);
+      const asks = levels("asks", raw.asks as HorizonLevel[]);
+      const hourly = candles(raw.candles as HorizonCandle[]);
+      const spread =
+        bids[0] && asks[0]
+          ? spreadBps(BigInt(bids[0].priceE7), BigInt(asks[0].priceE7))
+          : null;
+      return {
+        ...empty,
+        bids,
+        asks,
+        spreadBps: spread === null ? null : spread.toString(),
+        trades: trades(raw.trades as HorizonTrade[]),
+        candles: hourly,
+        day: summarise(hourly),
+        reason: null,
+      };
+    } catch (e) {
+      return {
+        ...empty,
+        bids: [],
+        asks: [],
+        spreadBps: null,
+        trades: [],
+        candles: [],
+        day: summarise([]),
+        reason: sentence(e),
+      };
+    }
+  }
+
+  const oracle = ref.source === "fx" ? c.reflectorFx : c.reflectorCex;
+  const base = {
+    available: true as const,
+    kind: "oracle" as const,
+    network: c.network,
+    source: ref.source,
+    code: ref.code,
+    name: NAMES[ref.code] ?? ref.code,
+    oracle,
+    checkedAt,
+  };
+  try {
+    const { decimals, points } = await feedHistory(oracle, ref.code);
+    const ordered = history(
+      points.map((p) => ({
+        t: p.t,
+        priceE7: fromFeed(p.price, decimals).toString(),
+      })),
+    );
+    if (ordered.length === 0)
+      return {
+        ...base,
+        points: [],
+        changeBps: null,
+        hoursKept: 0,
+        reason: `Reflector has no recent price for ${ref.code}.`,
+      };
+    const first = ordered[0];
+    const last = ordered[ordered.length - 1];
+    const change = changeBps(BigInt(first.priceE7), BigInt(last.priceE7));
+    return {
+      ...base,
+      points: ordered,
+      changeBps: change === null ? null : change.toString(),
+      hoursKept: Math.round((last.t - first.t) / 3600),
+      reason: null,
+    };
+  } catch (e) {
+    return {
+      ...base,
+      points: [],
+      changeBps: null,
+      hoursKept: 0,
+      reason: sentence(e),
+    };
+  }
 }

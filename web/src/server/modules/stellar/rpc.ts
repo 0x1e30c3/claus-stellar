@@ -808,3 +808,60 @@ export function checkFaucet(
     if (!ok) throw new TxFailedError("That is not the faucet's transaction.");
   }
 }
+
+/** Horizon's query parameters for one side of a pair, under `prefix`. */
+function assetParams(prefix: string, asset: string): Record<string, string> {
+  if (asset === "native") return { [`${prefix}_asset_type`]: "native" };
+  const [code, issuer] = asset.split(":");
+  return {
+    [`${prefix}_asset_type`]:
+      code.length <= 4 ? "credit_alphanum4" : "credit_alphanum12",
+    [`${prefix}_asset_code`]: code,
+    [`${prefix}_asset_issuer`]: issuer,
+  };
+}
+
+async function horizon<T>(path: string, q: Record<string, string>): Promise<T> {
+  const c = config();
+  const res = await fetch(`${c.horizonUrl}${path}?${new URLSearchParams(q)}`);
+  if (!res.ok) throw new TxFailedError("Horizon could not be reached.");
+  return (await res.json()) as T;
+}
+
+/**
+ * What the Stellar DEX holds and has done for `base` priced in `counter`:
+ * the order book, the latest trades and a day of hourly candles. Three
+ * reads, each Horizon's own answer; nothing here is computed.
+ */
+export async function dexMarket(base: string, counter: string) {
+  const now = Date.now();
+  const hour = 3_600_000;
+  const end = Math.floor(now / hour) * hour + hour;
+  const [book, recent, hours] = await Promise.all([
+    horizon<{ bids: unknown[]; asks: unknown[] }>("/order_book", {
+      ...assetParams("selling", base),
+      ...assetParams("buying", counter),
+      limit: "20",
+    }),
+    horizon<{ _embedded: { records: unknown[] } }>("/trades", {
+      ...assetParams("base", base),
+      ...assetParams("counter", counter),
+      order: "desc",
+      limit: "20",
+    }),
+    horizon<{ _embedded: { records: unknown[] } }>("/trade_aggregations", {
+      ...assetParams("base", base),
+      ...assetParams("counter", counter),
+      start_time: String(end - 24 * hour),
+      end_time: String(end),
+      resolution: String(hour),
+      limit: "24",
+    }),
+  ]);
+  return {
+    bids: book.bids,
+    asks: book.asks,
+    trades: recent._embedded.records,
+    candles: hours._embedded.records,
+  };
+}

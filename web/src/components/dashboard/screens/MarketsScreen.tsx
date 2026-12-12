@@ -1,9 +1,11 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { marketSlug } from "@/features/markets/book";
 import { grouped, invert, placesFor, printE7 } from "@/features/markets/price";
-import { assetUrl, contractUrl } from "@/features/stellar/explorer";
-import { SAVINGS_PATH } from "@/lib/auth-routes";
+import { contractUrl } from "@/features/stellar/explorer";
+import { MARKETS_PATH, SAVINGS_PATH } from "@/lib/auth-routes";
 import type { FeedSection } from "@/server/modules/stellar/markets.service";
 import { trpc } from "@/trpc/react";
 import { EmptyState, ErrorNote, Ledger, ListRow, Panel } from "./kit";
@@ -72,6 +74,7 @@ export function MarketsScreen() {
         title="Currencies"
         network={m.network}
         section={m.currencies}
+        source="fx"
         hint="One unit in US dollars, the feed invoices in these currencies are priced with."
         perDollarLine
       />
@@ -80,6 +83,7 @@ export function MarketsScreen() {
         title="Crypto"
         network={m.network}
         section={m.crypto}
+        source="crypto"
         hint="One coin in US dollars, from prices Reflector gathers across exchanges."
       />
 
@@ -92,36 +96,26 @@ export function MarketsScreen() {
           style={{ "--row-actions": "0rem" } as React.CSSProperties}
         >
           {m.assets.map((a) => (
-            <ListRow
-              key={a.asset}
-              title={
-                <span>
-                  <span className="font-medium">{a.symbol}</span>{" "}
-                  {a.asset === "native" ? (
+            <Opens key={a.asset} href={marketPath("dex", a.symbol)}>
+              <ListRow
+                title={
+                  <span>
+                    <span className="font-medium">{a.symbol}</span>{" "}
                     <span className="text-(--dash-ash)">{a.name}</span>
-                  ) : (
-                    <a
-                      href={assetUrl(m.network, a.asset)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-(--dash-ash) underline underline-offset-2"
-                    >
-                      {a.name}
-                    </a>
-                  )}
-                </span>
-              }
-              meta={
-                a.boughtUnits
-                  ? `${sample} USDC buys ${printE7(BigInt(a.boughtUnits), 4)} ${a.symbol}`
-                  : a.reason
-              }
-              trailing={
-                <span className="tabular-nums">
-                  {a.usdE7 ? usd(a.usdE7) : "—"}
-                </span>
-              }
-            />
+                  </span>
+                }
+                meta={
+                  a.boughtUnits
+                    ? `${sample} USDC buys ${printE7(BigInt(a.boughtUnits), 4)} ${a.symbol}`
+                    : a.reason
+                }
+                trailing={
+                  <span className="tabular-nums">
+                    {a.usdE7 ? usd(a.usdE7) : "—"}
+                  </span>
+                }
+              />
+            </Opens>
           ))}
         </Ledger>
       </Panel>
@@ -180,8 +174,10 @@ function FeedPanel({
   hint,
   network,
   section,
+  source,
   perDollarLine = false,
 }: {
+  source: "fx" | "crypto";
   title: string;
   hint: string;
   network: "testnet" | "mainnet";
@@ -216,32 +212,65 @@ function FeedPanel({
           style={{ "--row-actions": "0rem" } as React.CSSProperties}
         >
           {section.rows.map((r) => (
-            <ListRow
+            <Opens
               key={r.code}
-              title={
-                <span>
-                  <span className="font-medium">{r.code}</span>{" "}
-                  {r.name !== r.code ? (
-                    <span className="text-(--dash-ash)">{r.name}</span>
-                  ) : null}
-                </span>
-              }
-              meta={
-                r.usdE7 && r.timestamp
-                  ? perDollarLine
-                    ? `$1 buys ${perDollar(r.usdE7)} ${r.code} · published ${ago(r.timestamp)}`
-                    : `Published ${ago(r.timestamp)}`
-                  : r.reason
-              }
-              trailing={
-                <span className="tabular-nums">
-                  {r.usdE7 ? usd(r.usdE7) : "—"}
-                </span>
-              }
-            />
+              href={r.usdE7 ? marketPath(source, r.code) : null}
+            >
+              <ListRow
+                title={
+                  <span>
+                    <span className="font-medium">{r.code}</span>{" "}
+                    {r.name !== r.code ? (
+                      <span className="text-(--dash-ash)">{r.name}</span>
+                    ) : null}
+                  </span>
+                }
+                meta={
+                  r.usdE7 && r.timestamp
+                    ? perDollarLine
+                      ? `$1 buys ${perDollar(r.usdE7)} ${r.code} · published ${ago(r.timestamp)}`
+                      : `Published ${ago(r.timestamp)}`
+                    : r.reason
+                }
+                trailing={
+                  <span className="tabular-nums">
+                    {r.usdE7 ? usd(r.usdE7) : "—"}
+                  </span>
+                }
+              />
+            </Opens>
           ))}
         </Ledger>
       )}
     </Panel>
+  );
+}
+
+const marketPath = (source: "fx" | "crypto" | "dex", code: string) =>
+  `${MARKETS_PATH}/${marketSlug(source, code)}`;
+
+/**
+ * A row that opens its market, or the bare row when there is nothing to
+ * open: a symbol the feed lists without a price has no history to show.
+ */
+function Opens({
+  href,
+  children,
+}: {
+  href: string | null;
+  children: React.ReactNode;
+}) {
+  if (!href) return <>{children}</>;
+  return (
+    <Link
+      href={href}
+      className="group relative block outline-none hover:bg-(--dash-tint) focus-visible:ring-1 focus-visible:ring-(--dash-fg) focus-visible:ring-inset"
+    >
+      {children}
+      <ChevronRight
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-1.5 size-4 -translate-y-1/2 text-(--dash-ash) opacity-0 transition-opacity group-hover:opacity-100"
+      />
+    </Link>
   );
 }

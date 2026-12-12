@@ -122,3 +122,49 @@ export async function feedPrices(
     }),
   );
 }
+
+/**
+ * What a Reflector feed still remembers of `symbol`: the latest twenty
+ * records at its own resolution (it refuses more in one call), then one
+ * read an hour back for up to `hours`, stopping at the first hour it has
+ * forgotten. How far back that reaches is the feed's retention, measured
+ * by asking rather than assumed.
+ */
+export async function feedHistory(
+  oracle: string,
+  symbol: string,
+  hours = 24,
+): Promise<{ decimals: number; points: { t: number; price: bigint }[] }> {
+  const [decimals, last, recent] = await Promise.all([
+    feedDecimals(oracle),
+    simulateView(oracle, "last_timestamp", []),
+    simulateView(oracle, "prices", [
+      other(symbol),
+      nativeToScVal(20, { type: "u32" }),
+    ]),
+  ]);
+  const points: { t: number; price: bigint }[] = [];
+  for (const r of (recent as { price: bigint; timestamp: bigint }[] | null) ??
+    [])
+    if (r.price > 0n) points.push({ t: Number(r.timestamp), price: r.price });
+  const lastT = Number(last);
+  // Four at a time: a public RPC answers a burst of twenty-four
+  // simulations more slowly than it answers six bursts of four.
+  for (let h = 2; h <= hours; h += 4) {
+    const batch = [h, h + 1, h + 2, h + 3].filter((x) => x <= hours);
+    const got = await Promise.all(
+      batch.map(async (x) => {
+        const ts = lastT - x * 3600;
+        const r = (await simulateView(oracle, "price", [
+          other(symbol),
+          nativeToScVal(ts, { type: "u64" }),
+        ])) as { price: bigint } | null;
+        return r && r.price > 0n ? { t: ts, price: r.price } : null;
+      }),
+    );
+    const ok = got.filter((p): p is { t: number; price: bigint } => !!p);
+    points.push(...ok);
+    if (ok.length < batch.length) break;
+  }
+  return { decimals, points };
+}

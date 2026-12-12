@@ -2,23 +2,33 @@
 
 export type StellarNetwork = "testnet" | "mainnet";
 
-const base = (network: StellarNetwork) =>
+const base_ = (network: StellarNetwork) =>
   `https://stellar.expert/explorer/${network === "mainnet" ? "public" : "testnet"}`;
 
 export const txUrl = (network: StellarNetwork, hash: string) =>
-  `${base(network)}/tx/${hash}`;
+  `${base_(network)}/tx/${hash}`;
 
 export const contractUrl = (network: StellarNetwork, id: string) =>
-  `${base(network)}/contract/${id}`;
+  `${base_(network)}/contract/${id}`;
 
 /** A classic asset (`CODE:ISSUER`) on stellar.expert. */
 export const assetUrl = (network: StellarNetwork, asset: string) =>
-  `${base(network)}/asset/${asset.replace(":", "-")}`;
+  `${base_(network)}/asset/${asset.replace(":", "-")}`;
 
 export const accountUrl = (network: StellarNetwork, address: string) =>
-  `${base(network)}/account/${address}`;
+  `${base_(network)}/account/${address}`;
 
 export const PASSPHRASE: Record<StellarNetwork, string> = {
   testnet: "Test SDF Network ; September 2015",
   mainnet: "Public Global Stellar Network ; September 2015",
+};
+
+/** A DEX pair on stellar.expert: each side "XLM" or `CODE-ISSUER`. */
+export const marketUrl = (
+  network: StellarNetwork,
+  base: string,
+  counter: string,
+) => {
+  const side = (a: string) => (a === "native" ? "XLM" : a.replace(":", "-"));
+  return `${base_(network)}/market/${side(base)}/${side(counter)}`;
 };
