@@ -21,12 +21,14 @@ function worker() {
   };
   const fetch = vi.fn(async () => new Response("live page"));
   const claim = vi.fn();
+  const skipWaiting = vi.fn(async () => undefined);
   runInNewContext(
     readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"),
     {
       self: {
         location: { origin: "https://claus.test" },
         clients: { claim },
+        skipWaiting,
         addEventListener: (
           name: string,
           handler: (event: WorkerEvent) => void,
@@ -53,7 +55,7 @@ function worker() {
     });
     return respondWith;
   }
-  return { handlers, cache, caches, fetch, claim, navigation };
+  return { handlers, cache, caches, fetch, claim, skipWaiting, navigation };
 }
 
 describe("PWA offline privacy boundary", () => {
@@ -73,6 +75,21 @@ describe("PWA offline privacy boundary", () => {
     expect(w.cache.put.mock.calls.map((args) => args[0])).toEqual([
       "/offline.html",
     ]);
+    // Only once the page is stored: a worker that took over first would
+    // have nothing to fall back to.
+    expect(w.skipWaiting).toHaveBeenCalledOnce();
+  });
+  it("does not take over when the offline page could not be stored", async () => {
+    const w = worker();
+    w.fetch.mockResolvedValue(new Response("gone", { status: 404 }));
+    let work: Promise<void> | undefined;
+    w.handlers.install({
+      waitUntil: (promise: Promise<void>) => {
+        work = promise;
+      },
+    });
+    await expect(work).rejects.toThrow("Offline page unavailable");
+    expect(w.skipWaiting).not.toHaveBeenCalled();
   });
   it("returns live navigation without storing account HTML", async () => {
     const w = worker();

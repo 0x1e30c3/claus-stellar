@@ -48,7 +48,23 @@ the same transaction; Claus reads it back from the chain and records it.
 Back in **Balance** you will see each pot credited with exactly what the
 contract allocated.
 
-## 5. Next steps
+## 5. Put it on your phone
+
+Claus installs as an app. On Android, open the dashboard in Chrome and tap
+**Install Claus** on the Overview, or **Add to Home screen** from the menu.
+On an iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
+On a desktop, Chrome and Edge show an install button in the address bar.
+
+It opens full screen, and a long press on the icon jumps straight to
+Invoices, Links, Transactions or Markets.
+
+> [!NOTE]
+> The app keeps nothing of yours on the device. Offline, it shows a page
+> that says so and waits for a connection; it never shows a balance it
+> cannot check. If you were offline right after signing a payment, look in
+> **Transactions** before you sign it again.
+
+## 6. Next steps
 
 - [Lock a pot](/docs/balance) until a date or a goal.
 - [Grow your savings](/docs/savings) in Blend, DeFindex or a Treasury bond.

@@ -1,4 +1,6 @@
-const CACHE = "claus-offline-v1";
+// Bump with any change to offline.html: a new name is what makes an
+// installed worker fetch the page again and drop the old copy.
+const CACHE = "claus-offline-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -7,6 +9,10 @@ self.addEventListener("install", (event) => {
     if (!response.ok) throw new Error("Offline page unavailable");
     const cache = await caches.open(CACHE);
     await cache.put(OFFLINE, response);
+    // Take over at once rather than after every tab is closed: this worker
+    // holds one fallback page and no account data, so there is nothing an
+    // older page could be relying on.
+    await self.skipWaiting();
   })());
 });
 

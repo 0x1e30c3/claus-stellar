@@ -7,6 +7,7 @@ import {
   DashboardBackground,
   useDashboardMode,
 } from "../src/components/dashboard/DashboardBackground";
+import { PAPER } from "../src/lib/brand";
 
 const css = readFileSync(resolve(__dirname, "../src/app/globals.css"), "utf8");
 const dashboardCss = css.slice(css.indexOf("body:has(.dashboard-app) {"));
@@ -75,5 +76,28 @@ describe("DashboardBackground", () => {
     // Marks in the dashboard are ink, never hue — the signal blue that used
     // to sit here showed as a texture behind body text.
     expect(source).not.toMatch(/#5ea6e5|#1c5f94/i);
+  });
+
+  it("paints the browser and status bar with its mode, and gives it back", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = "#123456";
+    document.head.append(meta);
+    try {
+      const { unmount } = render(
+        <DashboardBackground backdrop={false}>
+          <ModeProbe />
+        </DashboardBackground>,
+      );
+      expect(meta.content).toBe(PAPER.light);
+      await userEvent.click(screen.getByRole("button", { name: "light" }));
+      await screen.findByRole("button", { name: "dark" });
+      await vi.waitFor(() => expect(meta.content).toBe(PAPER.dark));
+      unmount();
+      // The landing keeps the colour it had before the dashboard opened.
+      expect(meta.content).toBe("#123456");
+    } finally {
+      meta.remove();
+    }
   });
 });

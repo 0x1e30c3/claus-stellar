@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { invoiceStatus } from "@/features/invoices/input";
 import { formatMinor } from "@/features/invoices/money";
+import { InstallApp } from "@/features/pwa/InstallApp";
 import { trpc } from "@/trpc/react";
 import { dashButtonSecondary } from "../styles";
 import { ApprovalsPanel } from "./ApprovalsPanel";
@@ -39,6 +40,9 @@ export function OverviewScreen({ username }: { username: string }) {
   return (
     <div className="grid gap-4">
       {setup ? <StellarPanel /> : null}
+      {/* Phones only, once, and never again after "no": the card the
+          browser's own install banner was held back for. */}
+      <InstallApp />
       <Ledger className="sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Outstanding"

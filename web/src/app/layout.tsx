@@ -11,19 +11,25 @@ import { PrivyAppProvider } from "../components/PrivyAppProvider";
 import { SessionProvider } from "../components/SessionProvider";
 import { Toaster } from "../components/ui/sonner";
 import { ServiceWorkerRegistration } from "../features/pwa/ServiceWorkerRegistration";
+import { PAPER } from "../lib/brand";
 import { TRPCReactProvider } from "../trpc/react";
 
 export const metadata: Metadata = {
   title: "Claus",
+  applicationName: "Claus",
   description: "Get paid with a link or an invoice.",
   appleWebApp: { capable: true, title: "Claus", statusBarStyle: "default" },
+  // A money app is full of numbers; iOS would otherwise underline an amount
+  // or an invoice number as a phone number and dial it on a tap.
+  formatDetection: { telephone: false, address: false, email: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#faf7f0",
+  // The dashboard repaints this with its own mode (DashboardBackground).
+  themeColor: PAPER.light,
 };
 
 export default function RootLayout({

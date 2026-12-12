@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { PAPER } from "@/lib/brand";
 import { DitherField } from "../landing/DitherField";
 
 type DashboardMode = "light" | "dark";
@@ -59,6 +60,21 @@ export function DashboardBackground({
     });
     return () => observer.disconnect();
   }, []);
+
+  // The browser bar, and the status bar of the installed app, take their
+  // colour from <meta name="theme-color">: follow the mode, and put back
+  // what the page had when the dashboard goes, so the landing keeps its own.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    );
+    if (!meta) return;
+    const before = meta.content;
+    meta.content = PAPER[mode];
+    return () => {
+      meta.content = before;
+    };
+  }, [mode]);
 
   return (
     <div

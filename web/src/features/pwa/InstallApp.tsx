@@ -88,14 +88,14 @@ export function InstallApp() {
   return (
     <aside
       aria-label="Install Claus"
-      className="mb-5 flex items-start gap-3 border-y border-(--dash-line) py-4 lg:hidden"
+      className="flex items-start gap-3 border border-(--dash-line-solid) bg-(--dash-surface) px-5 py-4 lg:hidden"
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">Claus on your home screen</p>
         <p className="mt-1 text-sm leading-6 text-(--dash-ash)">
           {ios
             ? "In Safari, open Share, then choose Add to Home Screen."
-            : "Open your private payments directly from your phone."}
+            : "Open Claus from your home screen, full screen, like any other app."}
         </p>
         {prompt && (
           <button
