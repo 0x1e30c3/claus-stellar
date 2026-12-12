@@ -141,6 +141,13 @@
       "when": 1796994584031,
       "tag": "0019_powerful_violations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797049525304,
+      "tag": "0020_merge_freelancer_into_personal",
+      "breakpoints": true
     }
   ]
 }

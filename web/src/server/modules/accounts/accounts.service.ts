@@ -48,7 +48,7 @@ export async function me(userId: string, email?: string): Promise<MeOutput> {
   };
 }
 
-/** Personal, freelancer or business: changeable at any time. */
+/** Personal or business: changeable at any time. */
 export async function setAccountType(
   userId: string,
   input: SetAccountTypeInput,

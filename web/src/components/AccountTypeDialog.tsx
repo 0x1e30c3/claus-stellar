@@ -100,7 +100,7 @@ export function AccountTypeDialog({
         />
 
         <div
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid gap-3 sm:grid-cols-2"
           role="radiogroup"
           aria-label="Account type"
         >

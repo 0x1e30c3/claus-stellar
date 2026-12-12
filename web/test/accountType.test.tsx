@@ -134,3 +134,21 @@ describe("AccountTypeDialog", () => {
     expect(onChoose).toHaveBeenCalledWith("personal", null);
   });
 });
+
+describe("two account types", () => {
+  it("offers personal and business, and refuses the old freelancer", async () => {
+    const { accountTypeSchema } = await import(
+      "../src/server/modules/accounts/accounts.schema"
+    );
+    expect(ACCOUNT_TYPES.map((t) => t.type)).toEqual(["personal", "business"]);
+    expect(accountTypeSchema.safeParse("freelancer").success).toBe(false);
+  });
+
+  it("gives a personal account what a freelancer had: invoices and a shop", () => {
+    const nav = hrefs(navFor("personal", NAV_ITEMS));
+    expect(nav).toEqual(
+      expect.arrayContaining([INVOICES_PATH, TRANSACTIONS_PATH]),
+    );
+    expect(nav).not.toContain(DEVELOPERS_PATH);
+  });
+});

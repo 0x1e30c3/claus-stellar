@@ -19,7 +19,7 @@ const createdAt = () =>
 const updatedAt = () =>
   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export type AccountType = "personal" | "freelancer" | "business";
+export type AccountType = "personal" | "business";
 
 /** PIN escrow: the account master encrypted under Argon2id(PIN). */
 export type Escrow = {

@@ -41,7 +41,7 @@ export const passkeyInput = z
   .strict();
 
 /** How the account is used: it picks the tools the dashboard puts first. */
-export const accountTypeSchema = z.enum(["personal", "freelancer", "business"]);
+export const accountTypeSchema = z.enum(["personal", "business"]);
 
 export const setAccountTypeInput = z
   .object({

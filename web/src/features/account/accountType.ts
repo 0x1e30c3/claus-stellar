@@ -29,17 +29,11 @@ export const ACCOUNT_TYPES: readonly AccountTypeInfo[] = [
     type: "personal",
     label: "Personal",
     summary:
-      "Ask someone to pay you back, or take money from anyone with a link.",
-    tools: "Asking a person to pay you, and a link anyone can pay",
-    goodIf: "You split bills more often than you bill anyone.",
-  },
-  {
-    type: "freelancer",
-    label: "Freelancer or creator",
-    summary:
-      "Bill clients by the job, let the invoice remind them, and hear the moment it is paid.",
-    tools: "Invoices that chase themselves, plus links and requests",
-    goodIf: "You work job to job and want the paperwork to write itself.",
+      "Get paid back by friends, take money from anyone with a link, and bill clients by the job.",
+    tools:
+      "Requests, a link anyone can pay, and invoices that chase themselves",
+    goodIf:
+      "You are paid as a person: bills split with friends, or clients paying for your work.",
   },
   {
     type: "business",
@@ -59,21 +53,16 @@ export function accountTypeInfo(type: AccountType): AccountTypeInfo {
 // Dashboard routes each type shows, in navigation order. The rest stay
 // reachable from Settings ("Other tools"); nothing is locked away.
 const NAV: Record<AccountType, readonly string[]> = {
+  // What a freelancer had is personal now: one person paid by friends and
+  // by clients is one kind of account, not two.
   personal: [
     DASHBOARD_PATH,
     AGENTS_PATH,
-    REQUESTS_PATH,
     LINKS_PATH,
-    SETTINGS_PATH,
-  ],
-  freelancer: [
-    DASHBOARD_PATH,
-    AGENTS_PATH,
+    REQUESTS_PATH,
     INVOICES_PATH,
     TRANSACTIONS_PATH,
-    LINKS_PATH,
     STOREFRONT_PATH,
-    REQUESTS_PATH,
     SETTINGS_PATH,
   ],
   business: [
