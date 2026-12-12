@@ -86,6 +86,8 @@ export const serverEnvSchema = z.object({
   STELLAR_PLATFORM_ADDRESS: optionalString,
   /** Reflector's fiat (FX) feed; defaults per network. */
   REFLECTOR_FX_CONTRACT_ID: optionalString,
+  /** Reflector's external CEX/DEX feed (crypto, for Markets); defaults per network. */
+  REFLECTOR_CEX_CONTRACT_ID: optionalString,
   /** How old a Reflector price may be before it is refused, in seconds. */
   REFLECTOR_MAX_AGE_SECONDS: optionalString,
   // Blend lending pool where savings can grow, and the asset it lends.
@@ -134,6 +136,7 @@ export function getServerEnv() {
     STELLAR_READ_ACCOUNT: process.env.STELLAR_READ_ACCOUNT,
     STELLAR_PLATFORM_ADDRESS: process.env.STELLAR_PLATFORM_ADDRESS,
     REFLECTOR_FX_CONTRACT_ID: process.env.REFLECTOR_FX_CONTRACT_ID,
+    REFLECTOR_CEX_CONTRACT_ID: process.env.REFLECTOR_CEX_CONTRACT_ID,
     REFLECTOR_MAX_AGE_SECONDS: process.env.REFLECTOR_MAX_AGE_SECONDS,
     BLEND_POOL_ID: process.env.BLEND_POOL_ID,
     BLEND_ASSET_ID: process.env.BLEND_ASSET_ID,

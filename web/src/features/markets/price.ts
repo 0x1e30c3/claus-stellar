@@ -31,9 +31,22 @@ export function printE7(value: bigint, places: number): string {
   return places ? `${whole}.${frac}` : `${whole}`;
 }
 
-/** Enough places that a small price still says something: $0.2643, $1.0830. */
+/**
+ * Enough places that a price says something and no more: a fraction of a
+ * cent keeps seven ($0.0006137), a dollar four ($1.0830), a thousand two
+ * ($47,561.06).
+ */
 export function placesFor(value: bigint): number {
-  return value < E7 / 100n ? 7 : 4;
+  if (value < E7 / 100n) return 7;
+  if (value >= 1_000n * E7) return 2;
+  return 4;
+}
+
+/** Commas in the whole part: "47561.06" -> "47,561.06". */
+export function grouped(printed: string): string {
+  const [whole, frac] = printed.split(".");
+  const g = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return frac === undefined ? g : `${g}.${frac}`;
 }
 
 /** The other way round: units of it one dollar buys, E7. */

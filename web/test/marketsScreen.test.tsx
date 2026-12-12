@@ -13,25 +13,41 @@ import { createTestQueryClient, renderWithTRPC } from "./renderWithTRPC";
 const watch: MarketWatch = {
   available: true,
   network: "testnet",
-  oracle: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
   sampleUnits: "1000000000",
   checkedAt: "2026-12-12T04:59:46.222Z",
-  currencies: [
-    {
-      code: "EUR",
-      name: "Euro",
-      usdE7: "10820000",
-      timestamp: Math.floor(Date.now() / 1000) - 300,
-      reason: null,
-    },
-    {
-      code: "ARS",
-      name: "Argentine peso",
-      usdE7: null,
-      timestamp: null,
-      reason: "Reflector has no current ARS price.",
-    },
-  ],
+  currencies: {
+    oracle: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+    reason: null,
+    rows: [
+      {
+        code: "EUR",
+        name: "Euro",
+        usdE7: "10820000",
+        timestamp: Math.floor(Date.now() / 1000) - 300,
+        reason: null,
+      },
+      {
+        code: "ARS",
+        name: "Argentine peso",
+        usdE7: null,
+        timestamp: null,
+        reason: "Reflector lists ARS but has no price for it.",
+      },
+    ],
+  },
+  crypto: {
+    oracle: "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    reason: null,
+    rows: [
+      {
+        code: "BTC",
+        name: "Bitcoin",
+        usdE7: "475610555168",
+        timestamp: Math.floor(Date.now() / 1000) - 279,
+        reason: null,
+      },
+    ],
+  },
   assets: [
     {
       symbol: "XLM",
@@ -65,7 +81,7 @@ describe("Markets", () => {
   it("says why a row has no price instead of inventing one", () => {
     renderWith(watch);
     expect(
-      screen.getByText("Reflector has no current ARS price."),
+      screen.getByText("Reflector lists ARS but has no price for it."),
     ).toBeTruthy();
   });
 
@@ -86,5 +102,20 @@ describe("Markets", () => {
       reason: "This deployment has not turned the Stellar rail on.",
     });
     expect(screen.getByText("Not set up on this deployment")).toBeTruthy();
+  });
+
+  it("lists the crypto feed, without a per-dollar line for a coin", () => {
+    renderWith(watch);
+    expect(screen.getByText("$47,561.06")).toBeTruthy();
+    expect(screen.queryByText(/\$1 buys .* BTC/)).toBeNull();
+  });
+
+  it("says when a whole feed did not answer, and still shows the rest", () => {
+    renderWith({
+      ...watch,
+      crypto: { ...watch.crypto, rows: [], reason: "Simulation failed." },
+    });
+    expect(screen.getByText("The oracle did not answer")).toBeTruthy();
+    expect(screen.getByText("$1.0820")).toBeTruthy();
   });
 });

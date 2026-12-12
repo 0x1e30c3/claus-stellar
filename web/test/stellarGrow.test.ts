@@ -52,6 +52,7 @@ vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
       readAccount: ME,
       platformAddress: null,
       reflectorFx: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+      reflectorCex: "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
       reflectorMaxAgeSeconds: 259200,
       blendPool: state.blend ? POOL : "",
       blendAsset: state.blend ? ASSET : "",

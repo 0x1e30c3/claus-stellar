@@ -3,6 +3,7 @@ import {
   E7,
   fromFeed,
   fromTrade,
+  grouped,
   invert,
   placesFor,
   printE7,
@@ -36,6 +37,13 @@ describe("market prices", () => {
   it("keeps enough places for a small price to mean something", () => {
     expect(placesFor(10_868_000n)).toBe(4);
     expect(placesFor(500n)).toBe(7);
+    expect(placesFor(475_610_555_168n)).toBe(2);
+  });
+
+  it("groups thousands for the eye, and only the whole part", () => {
+    expect(grouped(printE7(475_610_555_168n, 2))).toBe("47,561.06");
+    expect(grouped("1629.4606")).toBe("1,629.4606");
+    expect(grouped("0.9242")).toBe("0.9242");
   });
 
   it("says what a dollar buys, from the same figure", () => {

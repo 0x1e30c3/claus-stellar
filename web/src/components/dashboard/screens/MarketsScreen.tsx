@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { invert, placesFor, printE7 } from "@/features/markets/price";
+import { grouped, invert, placesFor, printE7 } from "@/features/markets/price";
 import { assetUrl, contractUrl } from "@/features/stellar/explorer";
 import { SAVINGS_PATH } from "@/lib/auth-routes";
+import type { FeedSection } from "@/server/modules/stellar/markets.service";
 import { trpc } from "@/trpc/react";
 import { EmptyState, ErrorNote, Ledger, ListRow, Panel } from "./kit";
 
@@ -14,13 +15,13 @@ import { EmptyState, ErrorNote, Ledger, ListRow, Panel } from "./kit";
 
 const usd = (e7: string) => {
   const v = BigInt(e7);
-  return `$${printE7(v, placesFor(v))}`;
+  return `$${grouped(printE7(v, placesFor(v)))}`;
 };
 
 /** What a dollar buys: four places under ten units, two above. */
 const perDollar = (e7: string) => {
   const v = invert(BigInt(e7));
-  return printE7(v, v < 100_000_000n ? 4 : 2);
+  return grouped(printE7(v, v < 100_000_000n ? 4 : 2));
 };
 
 function ago(seconds: number) {
@@ -60,56 +61,27 @@ export function MarketsScreen() {
       {testnet ? (
         <p className="border border-(--dash-line-solid) bg-(--dash-surface) px-5 py-3 text-sm leading-6 text-(--dash-ash)">
           <strong className="text-(--dash-fg)">Testnet.</strong> Currency rates
-          follow Reflector&rsquo;s testnet feed, which tracks the real ones.
-          Asset prices come from the testnet order book, which anyone can move:
-          they are not what these assets trade for with real money.
+          follow Reflector&rsquo;s testnet feed, which tracks the real ones. Its
+          crypto feed is test data and can be far from real prices, and asset
+          prices come from the testnet order book, which anyone can move. None
+          of it is what these trade for with real money.
         </p>
       ) : null}
 
-      <Panel
+      <FeedPanel
         title="Currencies"
-        hint={
-          <>
-            One unit in US dollars, from{" "}
-            <a
-              href={contractUrl(m.network, m.oracle)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              Reflector&rsquo;s oracle
-            </a>
-            , the feed invoices in these currencies are priced with.
-          </>
-        }
-      >
-        <Ledger
-          className="border-0 border-t border-(--dash-line-solid)"
-          style={{ "--row-actions": "0rem" } as React.CSSProperties}
-        >
-          {m.currencies.map((c) => (
-            <ListRow
-              key={c.code}
-              title={
-                <span>
-                  <span className="font-medium">{c.code}</span>{" "}
-                  <span className="text-(--dash-ash)">{c.name}</span>
-                </span>
-              }
-              meta={
-                c.usdE7 && c.timestamp
-                  ? `$1 buys ${perDollar(c.usdE7)} ${c.code} · published ${ago(c.timestamp)}`
-                  : c.reason
-              }
-              trailing={
-                <span className="tabular-nums">
-                  {c.usdE7 ? usd(c.usdE7) : "—"}
-                </span>
-              }
-            />
-          ))}
-        </Ledger>
-      </Panel>
+        network={m.network}
+        section={m.currencies}
+        hint="One unit in US dollars, the feed invoices in these currencies are priced with."
+        perDollarLine
+      />
+
+      <FeedPanel
+        title="Crypto"
+        network={m.network}
+        section={m.crypto}
+        hint="One coin in US dollars, from prices Reflector gathers across exchanges."
+      />
 
       <Panel
         title="On the Stellar DEX"
@@ -200,5 +172,76 @@ export function MarketsScreen() {
         minute while this page is open.
       </p>
     </div>
+  );
+}
+
+function FeedPanel({
+  title,
+  hint,
+  network,
+  section,
+  perDollarLine = false,
+}: {
+  title: string;
+  hint: string;
+  network: "testnet" | "mainnet";
+  section: FeedSection;
+  /** Say what a dollar buys too: right for a currency, odd for a coin. */
+  perDollarLine?: boolean;
+}) {
+  return (
+    <Panel
+      title={title}
+      hint={
+        <>
+          {hint}{" "}
+          <a
+            href={contractUrl(network, section.oracle)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+          >
+            The oracle
+          </a>
+        </>
+      }
+    >
+      {section.reason ? (
+        <EmptyState title="The oracle did not answer">
+          {section.reason}
+        </EmptyState>
+      ) : (
+        <Ledger
+          className="border-0 border-t border-(--dash-line-solid)"
+          style={{ "--row-actions": "0rem" } as React.CSSProperties}
+        >
+          {section.rows.map((r) => (
+            <ListRow
+              key={r.code}
+              title={
+                <span>
+                  <span className="font-medium">{r.code}</span>{" "}
+                  {r.name !== r.code ? (
+                    <span className="text-(--dash-ash)">{r.name}</span>
+                  ) : null}
+                </span>
+              }
+              meta={
+                r.usdE7 && r.timestamp
+                  ? perDollarLine
+                    ? `$1 buys ${perDollar(r.usdE7)} ${r.code} · published ${ago(r.timestamp)}`
+                    : `Published ${ago(r.timestamp)}`
+                  : r.reason
+              }
+              trailing={
+                <span className="tabular-nums">
+                  {r.usdE7 ? usd(r.usdE7) : "—"}
+                </span>
+              }
+            />
+          ))}
+        </Ledger>
+      )}
+    </Panel>
   );
 }

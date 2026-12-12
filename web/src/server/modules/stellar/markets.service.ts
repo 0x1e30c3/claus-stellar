@@ -1,19 +1,21 @@
 import "server-only";
 import { E7, fromFeed, fromTrade } from "../../../features/markets/price";
-import { FX_CURRENCIES, type FxCurrency } from "../../../features/stellar/fx";
-import { quote } from "./reflector";
+import { feedPrices } from "./reflector";
 import { dexQuote } from "./rpc";
 import { savingsVenues } from "./savings/savings.service";
 import { stellarConfig } from "./stellar.config";
 
-// Market watch: prices a person can check for themselves, from two places
-// and nowhere else. Currencies come from Reflector's on-chain oracle (the
-// same feed invoices are priced with); assets come from what Stellar's own
-// order book would pay right now for a sample of USDC. A source that fails
+// Market watch: prices a person can check for themselves, from two kinds of
+// place and nowhere else. Currencies and crypto come from Reflector's
+// on-chain oracles (the fiat feed is the one invoices are priced with), each
+// listing its own symbols; Stellar assets come from what the order book
+// would pay right now for a sample of USDC. A source that fails
 // is said on its row with its sentence; it never stops the rest, and nothing
 // is filled in from elsewhere.
 
-const CURRENCY_NAMES: Record<FxCurrency, string> = {
+// What each symbol is called. A symbol not here is shown by its code alone:
+// the list of symbols comes from the feed, not from this map.
+const NAMES: Record<string, string> = {
   EUR: "Euro",
   GBP: "British pound",
   CHF: "Swiss franc",
@@ -22,18 +24,45 @@ const CURRENCY_NAMES: Record<FxCurrency, string> = {
   ARS: "Argentine peso",
   BRL: "Brazilian real",
   THB: "Thai baht",
+  XAU: "Gold, one troy ounce",
+  BTC: "Bitcoin",
+  ETH: "Ether",
+  USDT: "Tether",
+  USDC: "USD Coin",
+  XRP: "XRP",
+  SOL: "Solana",
+  ADA: "Cardano",
+  AVAX: "Avalanche",
+  DOT: "Polkadot",
+  MATIC: "Polygon",
+  LINK: "Chainlink",
+  DAI: "Dai",
+  ATOM: "Cosmos",
+  XLM: "Stellar lumens",
+  UNI: "Uniswap",
+  EURC: "Euro Coin",
 };
+
+/** Crypto trades around the clock: an hour-old price is not a price now. */
+const CRYPTO_MAX_AGE_SECONDS = 3_600;
 
 /** What the order book is asked to fill: 100 USDC, in base units. */
 const SAMPLE_USDC = 100n * E7;
 
-export type CurrencyRow = {
-  code: FxCurrency;
+export type PriceRow = {
+  code: string;
   name: string;
   /** Dollars per one unit, E7, as a string. Null when the feed would not say. */
   usdE7: string | null;
   /** When the oracle last published it, unix seconds. */
   timestamp: number | null;
+  reason: string | null;
+};
+
+/** One Reflector feed: its contract, what it priced, or why it said nothing. */
+export type FeedSection = {
+  oracle: string;
+  rows: PriceRow[];
   reason: string | null;
 };
 
@@ -53,29 +82,34 @@ export type MarketWatch =
   | {
       available: true;
       network: "testnet" | "mainnet";
-      oracle: string;
       sampleUnits: string;
       checkedAt: string;
-      currencies: CurrencyRow[];
+      currencies: FeedSection;
+      crypto: FeedSection;
       assets: AssetRow[];
     };
 
 const sentence = (e: unknown) =>
   e instanceof Error ? e.message : "That source did not answer.";
 
-async function currencyRow(code: FxCurrency): Promise<CurrencyRow> {
-  const name = CURRENCY_NAMES[code];
+async function feedSection(
+  oracle: string,
+  maxAge: number,
+): Promise<FeedSection> {
   try {
-    const q = await quote(code);
-    return {
-      code,
-      name,
-      usdE7: fromFeed(q.price, q.decimals).toString(),
-      timestamp: q.timestamp,
-      reason: null,
-    };
+    const rows = (await feedPrices(oracle, maxAge)).map(
+      (r): PriceRow => ({
+        code: r.symbol,
+        name: NAMES[r.symbol] ?? r.symbol,
+        usdE7:
+          r.price === null ? null : fromFeed(r.price, r.decimals).toString(),
+        timestamp: r.timestamp,
+        reason: r.reason,
+      }),
+    );
+    return { oracle, rows, reason: null };
   } catch (e) {
-    return { code, name, usdE7: null, timestamp: null, reason: sentence(e) };
+    return { oracle, rows: [], reason: sentence(e) };
   }
 }
 
@@ -133,17 +167,18 @@ export async function marketWatch(): Promise<MarketWatch> {
       const [code] = v.contract.split(":");
       return assetRow(code, v.name, v.asset, v.contract);
     });
-  const [currencies, assets] = await Promise.all([
-    Promise.all(FX_CURRENCIES.map(currencyRow)),
+  const [currencies, crypto, assets] = await Promise.all([
+    feedSection(c.reflectorFx, c.reflectorMaxAgeSeconds),
+    feedSection(c.reflectorCex, CRYPTO_MAX_AGE_SECONDS),
     Promise.all([assetRow("XLM", "Stellar lumens", usdc, "native"), ...bonds]),
   ]);
   return {
     available: true,
     network: c.network,
-    oracle: c.reflectorFx,
     sampleUnits: SAMPLE_USDC.toString(),
     checkedAt: new Date().toISOString(),
     currencies,
+    crypto,
     assets,
   };
 }

@@ -50,6 +50,7 @@ vi.mock("../src/server/modules/stellar/rpc", async (importOriginal) => {
       readAccount: "GCS3J6OYLOY4DIG7HRFLTA6E2EBB6TCEWC62V6IDT5PM7OZUHNLFOPZU",
       platformAddress: null,
       reflectorFx: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+      reflectorCex: "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
       reflectorMaxAgeSeconds: 259200,
     }),
     prepareInvoke: async (source: string, _id: string, fn: string) =>

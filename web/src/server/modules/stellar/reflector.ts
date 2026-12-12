@@ -69,3 +69,56 @@ export async function quote(
     oracle: c.reflectorFx,
   };
 }
+
+/** One symbol a feed lists, with its price or the reason it has none. */
+export type FeedRow = {
+  symbol: string;
+  price: bigint | null;
+  decimals: number;
+  timestamp: number | null;
+  reason: string | null;
+};
+
+/**
+ * Every `Other(symbol)` asset a Reflector feed lists, priced. Read from the
+ * feed's own `assets()`, so a symbol Reflector adds appears without a code
+ * change and one it drops is not shown from memory. A missing, zero or
+ * stale price is a row with a reason, never a number from elsewhere.
+ */
+export async function feedPrices(
+  oracle: string,
+  maxAgeSeconds: number,
+  now = Date.now(),
+): Promise<FeedRow[]> {
+  const [decimals, listed] = await Promise.all([
+    feedDecimals(oracle),
+    simulateView(oracle, "assets", []),
+  ]);
+  const symbols = (listed as unknown[])
+    .map((a) => (Array.isArray(a) && a[0] === "Other" ? String(a[1]) : null))
+    .filter((s): s is string => s !== null);
+  const nowS = Math.floor(now / 1000);
+  return Promise.all(
+    symbols.map(async (symbol): Promise<FeedRow> => {
+      const none = (reason: string): FeedRow => ({
+        symbol,
+        price: null,
+        decimals,
+        timestamp: null,
+        reason,
+      });
+      try {
+        const raw = await simulateView(oracle, "lastprice", [other(symbol)]);
+        const d = raw as { price?: unknown; timestamp?: unknown } | null;
+        if (!d || typeof d.price !== "bigint" || d.price <= 0n)
+          return none(`Reflector lists ${symbol} but has no price for it.`);
+        const timestamp = Number(d.timestamp);
+        if (isStale(timestamp, nowS, maxAgeSeconds))
+          return none(`Reflector's ${symbol} price is too old to show.`);
+        return { symbol, price: d.price, decimals, timestamp, reason: null };
+      } catch {
+        return none(`Reflector did not answer for ${symbol}.`);
+      }
+    }),
+  );
+}

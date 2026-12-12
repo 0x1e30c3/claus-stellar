@@ -18,6 +18,8 @@ const DEFAULTS: Record<
     usdcSac: string;
     usdcIssuer: string;
     reflectorFx: string;
+    /** Reflector's external CEX/DEX feed: crypto prices, for Markets. */
+    reflectorCex: string;
     /** Blend's pool and the asset it lends; empty means Grow is off. */
     blendPool: string;
     blendAsset: string;
@@ -29,6 +31,7 @@ const DEFAULTS: Record<
     usdcSac: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
     usdcIssuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     reflectorFx: "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+    reflectorCex: "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
     // Blend's TestnetV2 pool and the USDC it lends, which is Blend's own
     // test token (USDC:GATALTGT…), not Circle's: the pool has no reserve for
     // Circle's testnet USDC (get_reserve answers MissingValue). Read from
@@ -43,6 +46,7 @@ const DEFAULTS: Record<
     usdcSac: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
     usdcIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
     reflectorFx: "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC",
+    reflectorCex: "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN",
     // Legacy single-pool setting (BLEND_POOL_ID). Savings venues come from
     // features/savings/venues.ts DEFAULT_VENUES.mainnet, read and simulated
     // live on 2026-12-11 (test/savingsLive.test.ts, LIVE_STELLAR=mainnet).
@@ -62,6 +66,7 @@ export type StellarConfig = {
   readAccount: string | null;
   platformAddress: string | null;
   reflectorFx: string;
+  reflectorCex: string;
   reflectorMaxAgeSeconds: number;
   /** Legacy single Blend pool (BLEND_POOL_ID); empty when unset. */
   blendPool: string;
@@ -126,6 +131,7 @@ export function stellarConfig(): StellarConfig | null {
       env.STELLAR_READ_ACCOUNT ?? env.STELLAR_PLATFORM_ADDRESS ?? null,
     platformAddress: env.STELLAR_PLATFORM_ADDRESS ?? null,
     reflectorFx: env.REFLECTOR_FX_CONTRACT_ID ?? d.reflectorFx,
+    reflectorCex: env.REFLECTOR_CEX_CONTRACT_ID ?? d.reflectorCex,
     // Fiat feeds do not move while the markets are shut, so the default
     // allows a weekend (three days); see the probe notes in HACKATHON.md.
     reflectorMaxAgeSeconds: Number(env.REFLECTOR_MAX_AGE_SECONDS ?? 86_400 * 3),
