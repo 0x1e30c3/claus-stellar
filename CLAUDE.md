@@ -251,4 +251,4 @@ Tailwind v4 (`@tailwindcss/postcss`), shadcn-style primitives in `web/src/compon
 ## Conventions
 - Formatting: Biome (2-space, double quotes, organized imports).
 - Commit messages in Indonesian, short and imperative, no co-author trailer.
-- Remotes: `claus-stellar` = github.com/0x1e30c3/claus-stellar (public; `main` tracks it, and it is the repository the site and docs link to through `REPO_URL` in `lib/brand.ts`), `origin` = github.com/maulana-tech/payus-app. `maulana-tech/zua` is a *different* project with an unrelated history — never push this repository there. Push only when asked.
+- Remotes: `origin` = github.com/0x1e30c3/claus-stellar (public; `main` tracks it, and it is the repository the site and docs link to through `REPO_URL` in `lib/brand.ts`), `payus` = github.com/maulana-tech/payus-app (the old origin). `maulana-tech/zua` is a *different* project with an unrelated history — never push this repository there. Push only when asked.
