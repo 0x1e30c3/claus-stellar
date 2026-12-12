@@ -1025,9 +1025,9 @@ function Escrows({
 }
 
 /**
- * Withdraw to a bank through Gaian — simulated. Gaian lists no Stellar
- * route yet, so this quotes at Reflector's rate and records the request,
- * and says plainly that no money moved.
+ * Withdraw to a bank through Gaian — simulated. The live Gaian path is not
+ * built yet (GAIAN.md), so this quotes at Reflector's rate and records the
+ * request, and says plainly that no money moved.
  */
 function ToBank({
   pots,
@@ -1056,9 +1056,9 @@ function ToBank({
       }}
     >
       <p className="text-sm sm:col-span-4">
-        <strong>Simulated.</strong> Gaian&rsquo;s off-ramp has no Stellar USDC
-        route yet, so this shows the quote at Reflector&rsquo;s rate and records
-        the request. No money moves and the books are not touched.
+        <strong>Simulated.</strong> Claus is not connected to Gaian&rsquo;s
+        live API yet, so this shows the quote at Reflector&rsquo;s rate and
+        records the request. No money moves and the books are not touched.
       </p>
       <label className="grid gap-1.5 text-sm">
         <span className={label}>From</span>

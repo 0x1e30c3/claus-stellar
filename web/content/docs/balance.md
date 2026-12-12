@@ -50,6 +50,19 @@ Sign :: You sign `withdraw` in your wallet for exactly that release
 Settle :: The contract's event marks the release paid, with its hash
 ```
 
+## Cash out to a bank (simulated)
+
+**To a bank (simulated)**, beside **Withdraw**, shows what an amount would
+be in a local currency at Reflector's rate and records the request. **It is simulated: no
+money moves and your books are not touched**, and every screen that shows it
+says so.
+
+The real off-ramp is Gaian. Its API now supports Stellar, but paying out
+through it needs a Gaian account with identity verification, and starts from
+the recipient's QR code rather than a bank account number. Connecting it is
+planned, not built. Until it is, take USDC out with **Withdraw** to your own
+wallet and cash out with a service you already use.
+
 ## Escrow
 
 A shop item can be sold through **Trustless Work** escrow: the money is held

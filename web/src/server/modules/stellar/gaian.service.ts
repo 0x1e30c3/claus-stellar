@@ -14,21 +14,22 @@ import { StellarOffError } from "./stellar.errors";
 // Withdraw to a bank account through Gaian — simulated.
 //
 // Gaian's flow is quote → order with a deposit address → send the stablecoin
-// there on chain → `POST /orders/{id}/verify {transactionHash}`. Its v2 docs
-// (developer.gaian.network, read 2026-12-08) list no Stellar chain, and the
-// sandbox sample is VietQR only, so there is no Stellar USDC route to call.
-// Rather than invent one, this records the off-ramp as **simulated**: the
-// quote is real arithmetic at Reflector's rate, and nothing else happens.
+// there on chain → `POST /orders/{id}/verify {transactionHash}`. On
+// 2026-12-08 its v2 docs listed no Stellar chain. On 2026-12-12 they do
+// (chainId 148, USDC, an unsigned XDR the payer signs), but a quote is built
+// from a QR code and needs a KYC'd Gaian user, and whether the sandbox serves
+// Stellar is unverified. Until that is probed with a key (GAIAN.md, phase 0)
+// this records the off-ramp as **simulated**: the quote is real arithmetic
+// at Reflector's rate, and nothing else happens.
 //
 // Nothing is posted to the ledger: no
 // money left the contract, so the books must keep agreeing with the chain.
 // The payouts row (status `simulated`, rail `gaian`) and the audit entry are
 // the record, and every screen that shows it says "simulated".
 //
-// GAIAN_MODE=live is refused until Gaian lists a Stellar chain id
-// (TODO(verify) in HACKATHON.md §3.7); then the live path is the router's
-// `withdraw` to Gaian's deposit address, mirrored as `withdraw:stellar:<tx>`
-// with the Gaian order id in the memo.
+// GAIAN_MODE=live is refused until the live path in GAIAN.md is built: a
+// withdrawal to the owner's own wallet, then Gaian's own unsigned payment,
+// checked before and after the wallet signs it.
 
 export type OffRampQuote = {
   amountMinor: string;
@@ -49,7 +50,7 @@ function mode(): "simulated" {
   const m = getServerEnv().GAIAN_MODE ?? "simulated";
   if (m !== "simulated")
     throw new StellarOffError(
-      "Gaian has no Stellar route to call yet, so only GAIAN_MODE=simulated is supported.",
+      "The live Gaian path is not built yet (see GAIAN.md), so only GAIAN_MODE=simulated is supported.",
     );
   return m;
 }

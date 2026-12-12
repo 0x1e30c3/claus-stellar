@@ -207,7 +207,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
 | **Blend** v2 lending pool | `server/modules/stellar/savings/blend.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
 | **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
 | **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
-| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: Gaian lists no Stellar route yet; labelled "simulated" on every screen, no money moves |
+| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: not connected to Gaian's live API yet ([GAIAN.md](GAIAN.md) is the plan); labelled "simulated" on every screen, no money moves |
 | **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
 
 ### How it holds together
@@ -839,9 +839,13 @@ goes wrong.
 - [x] Deployed: [payus-plum.vercel.app](https://payus-plum.vercel.app); `Dockerfile` + `render.yaml` for anywhere else
 
 **One limitation worth naming.** Cashing USDC out to a bank (Gaian) is
-**simulated**: their sandbox lists no Stellar route yet, so the quote uses a real
-Reflector rate and the withdrawal is recorded as simulated — labelled that way on
-every screen, with nothing posted to the books. Nothing else is simulated: the
+**simulated**. When this was built Gaian listed no Stellar route. Since
+2026-12-12 its docs list Stellar (USDC, an unsigned transaction the payer signs),
+but a quote is made from a QR code, needs a KYC'd user, and the sandbox's
+Stellar support is unverified, so the live path is planned in
+[GAIAN.md](GAIAN.md) and not built. Until then the quote uses a real Reflector
+rate and the withdrawal is recorded as simulated, labelled that way on every
+screen, with nothing posted to the books. Nothing else is simulated: the
 payment, the split, the posting, the release and the refund all run for real on
 testnet.
 
