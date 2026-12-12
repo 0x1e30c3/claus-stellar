@@ -4,6 +4,7 @@ import {
   Inbox,
   LayoutGrid,
   Link2,
+  PiggyBank,
   Settings,
   Sparkles,
   Store,
@@ -16,6 +17,7 @@ import {
   INVOICES_PATH,
   LINKS_PATH,
   REQUESTS_PATH,
+  SAVINGS_PATH,
   SETTINGS_PATH,
   STOREFRONT_PATH,
   TRANSACTIONS_PATH,
@@ -66,6 +68,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Table2,
   },
   {
+    href: SAVINGS_PATH,
+    label: "Savings",
+    description:
+      "Put money to work in Blend, a DeFindex vault or a Treasury bond.",
+    icon: PiggyBank,
+  },
+  {
     href: STOREFRONT_PATH,
     label: "Shop",
     description: "A page of things people can pay for, at your own address.",
@@ -98,7 +107,10 @@ export type NavGroup = { label: string; items: NavItem[] };
 // decides which items exist and their order inside a group; this only
 // decides which heading each sits under.
 const GROUPS: readonly { label: string; hrefs: readonly string[] }[] = [
-  { label: "Money", hrefs: [DASHBOARD_PATH, TRANSACTIONS_PATH] },
+  {
+    label: "Money",
+    hrefs: [DASHBOARD_PATH, SAVINGS_PATH, TRANSACTIONS_PATH],
+  },
   {
     label: "Get paid",
     hrefs: [LINKS_PATH, INVOICES_PATH, STOREFRONT_PATH, REQUESTS_PATH],

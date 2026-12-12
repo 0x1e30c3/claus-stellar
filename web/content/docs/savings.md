@@ -6,6 +6,11 @@ before you sign anything. Every position is **in your own name**: Claus
 builds each transaction for your wallet, you sign it, and Claus reads what
 it is worth back from the chain every time it is shown.
 
+> [!TIP]
+> Open **Savings** in the sidebar. It needs your Stellar wallet activated
+> first (on **Overview**, under USDC on Stellar), because every position is
+> held in that wallet's name.
+
 ## Where it can grow
 
 | | How it pays | What to mind |

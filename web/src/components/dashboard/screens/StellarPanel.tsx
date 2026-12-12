@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import {
   txUrl,
 } from "@/features/stellar/explorer";
 import { FX_CURRENCIES, type FxCurrency } from "@/features/stellar/fx";
+import { SAVINGS_PATH } from "@/lib/auth-routes";
 import { trpc } from "@/trpc/react";
 import { useSession } from "../../SessionProvider";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
@@ -24,7 +26,6 @@ import {
   Panel,
 } from "./kit";
 import { useSignPayout } from "./ReleaseDialog";
-import { SavingsPanel } from "./SavingsPanel";
 import { short, useRound, walletRound } from "./stellarRound";
 
 // The merchant's side of the Stellar rail. Turning it on is signing your own
@@ -266,7 +267,13 @@ function Active({
             )}
           </p>
           <Actions network={network} address={address} pots={b.pots} />
-          <SavingsPanel network={network} address={address} />
+          <p className="border-t border-(--dash-line) px-5 py-3 text-sm">
+            Put money to work in{" "}
+            <Link href={SAVINGS_PATH} className="underline underline-offset-4">
+              Savings
+            </Link>
+            : a lending pool, a vault or a Treasury bond, in your own name.
+          </p>
           <PendingReleases />
           <Escrows network={network} address={address} />
         </>
