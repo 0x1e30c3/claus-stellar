@@ -210,6 +210,32 @@ self-serve, legal, and the OpenAPI specs `openapi-{payments,user,webhook}-v2.jso
   whether hosted KYC (Didit) can pass in sandbox is not stated. Phase 0 has
   to find out, because a quote is impossible without an approved user.
 
+### 2.2 Phase 0, step 1: `rate` (2026-12-12, sandbox)
+
+- **The signing recipe is right.** `GET /api/v2/exchange-rate` answered `200`.
+- **`X-Request-ID` is required, not optional.** The docs list it as optional.
+  Without it the sandbox gateway answers
+  `400 {"message":"missing required header: X-Request-ID"}`. The client sends
+  a fresh UUID on every call.
+- **The sandbox quotes nine corridors**, more than the docs' list of live
+  corridors:
+
+  | Country | Currency | Rate per 1 USDC |
+  |---|---|---|
+  | VN | VND | 25 805.0000 |
+  | PH | PHP | 63.5840 |
+  | BR | BRL | 5.3500 |
+  | TH | THB | 33.7700 |
+  | ID | IDR | 18 158.0147 |
+  | AR | ARS | 1 537.9999 |
+  | PE | PEN | 3.4500 |
+  | BO | BOB | 11.8600 |
+  | CO | COP | 3 142.9996 |
+
+  **IDR is quoted.** That is a rate, not proof that an Indonesian QR can be
+  paid. It stays a [VERIFY] until a quote succeeds. VN is on route 4, PH on
+  route 7, and every other corridor on route 5.
+
 **Not documented, so each is a [VERIFY]:**
 - the Stellar `depositAddress`;
 - whether the sandbox serves `chainId 148`;

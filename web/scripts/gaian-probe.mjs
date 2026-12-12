@@ -9,7 +9,7 @@
 //
 // Writes are refused against anything but the sandbox host.
 
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,6 +76,8 @@ async function call(method, path, { query = "", body } = {}) {
       "X-Gaian-Key": KEY,
       "X-Gaian-Timestamp": ts,
       "X-Gaian-Signature": sign(method, path, query, raw, ts),
+      // The docs call it optional; the sandbox gateway answers 400 without it.
+      "X-Request-ID": randomUUID(),
     },
     body: raw || undefined,
   });
@@ -99,7 +101,10 @@ const [cmd, arg] = process.argv.slice(2);
 console.log(`Gaian ${BASE} (${SANDBOX ? "sandbox" : "NOT sandbox"}), key ${KEY.slice(0, 8)}…`);
 
 if (cmd === "rate") {
-  await call("GET", "/api/v2/exchange-rate", { query: "country=VN" });
+  const country = process.argv[3];
+  await call("GET", "/api/v2/exchange-rate", {
+    query: country ? `country=${country}` : "",
+  });
 } else if (cmd === "user") {
   if (state.userId) {
     console.log(`Already have sandbox user ${state.userId}; not creating another.`);
