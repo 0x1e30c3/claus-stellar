@@ -16,6 +16,7 @@ import {
   INVOICES_PATH,
   LINKS_PATH,
   SETTINGS_PATH,
+  STOREFRONT_PATH,
   TRANSACTIONS_PATH,
 } from "../src/lib/auth-routes";
 
@@ -150,5 +151,11 @@ describe("two account types", () => {
       expect.arrayContaining([INVOICES_PATH, TRANSACTIONS_PATH]),
     );
     expect(nav).not.toContain(DEVELOPERS_PATH);
+  });
+
+  it("leaves the shop to a business, reachable from Other tools", () => {
+    expect(hrefs(navFor("personal", NAV_ITEMS))).not.toContain(STOREFRONT_PATH);
+    expect(hrefs(hiddenFor("personal", NAV_ITEMS))).toContain(STOREFRONT_PATH);
+    expect(hrefs(navFor("business", NAV_ITEMS))).toContain(STOREFRONT_PATH);
   });
 });

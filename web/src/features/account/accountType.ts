@@ -55,7 +55,9 @@ export function accountTypeInfo(type: AccountType): AccountTypeInfo {
 // reachable from Settings ("Other tools"); nothing is locked away.
 const NAV: Record<AccountType, readonly string[]> = {
   // What a freelancer had is personal now: one person paid by friends and
-  // by clients is one kind of account, not two.
+  // by clients is one kind of account, not two. The shop is not: a page of
+  // items with stock is a business's, and a person selling one thing has a
+  // payment link for it. It stays one click away under Other tools.
   personal: [
     DASHBOARD_PATH,
     AGENTS_PATH,
@@ -64,7 +66,6 @@ const NAV: Record<AccountType, readonly string[]> = {
     INVOICES_PATH,
     TRANSACTIONS_PATH,
     SAVINGS_PATH,
-    STOREFRONT_PATH,
     SETTINGS_PATH,
   ],
   business: [
