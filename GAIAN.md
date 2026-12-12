@@ -29,6 +29,77 @@ The server still signs nothing:
 
 The simulated path stays as a fallback when there are no keys.
 
+## 0.1 The final concept (decided with the owner, 2026-12-12)
+
+**Claus is the bridge from digital dollars to local money.** Customers anywhere
+pay in USDC on Stellar; the contract splits it into pots; and when the owner
+wants local money, Gaian turns USDC into pesos, reais or dong in a bank account
+or e-wallet. That is the remittance story the Payments & Remittances track asks for.
+
+```
+Customer ──USDC──▶ claus_router (split into pots) ──▶ owner's wallet ──▶ Gaian ──▶ local currency, recipient's account
+   [receiving: Stellar, unchanged]                     [paying out: Gaian, optional]
+```
+
+What it is and is not:
+- **Gaian is only for money going out**, and only when the owner chooses it.
+  Payment links, @username, invoices, checkout, storefronts, the widget,
+  splits, the ledger, pots, savings, send, deposit, refund and Swap are
+  all unchanged. A payer never meets Gaian or its KYC.
+- **One direction: USDC → local currency.** Gaian has no on-ramp. Local
+  money is never held in Claus; it lands in the recipient's account.
+- **Corridors come from the API, never a hard-coded list.** The docs name
+  VN, PH, BR, AR, PE and BO as live. Rupiah is not promised. The sandbox demo
+  is VietQR.
+
+### Where it lives in the app
+
+| Place | What |
+|---|---|
+| **Withdraw** (Stellar panel) | One door with two destinations: **To my wallet** (exists) and **To a bank or e-wallet** (Gaian). The second replaces the "To a bank (simulated)" button. It runs the first when the pots hold the money: withdraw to the wallet, then pay Gaian. |
+| **Markets** | A fourth panel, **Cash out, via Gaian**: one row per corridor the API returns, showing local currency per 1 USDC. Beside it is Reflector's market rate and the gap, where the oracle has that currency; otherwise it says there is nothing to compare with. The rates are labelled indicative. It needs no KYC. A row opens Withdraw for that country. |
+| **Settings** | A **Gaian** section: identity status, each market's status in words, and "continue verification". |
+| **Notifications** | One message when an order completes, fails or expires. |
+| **CSV export** | Gaian orders as their own rows. They are not ledger entries. |
+| **Docs → Balance** | "Cash out (simulated)" becomes the real guide, with its limits. |
+
+Scope, in order:
+1. **Core:** pay a QR (§4), parse first, KYC and market status, a limits
+   pre-flight ("you can still send $X"), order history and status, and
+   webhook + poll.
+2. **Cheap add-ons:**
+   - **Pay with XLM** (`sourceAsset: "XLM"`), with `checkOrder` taught the
+     one path-payment shape;
+   - the **Markets rates panel**.
+3. **Later:** saved recipients, direct bank transfer (production only),
+   the Payer agent paying a QR through the Guardian, an `/api/v1`
+   prepare-only endpoint, and scheduled payouts.
+4. **Not for Claus:**
+   - **cards**, which have no Stellar;
+   - **prefund**, which would make Claus front and hold users' money;
+   - **shared-KYC import**, which needs a Didit partnership.
+
+### Privacy rules (part of the build, each with a test)
+
+- **KYC is Gaian's hosted flow.** Claus never sees an identity document.
+- **The `user.status.updated` webhook carries name, birth date and ID
+  number.** Claus keeps the status and drops the rest: not stored, not
+  logged, not audited. `gaianWebhook.test.ts` asserts that no
+  personal field reaches the database or the audit log.
+- **Claus stores only** Gaian's user id, the per-market status, and the
+  order: amounts, rate, and the beneficiary name the QR itself carries.
+- **Deleting a Claus account deletes its Gaian link rows.**
+- **Settings and docs say plainly what is public.** A Stellar payment's
+  amount and addresses are visible to anyone. Client names, invoice items
+  and identity data never go on chain.
+- **Hiding amounts on chain is out of scope.** Gaian needs plain USDC and
+  the ledger reads amounts from the chain. It is research for later, not a
+  promise.
+
+The whole of this waits on phase 0 (§3): the sandbox must serve Stellar and
+sandbox KYC must be passable. If either fails, the button stays "simulated" and
+the README says how far the integration got.
+
 ## 1. Read this first: the product is "pay a QR", not "withdraw to a bank"
 
 Three findings from the docs:
@@ -302,8 +373,8 @@ Gaian is its own module now, not a corner of `stellar/`.
 
 ### 4.5 Screen
 
-The **Off-ramp** card in `StellarPanel` becomes "Pay a QR code". Its states,
-in order:
+The flow lives under **Withdraw → To a bank or e-wallet** (§0.1), and replaces
+the "To a bank (simulated)" button. Its states, in order:
 
 1. **Not set up.** "Verify your identity with Gaian" opens the hosted KYC
    link. Afterwards it shows each market's status from Gaian, in words.
@@ -335,6 +406,7 @@ The order list sits under it, and the CSV export gains the Gaian rows.
 | 3 | Parse → quote → order → sign → submit → verify | 1 d | one sandbox order reaches `verified` with a testnet transaction hash |
 | 4 | Webhook + poll + notifications | 0.5 d | a status change arrives both ways; replay and stale timestamp refused |
 | 5 | Screen (§4.5) | 0.5–1 d | the whole flow at 390 px and desktop, a11y checked |
+| 5b | Add-ons: pay with XLM in `checkOrder`; the Markets "Cash out, via Gaian" panel; Settings section | 0.5 d | XLM order refused unless it is the one path-payment shape; the panel renders the API's corridors and says when a source failed |
 | 6 | Docs, `test/gaianLive.test.ts` (`GAIAN_LIVE=1`), README, CLAUDE.md, HACKATHON §3.7 | 0.5 d | everything below ticked |
 
 That is about **4 days** after a "go" from phase 0. Build Your Bridge closes
@@ -393,6 +465,7 @@ Phases 1–3 are the integration. Without them there is nothing to claim.
 - [ ] Migration 0021, users and KYC
 - [ ] Order flow, one sandbox order `verified`, tx hash recorded here
 - [ ] Webhook + poll
-- [ ] Screen at 390 px and desktop
+- [ ] Screen at 390 px and desktop (Withdraw, Markets panel, Settings)
+- [ ] Privacy: webhook PII never stored or logged (test); "what is public" copy
 - [ ] README: Gaian moves from "simulated" to "live on sandbox" (or the
       honest reason why not); `HACKATHON.md` §3.7 and `CLAUDE.md` updated
