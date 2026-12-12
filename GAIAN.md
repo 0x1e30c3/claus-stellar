@@ -1,0 +1,328 @@
+# GAIAN.md: a real Gaian off-ramp for Claus
+
+> The plan for replacing the **simulated** Gaian off-ramp with Gaian's live
+> API on Stellar. It was written 2026-12-12 from Gaian's v2 docs
+> (developer.gaian.network), read the same day; the facts and their sources
+> are in §2.
+>
+> **[VERIFY]** marks what the docs do not settle. Settle each one with the
+> sandbox, write the answer here, and never guess a value.
+>
+> Follow `CLAUDE.md` for everything else: router → service → schema → errors,
+> pure logic in `features/`, flat tests in `web/test/`, commits in Indonesian.
+
+---
+
+## 0. What changes, in one paragraph
+
+Today `gaian.service.ts` writes a `payouts` row with status `simulated`. No
+money moves, and every screen says so. After this plan, an owner whose
+Gaian KYC is approved can **pay a local QR code** (VietQR, and whatever
+other markets Gaian opens) with USDC from their own Stellar wallet. Gaian
+pays the recipient in local currency, and Claus follows the order until it
+settles.
+
+The server still signs nothing:
+- Gaian returns an **unsigned** XDR.
+- Claus checks that it is exactly the payment that was quoted.
+- The owner's wallet signs it.
+
+The simulated path stays as a fallback when there are no keys.
+
+## 1. Read this first: the product is "pay a QR", not "withdraw to a bank"
+
+Three findings from the docs:
+
+1. **The quote is built from a QR code.** `POST /api/v2/quote` *requires*
+   `qrString`. The bank-account route (`quote-direct`, bank list, account
+   verify) is **production only, not available on sandbox**. So the flow we
+   can build and show on sandbox is "pay this QR with USDC".
+2. **Indonesia is uncertain.**
+   - `supported-countries` lists ID/IDR.
+   - The exchange-rate page lists the live corridors as VN, PH, BR, AR, PE
+     and BO, with **no ID**.
+   - QRIS is not mentioned anywhere.
+   - The only sandbox test data is one Vietnamese VietQR string.
+   - So the demo is a **VietQR payment**. Indonesia is a [VERIFY], not a
+     promise.
+3. **Every quote needs a KYC'd Gaian user.** A user who is not eligible for
+   the corridor gets `403 USER_NOT_ELIGIBLE`. KYC is a hosted (Didit) flow, so
+   it cannot be skipped and we cannot fake it.
+
+The screen copy follows from this:
+- It says "Pay a QR code" and names the countries the API reports as
+  approved.
+- It does not say "withdraw to your bank".
+
+## 2. Facts (Gaian v2 docs, read 2026-12-12)
+
+| Topic | Fact | Source |
+|---|---|---|
+| Hosts | sandbox `https://sandbox.gaian.network`, production `https://api.gaian.network` | v2 intro |
+| Auth | Headers are `X-Gaian-Key`, `X-Gaian-Timestamp` (unix **seconds**) and `X-Gaian-Signature`. The signature is `base64url(HMAC_SHA256(secret, apiKey + METHOD + path + query + body + timestamp))`. **Keep the `=` padding.** `body` is canonical JSON with **top-level keys sorted** and no spaces; send the exact bytes that were signed. | v2/authentication |
+| Stellar | `chainId` **148**, "settles in USDC only", `tokenAddress` = `code:issuer`, `fromAddress` = the payer's `G…` | payments/quote |
+| Quote | Required: `qrString`, `amount` (> 0, fiat), `chainId`, `settlementCurrency`. Identity: exactly one of `userId`, `email`, `walletAddress`. Response: `quoteId`, `fiatAmount`/`fiatCurrency`, `settlementAmount`, `exchangeRate`, `protocolFeeUsd`, `minimumFeeUsd`, `tenantFeeUsd`, `settlementBaseUsd`, `qrInfo` (beneficiary, bank) and `expiresAt`. **Valid for 120 seconds, and single use.** | payments/quote |
+| Order | Request: `{quoteId, sourceAsset?: "USDC" \| "XLM"}`. Response: `orderId`, `depositAddress`, `encodedTransaction` (**unsigned base64 XDR**), `memo` (already set as `MEMO_TEXT`, **must not change**), `settlementAmount`, `settlementAmountBaseUnits`, `tokenAddress`, `expiresAt`. A transaction that lands after `expiresAt` fails with `tx_too_late`. | payments/place-order |
+| Verify | `POST /orders/{id}/verify {transactionHash}` answers **HTTP 200 even when verification fails**: branch on `data.status`. `0` pending means resubmit the same hash; `1` verified; `2` failed (`reasonCode`, e.g. `ORDER_EXPIRED`). | payments/verify-order |
+| Status | `0` pending, `1` awaiting_deposit, `2` payment_received, `3` queued, `4` processing, then the terminal states `10` completed, `20` failed, `21` cancelled, `22` expired; `99` unknown | payments/order-status |
+| Webhooks | `order.status.updated` and `user.status.updated`. The signature is `X-Gaian-Signature: sha256=<hex HMAC(secret, "{timestamp}.{raw body}")>`. Gaian also sends `X-Gaian-Delivery`, which we dedupe on, and retries at 1 min, 5 min, 30 min, 2 h and 24 h. | guides/webhooks |
+| Users | `POST /api/v2/users` returns `userId`. `POST /users/{id}/kyc-url {callbackUrl?}` returns a hosted KYC `url`. `GET /users/{id}/markets` gives each market's status: APPROVED, PENDING, NOT_STARTED or REJECTED. | users/register, kyc/generate-link, guides/kyc-status |
+| Limits | `GET /api/v2/limits/user?userId&country` returns `canTransact`, `maxNextTransactionUsd` and `dailyRemainingUsd`. It creates nothing. | payments/user-limits |
+
+**Not documented, so each is a [VERIFY]:**
+- the Stellar `depositAddress`;
+- whether the sandbox serves `chainId 148`;
+- sandbox test users;
+- how much clock drift the signature timestamp tolerates;
+- what happens to a payment that fails after it was sent (refunds);
+- minimum and maximum amounts;
+- Indonesia and QRIS;
+- the response's `status: 0` example label, which contradicts the status
+  table. We follow the table.
+
+## 3. Phase 0: the go/no-go probe (needs the owner, about 0.5 day)
+
+Nothing in phases 1–6 starts until this answers.
+
+1. **The owner** signs up at Gaian and creates a **sandbox** API key and
+   secret in the Client Admin portal.
+   - They go in `web/.env.local` only: `GAIAN_API_URL`, `GAIAN_API_KEY`,
+     `GAIAN_API_SECRET` (and later `GAIAN_WEBHOOK_SECRET`).
+   - Never paste them into chat or commit them.
+2. `web/scripts/gaian-probe.mjs` (no dependencies, like
+   `reflector-probe.mjs`):
+   - signs a `GET /api/v2/limits/user` and a `POST /api/v2/users`, which
+     proves that the signature is right;
+   - asks for a quote with the sandbox VietQR, `chainId: 148`,
+     `settlementCurrency: "USDC"` and a testnet `fromAddress`;
+   - prints what came back, with no secrets.
+3. Write the answers into §2:
+   - Does the sandbox take 148?
+   - What `depositAddress` does a sandbox order return?
+   - Which USDC issuer does it expect (Circle's testnet issuer, or another)?
+   - Does a sandbox user need KYC, and can a test user pass it?
+
+**If the sandbox does not serve Stellar:**
+- Stop.
+- Keep `GAIAN_MODE=simulated` and keep the probe.
+- Write one honest README paragraph: the live path is specified here, and
+  the sandbox has no Stellar route yet.
+
+That is still a better answer than a half-built integration.
+
+## 4. Design
+
+### 4.1 Money and the books
+
+USDC sits in the contract, in the owner's pots, so paying Gaian is **two
+signatures**:
+
+1. **Withdraw** `Payable → own wallet`, through the existing
+   `prepareWithdraw`/`completeWithdraw`. This is already posted as
+   `withdraw:stellar:<hash>`, and the owner's own wallet is a known
+   destination, so no Guardian `ask` is needed. This step is skipped when
+   the wallet already holds enough USDC.
+2. **Pay Gaian**, by signing Gaian's own `encodedTransaction` from the
+   wallet.
+
+The ledger is **not** posted for step 2. The money left the books in step 1,
+and from then on it is the owner's wallet paying a third party, exactly like
+a Swap. The record is the `gaian_orders` row plus the audit log, so
+`trialBalance()` and the chain-vs-books reconciliation stay untouched.
+
+We do not send the contract's `withdraw` straight to Gaian's deposit address.
+Gaian matches a payment by the `MEMO_TEXT` of a payment it built itself, and
+whether it recognises a Soroban `withdraw` carrying that memo is unknown. We
+use their transaction rather than guess.
+
+### 4.2 The check before anyone signs (pure, the guard)
+
+`features/gaian/checkOrder.ts` is pure, like `readSignedTrade` in Swap. It
+decodes `encodedTransaction` and refuses anything other than this shape:
+
+- the transaction source is the owner's activated wallet, and the quote was
+  made with that `fromAddress`;
+- it carries exactly one operation:
+  - `payment` of USDC (`tokenAddress` = our configured USDC
+    `code:issuer`), for exactly `settlementAmountBaseUnits`, to exactly
+    `depositAddress`; or
+  - when `sourceAsset: "XLM"`, a path payment whose destination asset and
+    amount are those same values, and whose `sendMax` is no more than the
+    quote plus 1%;
+- the memo is `MEMO_TEXT`, equal to the order's `memo`;
+- the time bounds end at or before `expiresAt`, and the fee is no more than
+  a small cap;
+- it is not a fee bump, and no operation has a source of its own.
+
+**The same check runs again on the signed transaction in
+`completeGaianOrder`**, before it is submitted, because a wallet signs what
+it signs. One sentence per failure. `test/gaianCheck.test.ts` builds each bad
+variant with the SDK and asserts that it is refused.
+
+`depositAddress` comes from Gaian, so we cannot "know" it the way the
+Guardian knows a paid-before address. What we can hold is that it is the
+**same** address on every Stellar order: "all Stellar orders pay into one
+shared deposit address".
+- Phase 0 records it.
+- It is configured as `GAIAN_STELLAR_DEPOSIT` (optional).
+- When set, an order naming any other address is refused.
+
+### 4.3 Data (migration 0021)
+
+```
+gaian_users   owner (pk, fk) · gaian_user_id · kyc_status · markets jsonb · updated_at
+gaian_orders  id · owner · gaian_order_id (unique) · quote jsonb (fiat, rate, fees, beneficiary)
+              · settlement_units numeric(20,0) · deposit_address · memo · expires_at
+              · status int · status_label · tx_hash (unique, nullable) · reason
+              · created_at · updated_at
+```
+
+Two rules:
+- Money is stored in base units, as strings.
+- Gaian's `status` is stored as the integer it sent, with a pure
+  `features/gaian/status.ts` that maps it to `terminal`, `ok` and a
+  sentence. An unknown code is kept and shown, never coerced.
+
+The `payouts` row with `rail: "gaian"` stays for the simulated mode only.
+The live path does not pretend to be a payout, because no money left the
+contract in that step.
+
+### 4.4 Server (`server/modules/gaian/`)
+
+Gaian is its own module now, not a corner of `stellar/`.
+
+- **`gaian.client.ts`** is the only file that talks to Gaian:
+  - `sign()` and `request()`;
+  - canonical JSON;
+  - base64url **with** padding;
+  - a timeout, and errors mapped to `GaianError` with Gaian's message;
+  - no retries on a POST, because placing an order twice is two orders.
+- **`gaian.service.ts`**:
+  - `ensureUser(owner)` creates the Gaian user once and stores its id
+    (`SELECT … FOR UPDATE`, so two tabs cannot make two users);
+  - `kycLink(owner)` returns the hosted url, with `callbackUrl` set to
+    `/settings?gaian=done`;
+  - `markets(owner)` reads the markets and caches them on `gaian_users`;
+  - `parseQr(owner, qr)` shows the beneficiary before any money is
+    mentioned;
+  - `quote(owner, {qr, amount})` calls the limits pre-flight first, so a
+    "you can send at most $X today" refusal comes before the quote;
+  - `placeOrder(owner, quoteId)` runs the check in §4.2 and stores the row;
+  - `completeOrder(owner, orderId, signedXdr)` checks again, then
+    `submit`s, then `verify`s. A `0 pending` verify is retried with the
+    **same** hash (up to N times, with backoff);
+  - `refresh(orderId)` handles `GET /orders/{id}`.
+- **`gaian.router.ts`** maps domain errors to sentences (the `speak` pattern).
+- **Webhook**: `app/api/gaian/webhook/route.ts`.
+  - Verify `sha256=` over the **raw** body, with a constant-time compare.
+  - Reject a timestamp more than 5 minutes old.
+  - Dedupe on `X-Gaian-Delivery`, via a unique key in `audit_log` or a
+    small table.
+  - Then update the row and answer 2xx.
+- **Fallback poll**: `/api/cron/outbox` refreshes non-terminal orders older
+  than two minutes, so a lost webhook cannot leave an order "processing"
+  forever.
+- **Notifications**: tell the owner once, on reaching `10` (completed) or
+  20/21/22 (failed, cancelled, expired).
+
+`GAIAN_MODE` gains its real meaning:
+- `live` needs all three keys;
+- `simulated` keeps today's behaviour;
+- `env.server.ts` refuses `live` without the keys.
+
+### 4.5 Screen
+
+The **Off-ramp** card in `StellarPanel` becomes "Pay a QR code". Its states,
+in order:
+
+1. **Not set up.** "Verify your identity with Gaian" opens the hosted KYC
+   link. Afterwards it shows each market's status from Gaian, in words.
+2. **Paste or scan a QR.** Show the beneficiary name and bank from
+   `parseQr`. If the QR carries no amount, ask for one in that currency.
+3. **Quote.**
+   - Show "You pay X USDC", "they receive Y VND", the rate, each fee
+     line, and a countdown from `expiresAt` (120 s).
+   - Show the Reflector rate beside Gaian's when the currency is one
+     `FX_CURRENCIES` covers.
+   - The figures are Gaian's, labelled as Gaian's.
+4. **Confirm.** If the wallet holds less USDC than the settlement amount,
+   step 1 (withdraw) runs first, with its own wallet prompt, and then the
+   order is placed. The quote is fetched *after* the withdrawal, so the 120
+   seconds are not spent waiting for the first signature.
+5. **Track.** Show the status ladder from `status.ts`, the Stellar
+   transaction link, and the terminal outcome. An expired quote or order
+   says to start again.
+
+The order list sits under it, and the CSV export gains the Gaian rows.
+
+## 5. Phases and estimates
+
+| # | Work | Estimate | Done when |
+|---|---|---|---|
+| 0 | Probe (§3) | 0.5 d | §2 has the sandbox answers; go or no-go |
+| 1 | `gaian.client.ts` + `features/gaian/{checkOrder,status}.ts` + tests | 0.5 d | signature unit-tested (against a probe-verified request), every bad XDR refused |
+| 2 | Migration 0021, users + KYC link + markets | 0.5 d | a sandbox user reaches its markets list from the dashboard |
+| 3 | Parse → quote → order → sign → submit → verify | 1 d | one sandbox order reaches `verified` with a testnet transaction hash |
+| 4 | Webhook + poll + notifications | 0.5 d | a status change arrives both ways; replay and stale timestamp refused |
+| 5 | Screen (§4.5) | 0.5–1 d | the whole flow at 390 px and desktop, a11y checked |
+| 6 | Docs, `test/gaianLive.test.ts` (`GAIAN_LIVE=1`), README, CLAUDE.md, HACKATHON §3.7 | 0.5 d | everything below ticked |
+
+That is about **4 days** after a "go" from phase 0. Build Your Bridge closes
+on 2026-12-20, and the deploy comes first (HACKATHON.md), so the cut order
+if time runs short is:
+
+- **5 → minimal**: the quote card and the order status, without the
+  Reflector comparison.
+- **4 → poll only**, with no webhook.
+
+Phases 1–3 are the integration. Without them there is nothing to claim.
+
+## 6. Tests
+
+- `gaianSign.test.ts`:
+  - canonical JSON sorts the top-level keys;
+  - padding is kept;
+  - the same body bytes are signed and sent;
+  - one vector recorded from a request the sandbox accepted in phase 0.
+- `gaianCheck.test.ts`: for every variant in §4.2, a real XDR built with the
+  SDK is refused with its sentence, and the good one passes.
+- `gaianStatus.test.ts`: every documented code, an unknown code, and the
+  terminal set.
+- `gaianWebhook.test.ts`:
+  - a good signature passes;
+  - a bad signature, a stale timestamp and a replayed delivery id are
+    refused;
+  - the raw body, not re-serialised JSON, is what is verified.
+- `gaianService.test.ts` (pgTestDb, with `fetch` stubbed at the client):
+  - `ensureUser` is idempotent;
+  - a `verify` that answers `0` is retried with the same hash;
+  - HTTP 200 with `status: 2` is a failure;
+  - the ledger is untouched (trial balance 0, no new `ledger_txns`).
+- `gaianLive.test.ts` (opt-in, `GAIAN_LIVE=1`): the sandbox round trip with
+  a throwaway testnet key, the same way `savingsLive` and `swapLive` work.
+
+## 7. Risks, stated plainly
+
+- **The sandbox may not serve Stellar.** Phase 0 exists for this.
+- **KYC is real.** A judge cannot complete it in a minute, so the demo needs
+  a pre-verified sandbox user, and the video shows the KYC step, not a
+  bypass of it.
+- **Gaian holds the money between the deposit and the payout.** Claus can
+  show the order's status but cannot reverse it, and refunds are not
+  documented. The screen says this before the second signature.
+- **Gaian's rate is not ours.** It is shown as Gaian's, with fees itemised.
+  Claus adds no fee, and `tenantFeeUsd` is shown as whatever Gaian returns.
+- **Indonesia** is not promised until the API reports it APPROVED for a
+  user.
+
+## 8. Checklist
+
+- [ ] Sandbox key in `.env.local` (owner)
+- [ ] Phase 0 probe; answers written into §2
+- [ ] Client + pure checks + tests
+- [ ] Migration 0021, users and KYC
+- [ ] Order flow, one sandbox order `verified`, tx hash recorded here
+- [ ] Webhook + poll
+- [ ] Screen at 390 px and desktop
+- [ ] README: Gaian moves from "simulated" to "live on sandbox" (or the
+      honest reason why not); `HACKATHON.md` §3.7 and `CLAUDE.md` updated
