@@ -75,6 +75,7 @@ export const config = {
     "/requests/:path*",
     "/agents/:path*",
     "/savings/:path*",
+    "/markets/:path*",
     "/developers/:path*",
     "/settings/:path*",
   ],

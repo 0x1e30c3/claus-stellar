@@ -4,6 +4,7 @@ import {
   DEVELOPERS_PATH,
   INVOICES_PATH,
   LINKS_PATH,
+  MARKETS_PATH,
   REQUESTS_PATH,
   SAVINGS_PATH,
   SETTINGS_PATH,
@@ -57,7 +58,8 @@ const NAV: Record<AccountType, readonly string[]> = {
   // What a freelancer had is personal now: one person paid by friends and
   // by clients is one kind of account, not two. The shop is not: a page of
   // items with stock is a business's, and a person selling one thing has a
-  // payment link for it. It stays one click away under Other tools.
+  // payment link for it. It stays one click away under Other tools, and a
+  // person gets Markets in its place: what their money is worth elsewhere.
   personal: [
     DASHBOARD_PATH,
     AGENTS_PATH,
@@ -66,6 +68,7 @@ const NAV: Record<AccountType, readonly string[]> = {
     INVOICES_PATH,
     TRANSACTIONS_PATH,
     SAVINGS_PATH,
+    MARKETS_PATH,
     SETTINGS_PATH,
   ],
   business: [

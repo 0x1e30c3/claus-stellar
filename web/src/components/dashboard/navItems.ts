@@ -1,4 +1,5 @@
 import {
+  ChartCandlestick,
   Code2,
   FileText,
   Inbox,
@@ -16,6 +17,7 @@ import {
   DEVELOPERS_PATH,
   INVOICES_PATH,
   LINKS_PATH,
+  MARKETS_PATH,
   REQUESTS_PATH,
   SAVINGS_PATH,
   SETTINGS_PATH,
@@ -75,6 +77,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: PiggyBank,
   },
   {
+    href: MARKETS_PATH,
+    label: "Markets",
+    description: "Currency rates from Reflector and prices on the Stellar DEX.",
+    icon: ChartCandlestick,
+  },
+  {
     href: STOREFRONT_PATH,
     label: "Shop",
     description: "A page of things people can pay for, at your own address.",
@@ -109,7 +117,7 @@ export type NavGroup = { label: string; items: NavItem[] };
 const GROUPS: readonly { label: string; hrefs: readonly string[] }[] = [
   {
     label: "Money",
-    hrefs: [DASHBOARD_PATH, SAVINGS_PATH, TRANSACTIONS_PATH],
+    hrefs: [DASHBOARD_PATH, SAVINGS_PATH, MARKETS_PATH, TRANSACTIONS_PATH],
   },
   {
     label: "Get paid",

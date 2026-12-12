@@ -27,6 +27,7 @@ import {
   localInvoiceInput,
 } from "./fx.service";
 import { offRampQuote, offRamps, simulateOffRamp } from "./gaian.service";
+import { marketWatch } from "./markets.service";
 import {
   completeFaucet,
   completeGrow,
@@ -331,6 +332,9 @@ export const stellarRouter = createTRPCRouter({
         }),
       ),
     ),
+
+  /** Market watch: Reflector's currencies and the order book's assets. */
+  markets: protectedProcedure.query(() => marketWatch()),
 
   /** Reflector's current price for one unit of a local currency, in USD. */
   fxRate: protectedProcedure

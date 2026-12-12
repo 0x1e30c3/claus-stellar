@@ -10,6 +10,7 @@ export const STOREFRONT_PATH = "/storefront";
 export const REQUESTS_PATH = "/requests";
 export const AGENTS_PATH = "/agents";
 export const SAVINGS_PATH = "/savings";
+export const MARKETS_PATH = "/markets";
 export const SIGN_IN_PATH = "/";
 export const REFRESH_PATH = "/refresh";
 
@@ -24,6 +25,7 @@ export const DASHBOARD_PATHS = [
   REQUESTS_PATH,
   AGENTS_PATH,
   SAVINGS_PATH,
+  MARKETS_PATH,
 ] as const;
 const authOnlyPublicRoutes = [SIGN_IN_PATH] as const;
 

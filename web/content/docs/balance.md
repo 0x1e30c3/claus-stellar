@@ -54,3 +54,16 @@ Settle :: The contract's event marks the release paid, with its hash
 
 A shop item can be sold through **Trustless Work** escrow: the money is held
 until the order is released, and the books show it funded and then released.
+
+## Markets
+
+**Markets** lists what your money is worth elsewhere, from sources you can
+follow: currency rates from **Reflector**'s on-chain oracle (the same feed
+invoices in those currencies are priced with), and what 100 USDC buys on the
+**Stellar DEX** right now, for XLM and the Treasury bond. A row whose source
+does not answer says why instead of showing a number.
+
+> [!WARNING]
+> On testnet, the order book is a playground anyone can move. Its prices
+> are not what these assets trade for with real money.
+
