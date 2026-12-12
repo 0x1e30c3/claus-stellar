@@ -69,6 +69,76 @@ The screen copy follows from this:
 | Users | `POST /api/v2/users` returns `userId`. `POST /users/{id}/kyc-url {callbackUrl?}` returns a hosted KYC `url`. `GET /users/{id}/markets` gives each market's status: APPROVED, PENDING, NOT_STARTED or REJECTED. | users/register, kyc/generate-link, guides/kyc-status |
 | Limits | `GET /api/v2/limits/user?userId&country` returns `canTransact`, `maxNextTransactionUsd` and `dailyRemainingUsd`. It creates nothing. | payments/user-limits |
 
+### 2.1 What reading the whole of it settled (2026-12-12)
+
+The whole docs set was read: guides, every API reference page, both SDKs,
+self-serve, legal, and the OpenAPI specs `openapi-{payments,user,webhook}-v2.json`.
+
+- **Two products, and only one speaks Stellar.**
+  - **QR payments** take `chainId 148`.
+  - **Cards** list Ethereum, BSC, Solana, Polygon and Base. In sandbox,
+    cards take only USDC on Ethereum Sepolia, so they are **out of scope**.
+- **We do not need Create Wallet.** Its `chain` field is free text with no
+  Stellar example. `fromAddress` on the quote "replaces the wallet linked to
+  the user" and is documented for Stellar `G…`. We send that instead.
+- **Prefund exists and is not for us.** It settles from the tenant's own
+  balance, so Claus would be the one paying Gaian. We use the on-chain flow,
+  where the owner's wallet pays.
+- **The quote is kept until verify consumes it.** That is Place Order's own
+  wording. The 120 s is the window for *placing*. The transaction's own
+  time bound (`expiresAt` on the order) is the window for *paying*.
+- **Two error shapes.**
+  - Payment endpoints answer `{success:false, error:{code, message, details}}`.
+  - User, KYC and wallet endpoints answer a flat `{message}`.
+  - The gateway answers `{message}` on 401/403/429.
+  - `gaian.client.ts` normalises all three. Codes worth their own sentence:
+    `USER_NOT_ELIGIBLE`, `ERR_KYC_REQUIRED`, `CONFLICT` (quote used or
+    expired), `ERR_DAILY_LIMIT_EXCEEDED`, `ERR_SPEND_LIMIT_EXCEEDED`,
+    `ERR_TENANT_NON_KYB_LIMIT_EXCEEDED`, `ERR_USER_RATE_LIMIT_EXCEEDED`,
+    `ERR_AMOUNT_BELOW_MIN`/`ABOVE_MAX`, `DESTINATION_NOT_AVAILABLE`,
+    `PROVIDER_UNAVAILABLE` and `RATE_UNAVAILABLE`.
+- **Limits that will be met in a demo.**
+  - A non-KYB tenant has a lifetime spend cap of **USD 4,000**.
+  - Velocity limits allow N orders per window; the example is 4 per 60 s.
+  - The limits pre-flight reports both, and `canTransact` already folds
+    them together.
+- **Market gating is two calls, not one.**
+  - Pay only when `markets[country].status === "APPROVED"`.
+  - `GET /users/{id}/markets/requirements` lists the KYC fields still
+    missing per market.
+  - `NOT_STARTED` together with `action: contact_support` means Gaian has
+    not provisioned that market for the user. The user cannot fix it, and
+    the screen must say so rather than send them to KYC again.
+- **Parse QR needs no identity in Vietnam or the Philippines.** It returns
+  the full details there. In Indonesia it returns **no recipient name**
+  without an identity. So step 2 of the screen works before KYC for a
+  VietQR.
+- **Exchange rates are indicative only.**
+  - `GET /api/v2/exchange-rate` is read-only, with a 30 s cache.
+  - It lists the live corridors as **VN, PH, BR, AR, PE, BO**: no ID, and a
+    BO that `supported-countries` does not have. The docs call the
+    endpoint's answer authoritative, so the screen renders what it returns.
+  - It is for display only. The quote is the only binding number.
+- **Webhooks need an `https://` URL**, so they wait for a deployed build.
+  Locally, polling is the only path, and the plan already treats the
+  webhook as the part to cut.
+- **Refunds are not a crypto flow.** The refund policy covers *fees*
+  (duplicates, outages, regulatory reversals), by email, within 30 days.
+  Nothing documents what happens to USDC sent for an order whose settlement
+  then fails. The screen says this before the payment is signed.
+- **There is an official Node SDK** (`@gaian-network/sdk`). We still write
+  our own client:
+  - its chain constants stop at Solana;
+  - the signing recipe is 15 lines;
+  - the rest of this repo calls outside services through one small file
+    each.
+  
+  `scripts/gaian-probe.mjs` already implements the recipe, without
+  dependencies.
+- **Two sandbox gaps remain.** No sandbox test users are documented, and
+  whether hosted KYC (Didit) can pass in sandbox is not stated. Phase 0 has
+  to find out, because a quote is impossible without an approved user.
+
 **Not documented, so each is a [VERIFY]:**
 - the Stellar `depositAddress`;
 - whether the sandbox serves `chainId 148`;
