@@ -91,3 +91,35 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Settings,
   },
 ];
+
+export type NavGroup = { label: string; items: NavItem[] };
+
+// What people come to do, in the sidebar's order. The account type still
+// decides which items exist and their order inside a group; this only
+// decides which heading each sits under.
+const GROUPS: readonly { label: string; hrefs: readonly string[] }[] = [
+  { label: "Money", hrefs: [DASHBOARD_PATH, TRANSACTIONS_PATH] },
+  {
+    label: "Get paid",
+    hrefs: [LINKS_PATH, INVOICES_PATH, STOREFRONT_PATH, REQUESTS_PATH],
+  },
+  { label: "Agents", hrefs: [AGENTS_PATH] },
+  { label: "Build", hrefs: [DEVELOPERS_PATH] },
+];
+
+/**
+ * The shown items under their headings. Settings is left out (the sidebar
+ * pins it to the bottom), an empty group is dropped, and an item no group
+ * names lands under "More" rather than disappearing.
+ */
+export function groupNav(items: readonly NavItem[]): NavGroup[] {
+  const shown = items.filter((i) => i.href !== SETTINGS_PATH);
+  const groups = GROUPS.map((g) => ({
+    label: g.label,
+    items: shown.filter((i) => g.hrefs.includes(i.href)),
+  }));
+  const named = new Set(GROUPS.flatMap((g) => g.hrefs));
+  const rest = shown.filter((i) => !named.has(i.href));
+  if (rest.length) groups.push({ label: "More", items: rest });
+  return groups.filter((g) => g.items.length > 0);
+}

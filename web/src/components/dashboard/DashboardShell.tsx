@@ -1,10 +1,10 @@
 "use client";
 
-import { LogOut, Moon, Sun } from "lucide-react";
+import { BookOpen, LogOut, Moon, PanelLeft, Sun } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { isDemoOwner } from "@/lib/demo";
 import { navFor } from "../../features/account/accountType";
 import { SETTINGS_PATH } from "../../lib/auth-routes";
@@ -21,7 +21,7 @@ import {
 } from "../ui/dropdown-menu";
 import { useDashboardMode } from "./DashboardBackground";
 import { DemoBanner } from "./DemoBanner";
-import { NAV_ITEMS, type NavItem } from "./navItems";
+import { groupNav, NAV_ITEMS, type NavItem } from "./navItems";
 import { dashFocus, dashIconButton } from "./styles";
 
 function isActive(pathname: string, href: string) {
@@ -108,32 +108,7 @@ function DashboardNavLayout({
     <div className="relative flex min-h-svh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <DemoBanner />
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[5.5rem] shrink-0 lg:block">
-          <div className="sticky top-14 ml-4 flex h-[calc(100svh-4.5rem)] w-14 flex-col items-center rounded-(--dash-radius) border border-(--dash-line-solid) bg-(--dash-surface) py-4">
-            <Link
-              href="/"
-              aria-label="Claus home"
-              className={cn("rounded-(--dash-radius-sm) p-1", dashFocus)}
-            >
-              <LogoMark />
-            </Link>
-            <nav
-              aria-label="Dashboard"
-              className="flex w-full flex-1 flex-col items-center"
-            >
-              <ul className="my-auto grid gap-2">
-                {mainItems.map((item) => (
-                  <RailLink key={item.href} item={item} pathname={pathname} />
-                ))}
-              </ul>
-              <ul className="grid gap-2">
-                {footerItems.map((item) => (
-                  <RailLink key={item.href} item={item} pathname={pathname} />
-                ))}
-              </ul>
-            </nav>
-          </div>
-        </aside>
+        <Sidebar pathname={pathname} items={mainItems} footer={footerItems} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-16 items-center justify-between gap-4 px-(--dashboard-gutter) lg:pr-10 lg:pl-6">
@@ -175,53 +150,227 @@ function DashboardNavLayout({
   );
 }
 
-function RailLink({
+// The panel eases like a drawer, and remembers whether it was folded.
+const PANEL_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const FOLDED_KEY = "claus:sidebar-folded";
+
+/** Labels leave at once and arrive late, so text never outlives the panel. */
+function labelClass(folded: boolean) {
+  return cn(
+    "whitespace-nowrap transition-[opacity,translate] duration-[180ms] ease-out motion-reduce:transition-none",
+    folded
+      ? "pointer-events-none w-0 -translate-x-1 overflow-hidden opacity-0"
+      : "translate-x-0 opacity-100 delay-[90ms]",
+  );
+}
+
+const ITEM = cn(
+  "flex h-10 w-full items-center gap-3 rounded-(--dash-radius-sm) px-3 text-sm transition-colors",
+  dashFocus,
+);
+const ITEM_IDLE =
+  "text-(--dash-ash) hover:bg-(--dash-tint) hover:text-(--dash-fg)";
+const ITEM_ACTIVE = "bg-(--dash-fg) font-medium text-(--dash-surface)";
+
+function Sidebar({
+  pathname,
+  items,
+  footer,
+}: {
+  pathname: string;
+  items: readonly NavItem[];
+  footer: readonly NavItem[];
+}) {
+  const { username, disconnect } = useSession();
+  // Open on first paint, then whatever was chosen last: reading storage
+  // during render would differ between the server and the browser.
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    setFolded(window.localStorage.getItem(FOLDED_KEY) === "1");
+  }, []);
+  const toggle = () =>
+    setFolded((was) => {
+      window.localStorage.setItem(FOLDED_KEY, was ? "0" : "1");
+      return !was;
+    });
+  const label = labelClass(folded);
+  const demo = Boolean(username && isDemoOwner(username));
+
+  return (
+    <aside
+      className="hidden shrink-0 transition-[width] motion-reduce:transition-none lg:block"
+      style={{
+        width: folded ? "5.5rem" : "18rem",
+        transitionDuration: "300ms",
+        transitionTimingFunction: PANEL_EASE,
+      }}
+    >
+      <div
+        className="sticky top-4 ml-4 flex h-[calc(100svh-2rem)] flex-col overflow-hidden border border-(--dash-line-solid) bg-(--dash-surface) shadow-[0_10px_30px_-12px_rgb(32_38_26/0.18)] transition-[width] motion-reduce:transition-none"
+        style={{
+          width: folded ? "4.5rem" : "17rem",
+          transitionDuration: "300ms",
+          transitionTimingFunction: PANEL_EASE,
+        }}
+      >
+        <div
+          className={cn(
+            "flex h-16 shrink-0 items-center",
+            folded ? "justify-center" : "justify-between pr-3 pl-4",
+          )}
+        >
+          <Link
+            href="/"
+            aria-label="Claus home"
+            className={cn(
+              "flex items-center gap-2.5 rounded-(--dash-radius-sm) p-1",
+              dashFocus,
+              folded && "hidden",
+            )}
+          >
+            <LogoMark />
+            <span
+              className={cn("text-base font-semibold tracking-tight", label)}
+            >
+              Claus
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={folded ? "Expand the sidebar" : "Collapse the sidebar"}
+            aria-expanded={!folded}
+            title={folded ? "Expand" : "Collapse"}
+            className={cn(
+              "flex size-9 items-center justify-center rounded-(--dash-radius-sm) text-(--dash-ash) transition-colors hover:bg-(--dash-tint) hover:text-(--dash-fg)",
+              dashFocus,
+            )}
+          >
+            <PanelLeft
+              className="size-[1.125rem]"
+              strokeWidth={1.6}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+
+        {/* One scroll for the whole panel: on a short screen every group
+            stays reachable instead of the footer squeezing them. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 pb-3 [scrollbar-width:none]">
+          <nav aria-label="Dashboard" className="shrink-0">
+            {groupNav(items).map((group) => (
+              <div
+                key={group.label}
+                className={folded ? "pt-2 first:pt-1" : "pt-4 first:pt-1"}
+              >
+                {/* Folded, a heading has no room: a hairline keeps the
+                    groups apart instead of leaving uneven gaps. */}
+                {folded ? (
+                  <div
+                    className="mx-3 mb-2 border-t border-(--dash-line)"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <p className="px-3 pb-1.5 text-[11px] font-medium tracking-[0.12em] text-(--dash-ash) uppercase">
+                    {group.label}
+                  </p>
+                )}
+                <ul className="grid gap-0.5">
+                  {group.items.map((item) => (
+                    <SideLink
+                      key={item.href}
+                      item={item}
+                      pathname={pathname}
+                      folded={folded}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <div className="mt-auto shrink-0 border-t border-(--dash-line) pt-3">
+            <ul className="grid gap-0.5">
+              {footer.map((item) => (
+                <SideLink
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  folded={folded}
+                />
+              ))}
+              <SideLink
+                item={{
+                  href: "/docs",
+                  label: "Docs",
+                  description: "",
+                  icon: BookOpen,
+                }}
+                pathname={pathname}
+                folded={folded}
+              />
+              <li>
+                <button
+                  type="button"
+                  onClick={disconnect}
+                  title={
+                    folded ? (demo ? "Leave the demo" : "Sign out") : undefined
+                  }
+                  className={cn(
+                    ITEM,
+                    folded && "justify-center gap-0 px-0",
+                    ITEM_IDLE,
+                  )}
+                >
+                  <LogOut
+                    className="size-[1.125rem] shrink-0"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                  <span className={label}>
+                    {demo ? "Leave the demo" : "Sign out"}
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function SideLink({
   item: { href, label, icon: Icon },
   pathname,
-  badge,
+  folded,
 }: {
   item: NavItem;
   pathname: string;
-  badge?: number;
+  folded: boolean;
 }) {
   const active = isActive(pathname, href);
-  const showBadge = typeof badge === "number" && badge > 0;
   return (
     <li>
       <Link
         href={href}
         aria-current={active ? "page" : undefined}
+        // Folded, the word is invisible: the tooltip and the accessible
+        // name still carry it.
+        title={folded ? label : undefined}
+        aria-label={folded ? label : undefined}
         className={cn(
-          "group relative flex size-10 items-center justify-center rounded-full transition-colors",
-          dashFocus,
-          active
-            ? "bg-(--dash-fg) text-(--dash-surface)"
-            : "text-(--dash-ash) hover:bg-(--dash-tint) hover:text-(--dash-fg)",
+          ITEM,
+          folded && "justify-center gap-0 px-0",
+          active ? ITEM_ACTIVE : ITEM_IDLE,
         )}
       >
         <Icon
-          className="size-[1.125rem]"
+          className="size-[1.125rem] shrink-0"
           strokeWidth={1.6}
           aria-hidden="true"
         />
-        {showBadge ? (
-          <span
-            className={cn(
-              "absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none tabular-nums",
-              active
-                ? "bg-(--dash-surface) text-(--dash-fg) ring-2 ring-(--dash-fg)"
-                : "bg-(--dash-fg) text-(--dash-surface) ring-2 ring-(--dash-surface)",
-            )}
-            aria-hidden="true"
-          >
-            {badge > 99 ? "99+" : badge}
-          </span>
-        ) : null}
-        <span className="pointer-events-none absolute left-full z-50 ml-4 rounded-(--dash-radius-sm) bg-(--dash-fg) px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-(--dash-surface) uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          {label}
-          {showBadge ? ` (${badge})` : null}
-        </span>
-        {showBadge ? <span className="sr-only"> ({badge} pending)</span> : null}
+        <span className={labelClass(folded)}>{label}</span>
       </Link>
     </li>
   );
