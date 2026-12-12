@@ -36,6 +36,7 @@ export const SECTION = {
   features: "features",
   balance: "balance",
   grow: "grow",
+  app: "app",
   how: "how",
   table: "table",
   faq: "faq",

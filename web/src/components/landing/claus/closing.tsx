@@ -53,6 +53,11 @@ const FAQS: { question: string; answer: string }[] = [
       "Nothing happens twice. The browser and the watcher both report a payment, and the books record it under its own transaction, so the second report finds it already there.",
   },
   {
+    question: "Is there an app?",
+    answer:
+      "Yes, and you install it from the browser rather than a store: on Android tap Install Claus on your Overview, on an iPhone use Share then Add to Home Screen. It opens full screen and keeps nothing of your account on the phone, so offline it tells you so instead of showing an old balance.",
+  },
+  {
     question: "Can it pay out to my bank?",
     answer:
       "Not for real yet. A release goes to a Stellar address in USDC, signed by your own wallet. The bank cash-out is shown with a live rate and marked as simulated everywhere it appears.",

@@ -4,6 +4,7 @@ import { Closing } from "./closing";
 import { Features } from "./features";
 import { Hero, Nav } from "./hero";
 import { Balance, Grow } from "./money";
+import { Pocket } from "./phone";
 import { ChatDemo, Reach, Split } from "./sections";
 import { Insights, Table } from "./table";
 import { UseCases } from "./usecases";
@@ -28,6 +29,7 @@ export function Landing() {
         <Features />
         <Balance />
         <Grow />
+        <Pocket />
         <Insights />
         <Table />
         <UseCases />

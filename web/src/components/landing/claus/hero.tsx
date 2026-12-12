@@ -19,6 +19,7 @@ const NAV: { label: string; target: string }[] = [
   { label: "Why Claus", target: SECTION.features },
   { label: "Your balance", target: SECTION.balance },
   { label: "Grow", target: SECTION.grow },
+  { label: "App", target: SECTION.app },
   { label: "How it works", target: SECTION.how },
   { label: "The table", target: SECTION.table },
   { label: "FAQ", target: SECTION.faq },
@@ -273,14 +274,14 @@ export function Nav() {
         aria-label="Close menu"
         tabIndex={menuOpen ? 0 : -1}
         className={cn(
-          "fixed inset-0 z-[54] bg-black/60 backdrop-blur-sm transition-opacity duration-300 md:hidden",
+          "fixed inset-0 z-[54] bg-black/60 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
           menuOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={() => setMenuOpen(false)}
       />
       <div
         className={cn(
-          "fixed inset-x-0 top-0 z-[55] bg-[#0A0B11]/[0.98] px-5 pt-20 pb-8 transition-transform duration-500 md:hidden",
+          "fixed inset-x-0 top-0 z-[55] bg-[#0A0B11]/[0.98] px-5 pt-20 pb-8 transition-transform duration-500 lg:hidden",
           menuOpen ? "translate-y-0" : "-translate-y-full",
         )}
         style={{ transitionTimingFunction: STAGGER_EASE }}
@@ -338,7 +339,10 @@ export function Nav() {
 
         <nav
           aria-label="Sections"
-          className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center md:flex"
+          // Eight links fit on one line from lg; below that the menu holds them,
+          // because an absolutely centred nav is only half the bar wide and
+          // wraps every two-word label onto two lines.
+          className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap lg:flex"
         >
           {NAV.map((item) => (
             <a
@@ -346,7 +350,7 @@ export function Nav() {
               href={`#${item.target}`}
               onClick={go(item.target)}
               className={cn(
-                "rounded-full px-4 py-2 text-sm transition-colors duration-500",
+                "rounded-full px-3 py-2 text-sm transition-colors duration-500 xl:px-4",
                 d
                   ? "text-[#18161B]/70 hover:text-[#18161B]"
                   : "text-white/75 hover:text-white",
@@ -358,7 +362,7 @@ export function Nav() {
           <Link
             href="/docs"
             className={cn(
-              "rounded-full px-4 py-2 text-sm transition-colors duration-500",
+              "rounded-full px-3 py-2 text-sm transition-colors duration-500 xl:px-4",
               d
                 ? "text-[#18161B]/70 hover:text-[#18161B]"
                 : "text-white/75 hover:text-white",
@@ -375,7 +379,7 @@ export function Nav() {
         <button
           type="button"
           className={cn(
-            "relative flex h-10 w-10 items-center justify-center transition-colors duration-500 md:hidden",
+            "relative flex h-10 w-10 items-center justify-center transition-colors duration-500 lg:hidden",
             d ? "text-[#18161B]" : "text-white",
           )}
           onClick={() => setMenuOpen((v) => !v)}
