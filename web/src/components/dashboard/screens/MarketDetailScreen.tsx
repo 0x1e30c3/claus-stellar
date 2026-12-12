@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { PriceChart, usdE7 } from "@/components/dashboard/markets/PriceChart";
+import { SwapPanel } from "@/components/dashboard/markets/SwapPanel";
 import { extent, parseMarketSlug } from "@/features/markets/book";
 import { grouped, printE7 } from "@/features/markets/price";
 import { assetUrl, contractUrl, marketUrl } from "@/features/stellar/explorer";
@@ -13,8 +14,9 @@ import { EmptyState, ErrorNote, Ledger, Panel, Stat } from "./kit";
 
 // One market, read in full. Every figure is a source's own answer: an
 // oracle's history from Reflector, a pair's book, trades and candles from
-// Horizon. It is a reading, not a trading desk: nothing here builds a
-// transaction, and the order book is shown as it is, however thin.
+// Horizon. The order book is shown as it is, however thin. The one thing
+// that writes is the swap on XLM/USDC (SwapPanel), which trades the owner's
+// own wallet through the same prepare → sign → check road as the rail.
 
 type Dex = Extract<MarketDetail, { kind: "dex" }>;
 type Oracle = Extract<MarketDetail, { kind: "oracle" }>;
@@ -295,46 +297,55 @@ function DexDetail({ m }: { m: Dex }) {
             />
           </Ledger>
 
-          <Panel
-            title="Last 24 hours"
-            hint={
-              m.candles.length
-                ? `One candle per hour with trades: hollow closed higher than it opened, filled closed lower. ${m.candles.length} of 24 hours had any.`
-                : "No trades in the last 24 hours."
+          <div
+            className={
+              m.base === "native"
+                ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"
+                : "grid"
             }
           >
-            {m.candles.length ? (
-              <>
-                <PriceChart
-                  mode="candles"
-                  label={`${pair} hourly candles over the last 24 hours`}
-                  points={m.candles.map((c) => ({
-                    t: c.t,
-                    openE7: c.openE7,
-                    highE7: c.highE7,
-                    lowE7: c.lowE7,
-                    closeE7: c.closeE7,
-                    notes: [
-                      `${amount(c.baseUnits, m.code)} in ${c.trades} trade${c.trades === 1 ? "" : "s"}`,
-                    ],
-                  }))}
-                />
-                <Table
-                  head={["Hour", "Open", "High", "Low", "Close", "Volume"]}
-                  rows={[...m.candles]
-                    .reverse()
-                    .map((c) => [
-                      new Date(c.t * 1000).toLocaleString(),
-                      usdE7(c.openE7),
-                      usdE7(c.highE7),
-                      usdE7(c.lowE7),
-                      usdE7(c.closeE7),
-                      amount(c.baseUnits, m.code),
-                    ])}
-                />
-              </>
-            ) : null}
-          </Panel>
+            <Panel
+              title="Last 24 hours"
+              hint={
+                m.candles.length
+                  ? `One candle per hour with trades: hollow closed higher than it opened, filled closed lower. ${m.candles.length} of 24 hours had any.`
+                  : "No trades in the last 24 hours."
+              }
+            >
+              {m.candles.length ? (
+                <>
+                  <PriceChart
+                    mode="candles"
+                    label={`${pair} hourly candles over the last 24 hours`}
+                    points={m.candles.map((c) => ({
+                      t: c.t,
+                      openE7: c.openE7,
+                      highE7: c.highE7,
+                      lowE7: c.lowE7,
+                      closeE7: c.closeE7,
+                      notes: [
+                        `${amount(c.baseUnits, m.code)} in ${c.trades} trade${c.trades === 1 ? "" : "s"}`,
+                      ],
+                    }))}
+                  />
+                  <Table
+                    head={["Hour", "Open", "High", "Low", "Close", "Volume"]}
+                    rows={[...m.candles]
+                      .reverse()
+                      .map((c) => [
+                        new Date(c.t * 1000).toLocaleString(),
+                        usdE7(c.openE7),
+                        usdE7(c.highE7),
+                        usdE7(c.lowE7),
+                        usdE7(c.closeE7),
+                        amount(c.baseUnits, m.code),
+                      ])}
+                  />
+                </>
+              ) : null}
+            </Panel>
+            {m.base === "native" ? <SwapPanel /> : null}
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <OrderBook m={m} />

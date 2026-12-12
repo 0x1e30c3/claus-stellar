@@ -136,7 +136,8 @@ export const rulesHash = (rules: ChainRule[]) =>
     .update(canonical(plainRules(rules)))
     .digest("hex");
 
-async function activation(owner: string) {
+/** The owner's activated wallet, or null: the rail is not on for them yet. */
+export async function activation(owner: string) {
   const [row] = await getDb()
     .select()
     .from(stellarAccounts)

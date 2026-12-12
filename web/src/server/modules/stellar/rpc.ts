@@ -499,12 +499,9 @@ export async function dexQuote(
 ): Promise<{ units: bigint; path: string[] } | null> {
   if (units <= 0n) return { units: 0n, path: [] };
   const c = config();
-  const [code, issuer] = from.split(":");
+  // Lumens are the network's own asset and have no code or issuer.
   const q = new URLSearchParams({
-    source_asset_type:
-      code.length <= 4 ? "credit_alphanum4" : "credit_alphanum12",
-    source_asset_code: code,
-    source_asset_issuer: issuer,
+    ...assetParams("source", from),
     source_amount: amountOf(units),
     destination_assets: to,
   });
@@ -676,7 +673,7 @@ const OP_FAILURES: Record<string, Record<number, string>> = {
     [-10]:
       "There is not enough on the DEX's order book to fill that trade. Try less.",
     [-12]:
-      "The price moved past the 1% allowed while you were signing. Nothing was traded; try again.",
+      "The price moved past the limit allowed while you were signing. Nothing was traded; try again, or allow a little more.",
     [-4]: "The issuer has frozen this token in your wallet.",
     [-7]: "The issuer has not authorised your wallet to hold this token.",
   },
@@ -863,5 +860,67 @@ export async function dexMarket(base: string, counter: string) {
     asks: book.asks,
     trades: recent._embedded.records,
     candles: hours._embedded.records,
+  };
+}
+
+/**
+ * What a wallet holds for a swap: its lumens and what the reserve locks of
+ * them, and one classic asset. Read from Horizon, where the account lives.
+ */
+export async function walletHoldings(
+  address: string,
+  asset: string,
+): Promise<{
+  exists: boolean;
+  xlmUnits: bigint;
+  subentries: number;
+  sponsoring: number;
+  sponsored: number;
+  xlmSellingLiabilities: bigint;
+  assetUnits: bigint;
+  trustline: boolean;
+}> {
+  const c = config();
+  const res = await fetch(`${c.horizonUrl}/accounts/${address}`);
+  if (res.status === 404)
+    return {
+      exists: false,
+      xlmUnits: 0n,
+      subentries: 0,
+      sponsoring: 0,
+      sponsored: 0,
+      xlmSellingLiabilities: 0n,
+      assetUnits: 0n,
+      trustline: false,
+    };
+  if (!res.ok) throw new TxFailedError("Horizon could not be reached.");
+  const body = (await res.json()) as {
+    subentry_count: number;
+    num_sponsoring?: number;
+    num_sponsored?: number;
+    balances: {
+      asset_type: string;
+      asset_code?: string;
+      asset_issuer?: string;
+      balance: string;
+      selling_liabilities?: string;
+    }[];
+  };
+  const native = body.balances.find((b) => b.asset_type === "native");
+  const [code, issuer] = asset.split(":");
+  const line = body.balances.find(
+    (b) => b.asset_code === code && b.asset_issuer === issuer,
+  );
+  return {
+    exists: true,
+    xlmUnits: native ? unitsOf(native.balance) : 0n,
+    subentries: body.subentry_count,
+    sponsoring: body.num_sponsoring ?? 0,
+    sponsored: body.num_sponsored ?? 0,
+    xlmSellingLiabilities: native?.selling_liabilities
+      ? unitsOf(native.selling_liabilities)
+      : 0n,
+    assetUnits: line ? unitsOf(line.balance) : 0n,
+    trustline: Boolean(line),
   };
 }

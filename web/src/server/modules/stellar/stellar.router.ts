@@ -65,6 +65,12 @@ import {
   stellarStatus,
   syncSoon,
 } from "./stellar.service";
+import {
+  completeSwap,
+  prepareSwap,
+  swapQuote,
+  swapWallet,
+} from "./swap.service";
 
 // The dashboard's half of the Stellar rail. Every write is two calls: the
 // server prepares an unsigned transaction, the owner's wallet signs it, and
@@ -77,6 +83,11 @@ const address = z
   .string()
   .regex(/^G[A-Z2-7]{55}$/, "Connect a Stellar wallet first.");
 const signed = z.object({ signedXdr: z.string().min(40).max(20_000) });
+const swapInput = z.object({
+  side: z.enum(["buy", "sell"]),
+  // Checked again, as units of 7 decimals, by the service.
+  amount: z.string().trim().min(1).max(24),
+});
 const amount = z
   .string()
   .trim()
@@ -344,6 +355,31 @@ export const stellarRouter = createTRPCRouter({
       }),
     )
     .query(({ input }) => marketDetail(input)),
+
+  /** What the owner's wallet holds for a swap, and what may be spent. */
+  swapWallet: protectedProcedure.query(async ({ ctx }) =>
+    speak(async () => swapWallet(await owner(ctx))),
+  ),
+
+  /** What the order book would give right now for this much. */
+  swapQuote: protectedProcedure
+    .input(swapInput)
+    .query(async ({ ctx, input }) =>
+      speak(async () => swapQuote(await owner(ctx), input)),
+    ),
+
+  /** USDC for XLM or back, from the owner's wallet to itself, unsigned. */
+  prepareSwap: protectedProcedure
+    .input(swapInput.extend({ slippageBps: z.number().int() }))
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => prepareSwap(await owner(ctx), input)),
+    ),
+
+  completeSwap: protectedProcedure
+    .input(signed)
+    .mutation(async ({ ctx, input }) =>
+      speak(async () => completeSwap(await owner(ctx), input.signedXdr)),
+    ),
 
   /** Reflector's current price for one unit of a local currency, in USD. */
   fxRate: protectedProcedure

@@ -106,6 +106,11 @@ function renderWith(
     getQueryKey(trpc.stellar.market, input, "query"),
     data,
   );
+  // The swap box on XLM/USDC reads the wallet; here the rail is off.
+  queryClient.setQueryData(
+    getQueryKey(trpc.stellar.swapWallet, undefined, "query"),
+    { available: false, reason: "Turn on the Stellar rail first." },
+  );
   return renderWithTRPC(<MarketDetailScreen slug={slug} />, { queryClient });
 }
 
@@ -153,6 +158,18 @@ describe("a DEX market", () => {
     );
     expect(screen.getByText("Horizon did not answer")).toBeTruthy();
     expect(screen.queryByText("Best bid")).toBeNull();
+  });
+});
+
+describe("the swap on XLM/USDC", () => {
+  it("is offered on the lumens pair and nowhere else", () => {
+    renderWith("dex-XLM", { source: "dex", code: "XLM" }, dex);
+    expect(screen.getByRole("heading", { name: "Swap" })).toBeTruthy();
+  });
+
+  it("is not offered on an oracle's price", () => {
+    renderWith("fx-EUR", { source: "fx", code: "EUR" }, oracle);
+    expect(screen.queryByRole("heading", { name: "Swap" })).toBeNull();
   });
 });
 

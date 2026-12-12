@@ -74,8 +74,31 @@ Open any row to read that market in full:
   much sits at that price or better), the latest trades and which side took
   them, and a day of hourly candles with their volume.
 
-It is a reading, not a trading desk: nothing on these pages builds a
-transaction. Every chart can also be opened as a table.
+Every chart can also be opened as a table.
+
+### Swap USDC and XLM
+
+The XLM/USDC page has a **Swap** box beside its chart. It trades the wallet
+you connected when you turned on the Stellar rail, on the order book the page
+shows:
+
+1. Choose **Buy XLM** or **Sell XLM** and type what you pay. **Max** fills
+   in what the wallet can actually spend: Stellar keeps 0.5 XLM in reserve
+   for each thing an account holds, and a little more is kept for the fee.
+2. The box quotes what you would get and refreshes every 15 seconds.
+3. Choose how far the price may move while you sign: 0.5%, 1% or 3%. That
+   floor is written into the transaction itself, so the trade fills at that
+   or better, or does not happen at all.
+4. Your wallet signs. Claus checks that what you signed is a trade from your
+   wallet to itself, between USDC and XLM, with a floor, before it is sent.
+
+A swap does not touch your Claus balances, which sit in the contract, and it
+is not recorded in your books: it is your wallet trading with itself. Each
+one is noted in the audit log. Selling XLM from a wallet that cannot hold
+USDC yet adds the trustline in the same transaction.
+
+Only USDC and XLM are offered. The Treasury bond is bought in
+**Savings**, where its eligibility statement comes first.
 
 > [!WARNING]
 > On testnet, the order book is a playground anyone can move, and the

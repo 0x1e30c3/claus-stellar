@@ -628,7 +628,7 @@ describe("the faucet's transaction, and failures in words", () => {
       failureSentence(
         result({ type: 13, pathPaymentStrictSendResult: { code: -12 } }),
       ),
-    ).toMatch(/price moved past the 1%/);
+    ).toMatch(/price moved past the limit allowed/);
     expect(
       failureSentence(result({ type: 6, changeTrustResult: { code: -4 } })),
     ).toMatch(/0.5 XLM/);
