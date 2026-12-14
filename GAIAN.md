@@ -271,6 +271,28 @@ Still open, and decided by step 3:
 - whether sandbox KYC can pass, through the hosted link or through
   submitted test data.
 
+### 2.4 Phase 0, step 3: `quote` before KYC (2026-12-14, sandbox)
+
+These calls used a throwaway testnet account, funded by friendbot.
+
+- **`parseQr` on the sandbox VietQR worked with no identity.** It returned
+  `200` with:
+  - `qrProvider: vietqr`, `bankBin 970407`;
+  - `beneficiaryName: TRAN MINH QUANG`;
+  - `bankName: Ngân hàng TMCP Kỹ thương Việt Nam` (Techcombank);
+  - `amount: null`.
+
+  So the screen asks for the amount in VND.
+- **`POST /api/v2/quote` with `chainId 148` was refused on KYC, not on the
+  chain.** It answered
+  `403 NATIONALITY_REQUIRED "KYC nationality is required to transact"`.
+  - The request passed validation with `chainId 148`, `settlementCurrency
+    USDC` and a `G…` `fromAddress`. So the sandbox takes the Stellar shape.
+  - The first gate is nationality, which is part of KYC.
+- **Verdict: go for every part that does not need KYC.** That is the
+  client, the pure checks, the Markets rates panel, and parse-first in the
+  flow. The order flow itself waits on one approved sandbox user.
+
 **Not documented, so each is a [VERIFY]:**
 - the Stellar `depositAddress`;
 - whether the sandbox serves `chainId 148`;
