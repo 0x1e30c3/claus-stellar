@@ -31,7 +31,7 @@ import {
 
 const MONO = "font-(family-name:--font-landing-mono)";
 
-function Card({
+export function Card({
   children,
   className,
   title,

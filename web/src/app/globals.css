@@ -879,6 +879,55 @@ body:has(.claus-landing) {
   .cc-animated-gradient {
     animation: none;
   }
+  .claus-landing .cashout-scan,
+  .claus-landing .cashout-clock,
+  .claus-landing .cashout-check {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Cash out, via Gaian: a scan line over the QR, a price clock running down,
+   and the checks arriving one by one. Decoration only; reduced motion above
+   shows each at rest. */
+.claus-landing .cashout-scan {
+  animation: cashout-scan 2.4s ease-in-out infinite;
+}
+@keyframes cashout-scan {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(104px);
+    opacity: 0.8;
+  }
+}
+.claus-landing .cashout-clock {
+  animation: cashout-clock 12s linear infinite;
+}
+@keyframes cashout-clock {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 94.2;
+  }
+}
+.claus-landing .cashout-check {
+  opacity: 0;
+  animation: cashout-check 0.5s ease-out forwards;
+}
+@keyframes cashout-check {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Dashboard "daylight paper" (style adapted from toMaker): ink on warm paper,
