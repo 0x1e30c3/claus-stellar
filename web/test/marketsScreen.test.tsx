@@ -2,6 +2,7 @@
 import { screen } from "@testing-library/react";
 import { getQueryKey } from "@trpc/react-query";
 import { MarketsScreen } from "../src/components/dashboard/screens/MarketsScreen";
+import type { CashOutRates } from "../src/server/modules/gaian/gaian.service";
 import type { MarketWatch } from "../src/server/modules/stellar/markets.service";
 import { trpc } from "../src/trpc/react";
 import { createTestQueryClient, renderWithTRPC } from "./renderWithTRPC";
@@ -60,11 +61,24 @@ const watch: MarketWatch = {
   ],
 };
 
-function renderWith(data: MarketWatch) {
+const notConnected: CashOutRates = {
+  available: false,
+  reason: "Cash-out through Gaian is not set up on this deployment.",
+};
+
+function renderWith(data: MarketWatch, rates: CashOutRates = notConnected) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData(
     getQueryKey(trpc.stellar.markets, undefined, "query"),
     data,
+  );
+  queryClient.setQueryData(
+    getQueryKey(trpc.gaian.rates, undefined, "query"),
+    rates,
+  );
+  queryClient.setQueryData(
+    getQueryKey(trpc.stellar.savings, undefined, "query"),
+    { available: false },
   );
   return renderWithTRPC(<MarketsScreen />, { queryClient });
 }
@@ -117,5 +131,71 @@ describe("Markets", () => {
     });
     expect(screen.getByText("The oracle did not answer")).toBeTruthy();
     expect(screen.getByText("$1.0820")).toBeTruthy();
+  });
+
+  describe("Cash out, via Gaian", () => {
+    // Rates as the sandbox quoted them on 2026-12-12 (GAIAN.md §2.2).
+    const rates: CashOutRates = {
+      available: true,
+      sandbox: true,
+      unreadable: [],
+      rates: [
+        {
+          country: "BR",
+          name: "Brazil",
+          currency: "BRL",
+          rateE7: "53500000",
+          capturedAt: "t",
+        },
+        {
+          country: "VN",
+          name: "Vietnam",
+          currency: "VND",
+          rateE7: "258050000000",
+          capturedAt: "t",
+        },
+      ],
+    };
+    const withBrl: MarketWatch = watch.available
+      ? {
+          ...watch,
+          currencies: {
+            ...watch.currencies,
+            rows: [
+              ...watch.currencies.rows,
+              {
+                code: "BRL",
+                name: "Brazilian real",
+                usdE7: "1800000",
+                timestamp: Math.floor(Date.now() / 1000),
+                reason: null,
+              },
+            ],
+          },
+        }
+      : watch;
+
+    it("prints Gaian's rate and how far it is from Reflector's", () => {
+      renderWith(withBrl, rates);
+      expect(screen.getByText("5.3500")).toBeTruthy();
+      expect(
+        screen.getByText(
+          /\$1 buys 5\.5556 BRL at Reflector · Gaian pays 3\.69% less/,
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(/From Gaian's sandbox/)).toBeTruthy();
+    });
+
+    it("says there is nothing to compare with rather than guessing", () => {
+      renderWith(withBrl, rates);
+      expect(screen.getByText("25,805.00")).toBeTruthy();
+      expect(screen.getByText(/does not price this currency/)).toBeTruthy();
+    });
+
+    it("says why when Gaian is not connected, and the rest still loads", () => {
+      renderWith(watch);
+      expect(screen.getByText("Not connected")).toBeTruthy();
+      expect(screen.getByText("$1.0820")).toBeTruthy();
+    });
   });
 });

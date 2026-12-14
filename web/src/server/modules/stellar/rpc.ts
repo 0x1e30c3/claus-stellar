@@ -13,6 +13,7 @@ import {
   TransactionBuilder,
   type xdr,
 } from "@stellar/stellar-sdk";
+import type { ReadPayment } from "../../../features/gaian/checkOrder";
 import type { ChainEvent } from "../../../features/stellar/events";
 import { type StellarConfig, stellarConfig } from "./stellar.config";
 import {
@@ -626,6 +627,66 @@ export function decodePathPayment(signedXdr: string): DecodedPathPayment {
   }
   if (!pay) throw new TxFailedError("That transaction is not a trade.");
   return pay;
+}
+
+/**
+ * A transaction someone else built for the owner to sign (Gaian's order
+ * payment), read back into plain data for `checkGaianPayment`. Reading it
+ * decides nothing; the check does.
+ */
+export function readPayment(xdrText: string): ReadPayment {
+  const c = config();
+  let tx: ReturnType<typeof TransactionBuilder.fromXDR>;
+  try {
+    tx = TransactionBuilder.fromXDR(xdrText, c.passphrase);
+  } catch {
+    throw new TxFailedError("That is not a Stellar transaction.");
+  }
+  if (tx instanceof FeeBumpTransaction)
+    throw new TxFailedError(
+      "Sign the transaction as it was given, not wrapped.",
+    );
+  const memo: ReadPayment["memo"] =
+    tx.memo.type === "text"
+      ? {
+          type: "text",
+          // SDK 17 hands a text memo back as a Uint8Array, not a string.
+          value:
+            tx.memo.value instanceof Uint8Array
+              ? Buffer.from(tx.memo.value).toString("utf8")
+              : String(tx.memo.value ?? ""),
+        }
+      : tx.memo.type === "none"
+        ? { type: "none" }
+        : { type: "other" };
+  const maxTime = tx.timeBounds ? Number(tx.timeBounds.maxTime) : null;
+  return {
+    source: tx.source,
+    memo,
+    maxTime,
+    foreignOpSource: tx.operations.some(
+      (op) => op.source !== undefined && op.source !== tx.source,
+    ),
+    ops: tx.operations.map((op): ReadPayment["ops"][number] => {
+      if (op.type === "payment")
+        return {
+          type: "payment",
+          destination: op.destination,
+          asset: assetId(op.asset),
+          units: unitsOf(op.amount),
+        };
+      if (op.type === "pathPaymentStrictReceive")
+        return {
+          type: "pathPaymentStrictReceive",
+          destination: op.destination,
+          sendAsset: assetId(op.sendAsset),
+          sendMaxUnits: unitsOf(op.sendMax),
+          destAsset: assetId(op.destAsset),
+          destUnits: unitsOf(op.destAmount),
+        };
+      return { type: "other", name: op.type };
+    }),
+  };
 }
 
 /**

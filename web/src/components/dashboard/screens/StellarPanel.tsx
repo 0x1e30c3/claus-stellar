@@ -1056,9 +1056,9 @@ function ToBank({
       }}
     >
       <p className="text-sm sm:col-span-4">
-        <strong>Simulated.</strong> Claus is not connected to Gaian&rsquo;s
-        live API yet, so this shows the quote at Reflector&rsquo;s rate and
-        records the request. No money moves and the books are not touched.
+        <strong>Simulated.</strong> Claus is not connected to Gaian&rsquo;s live
+        API yet, so this shows the quote at Reflector&rsquo;s rate and records
+        the request. No money moves and the books are not touched.
       </p>
       <label className="grid gap-1.5 text-sm">
         <span className={label}>From</span>

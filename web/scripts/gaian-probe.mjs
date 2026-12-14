@@ -89,7 +89,12 @@ async function call(method, path, { query = "", body } = {}) {
     json = text.slice(0, 400);
   }
   console.log(`\n${method} ${path}${query ? `?${query}` : ""} → ${res.status}`);
-  console.log(JSON.stringify(json, null, 2).slice(0, Number(process.env.PROBE_MAX ?? 3000)));
+  console.log(
+    JSON.stringify(json, null, 2).slice(
+      0,
+      Number(process.env.PROBE_MAX ?? 3000),
+    ),
+  );
   return { status: res.status, json };
 }
 
@@ -98,7 +103,9 @@ const state = existsSync(stateFile)
   : {};
 
 const [cmd, arg] = process.argv.slice(2);
-console.log(`Gaian ${BASE} (${SANDBOX ? "sandbox" : "NOT sandbox"}), key ${KEY.slice(0, 8)}…`);
+console.log(
+  `Gaian ${BASE} (${SANDBOX ? "sandbox" : "NOT sandbox"}), key ${KEY.slice(0, 8)}…`,
+);
 
 if (cmd === "rate") {
   const country = process.argv[3];
@@ -107,7 +114,9 @@ if (cmd === "rate") {
   });
 } else if (cmd === "user") {
   if (state.userId) {
-    console.log(`Already have sandbox user ${state.userId}; not creating another.`);
+    console.log(
+      `Already have sandbox user ${state.userId}; not creating another.`,
+    );
   } else {
     const r = await call("POST", "/api/v2/users");
     const id = r.json?.data?.userId ?? r.json?.data?.id ?? r.json?.userId;
@@ -141,5 +150,7 @@ if (cmd === "rate") {
     },
   });
 } else {
-  console.log("Usage: gaian-probe.mjs rate [country] | user | status | quote <G…>");
+  console.log(
+    "Usage: gaian-probe.mjs rate [country] | user | status | quote <G…>",
+  );
 }

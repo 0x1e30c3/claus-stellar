@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { gapBps } from "@/features/gaian/rates";
 import { marketSlug } from "@/features/markets/book";
 import { grouped, invert, placesFor, printE7 } from "@/features/markets/price";
 import { contractUrl } from "@/features/stellar/explorer";
@@ -78,6 +79,8 @@ export function MarketsScreen() {
         hint="One unit in US dollars, the feed invoices in these currencies are priced with."
         perDollarLine
       />
+
+      <CashOutPanel currencies={m.currencies} />
 
       <FeedPanel
         title="Crypto"
@@ -168,6 +171,96 @@ export function MarketsScreen() {
     </div>
   );
 }
+
+/**
+ * What a dollar becomes in local money through Gaian, beside what Reflector
+ * says that money is worth, so the cost of cashing out is a number a person
+ * can check rather than take on trust. Which countries appear is Gaian's
+ * answer; a currency the oracle does not price is said, not estimated.
+ */
+function CashOutPanel({ currencies }: { currencies: FeedSection }) {
+  const rates = trpc.gaian.rates.useQuery(undefined, {
+    retry: false,
+    refetchInterval: 60_000,
+  });
+  const r = rates.data;
+  const market = new Map(
+    currencies.rows.flatMap((row) =>
+      row.usdE7 ? [[row.code, BigInt(row.usdE7)] as const] : [],
+    ),
+  );
+  return (
+    <Panel
+      title="Cash out, via Gaian"
+      hint={
+        <>
+          What 1 USDC becomes in each country&rsquo;s own money through Gaian,
+          beside Reflector&rsquo;s dollar rate. Indicative: the quote you get
+          when you cash out is the number that counts.
+          {r?.available && r.sandbox ? " From Gaian's sandbox." : null}
+        </>
+      }
+    >
+      {rates.error ? (
+        <EmptyState title="Gaian did not answer">
+          {rates.error.message}
+        </EmptyState>
+      ) : !r ? null : !r.available ? (
+        <EmptyState title="Not connected">{r.reason}</EmptyState>
+      ) : r.rates.length === 0 ? (
+        <EmptyState title="Nothing to quote">
+          Gaian is not quoting any country right now.
+        </EmptyState>
+      ) : (
+        <Ledger
+          className="border-0 border-t border-(--dash-line-solid)"
+          style={{ "--row-actions": "0rem" } as React.CSSProperties}
+        >
+          {r.rates.map((x) => {
+            const gaianE7 = BigInt(x.rateE7);
+            const usdE7 = market.get(x.currency);
+            const gap = usdE7 ? gapBps(gaianE7, usdE7) : null;
+            return (
+              <ListRow
+                key={x.country}
+                title={
+                  <span>
+                    <span className="font-medium">{x.currency}</span>{" "}
+                    <span className="text-(--dash-ash)">{x.name}</span>
+                  </span>
+                }
+                meta={
+                  gap === null
+                    ? "Reflector does not price this currency, so there is nothing to compare with"
+                    : `$1 buys ${perDollar(usdE7?.toString() ?? "0")} ${x.currency} at Reflector · ${gapWords(gap)}`
+                }
+                trailing={
+                  <span className="tabular-nums">
+                    {grouped(
+                      printE7(gaianE7, gaianE7 < 100n * 10_000_000n ? 4 : 2),
+                    )}
+                  </span>
+                }
+              />
+            );
+          })}
+        </Ledger>
+      )}
+      {r?.available && r.unreadable.length > 0 ? (
+        <p className="border-t border-(--dash-line-solid) px-5 py-3 text-xs text-(--dash-ash)">
+          Left out because Gaian&rsquo;s figure could not be read:{" "}
+          {r.unreadable.join(", ")}.
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+const gapWords = (bps: number) => {
+  const pct = `${(Math.abs(bps) / 100).toFixed(2)}%`;
+  if (bps === 0) return "Gaian pays the market rate";
+  return bps > 0 ? `Gaian pays ${pct} less` : `Gaian pays ${pct} more`;
+};
 
 function FeedPanel({
   title,

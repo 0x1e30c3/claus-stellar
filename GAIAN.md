@@ -543,8 +543,19 @@ Phases 1–3 are the integration. Without them there is nothing to claim.
 ## 8. Checklist
 
 - [ ] Sandbox key in `.env.local` (owner)
-- [ ] Phase 0 probe; answers written into §2
-- [ ] Client + pure checks + tests
+- [x] Phase 0 probe; answers written into §2 (steps 1–3; KYC still open)
+- [x] Client + pure checks + tests (2026-12-14):
+  - `features/gaian/{sign,status,errors,rates,checkOrder,countries}.ts`;
+  - `server/modules/gaian/{gaian.client,gaian.service,gaian.router,gaian.errors}.ts`;
+  - `readPayment` in `rpc.ts`;
+  - tests `gaian{Sign,Status,Check,Client}`.
+  
+  The client was called live against the sandbox: 9 corridors, all read.
+  `checkOrder` caught a real bug in testing: SDK 17 returns a text memo as
+  a `Uint8Array`, so every genuine order would have been refused.
+- [x] Markets: "Cash out, via Gaian" panel, with the Reflector gap
+- [ ] KYC path for one sandbox user (hosted link, or submitted test data):
+      owner's decision
 - [ ] Migration 0021, users and KYC
 - [ ] Order flow, one sandbox order `verified`, tx hash recorded here
 - [ ] Webhook + poll

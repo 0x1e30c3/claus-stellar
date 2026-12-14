@@ -89,6 +89,21 @@ Open any row to read that market in full:
 
 Every chart can also be opened as a table.
 
+### Cash out rates, via Gaian
+
+**Cash out, via Gaian** shows what 1 USDC becomes in each country's own money
+if you cash out through **Gaian**. Which countries appear comes from Gaian's
+own answer, so a country it starts or stops serving appears or goes without
+a change to Claus. Where Reflector prices the same currency, each row also
+shows Reflector's dollar rate and how much less (or more) Gaian pays. That
+difference is the cost of cashing out, and it is one you can check. Where
+Reflector does not price the currency, the row says there is nothing to
+compare with rather than guessing.
+
+These rates are **indicative**. The quote you get when you cash out is the
+only figure that binds. On a deployment without Gaian keys, the panel says it
+is not connected.
+
 ### Swap USDC and XLM
 
 The XLM/USDC page has a **Swap** box beside its chart. It trades the wallet

@@ -2,6 +2,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import { accountsRouter } from "./modules/accounts/accounts.router";
 import { agentsRouter } from "./modules/agents/agents.router";
 import { developerRouter } from "./modules/developer/developer.router";
+import { gaianRouter } from "./modules/gaian/gaian.router";
 import { guardianRouter } from "./modules/guardian/guardian.router";
 import { invoicesRouter } from "./modules/invoices/invoices.router";
 import { ledgerRouter } from "./modules/ledger/ledger.router";
@@ -26,6 +27,7 @@ export const appRouter = createTRPCRouter({
   developer: developerRouter,
   notifications: notificationsRouter,
   stellar: stellarRouter,
+  gaian: gaianRouter,
 });
 
 export type AppRouter = typeof appRouter;
