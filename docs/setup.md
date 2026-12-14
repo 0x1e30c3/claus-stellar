@@ -111,7 +111,9 @@ nothing posted to the books.
 
 ### The agents (optional)
 
-Either route works; without one, the agents are off and say so.
+Either route works. Without one, five seats are off and say so, and the
+Advisor answers in plain mode: by rule, from the same six queries, with no
+model.
 
 ```sh
 # Route 1 — the first-party Claude API

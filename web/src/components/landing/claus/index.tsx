@@ -1,5 +1,6 @@
 "use client";
 
+import { CashOut } from "./cashout";
 import { Closing } from "./closing";
 import { Features } from "./features";
 import { Hero, Nav } from "./hero";
@@ -28,6 +29,7 @@ export function Landing() {
         <Reach />
         <Features />
         <Balance />
+        <CashOut />
         <Grow />
         <Pocket />
         <Insights />

@@ -347,7 +347,7 @@ executor: a pending release, keyed sha256(owner|amount|currency|destination|inte
 
 ## Does the guard actually hold?
 
-Not an argument — a suite. **654 tests across 84 files**, plus **28 contract tests**
+Not an argument — a suite. **888 tests across 108 files**, plus **28 contract tests**
 in Rust, run with a local Postgres so the database-backed files are not skipped. Each guarantee below is held down by a
 file named after it, and each agent's file is its eval set: a case is added there
 rather than trusting the prompt.
@@ -439,6 +439,10 @@ testnet is a manual check, not a test.
 **The agents**
 
 - **Proposals, not actions**, for all six thinking seats
+- **The Advisor on every page**: an **Ask** button in the corner opens it over
+  whatever you are looking at, and the conversation survives closing it. With no
+  model configured it still answers, by rule, from the same six queries
+  (`features/advisor/plain.ts`), and every figure is still checked against the rows
 - **Approvals in a chat**: link a Telegram chat with a single-use code and decide there;
   the buttons call the same functions the dashboard's do
 - **A shop you can argue with**: ask the Builder for a page, then ask for changes — the
@@ -498,7 +502,7 @@ rail is unaffected.
 | UI | Tailwind v4, Base UI, lucide, Motion, AG Grid, CodeMirror, sonner |
 | Validation | zod 4 everywhere, including as the second gate on every model answer |
 | Email / chat | Resend; Telegram Bot API for approvals |
-| Tests | Vitest 524 tests / 76 files, happy-dom for components, throwaway Postgres for services; 17 Rust contract tests |
+| Tests | Vitest 888 tests / 108 files, happy-dom for components, throwaway Postgres for services; 28 Rust contract tests |
 | Tooling | Biome (lint + format of record), pnpm 10, Node 22 |
 | Deploy | Vercel, or the `Dockerfile` + `render.yaml` blueprint anywhere else |
 
@@ -650,8 +654,8 @@ development only, and [`docs/setup.md`](docs/setup.md) says exactly why that is 
 ### Scripts
 
 ```sh
-pnpm --filter web test                                   # vitest run (524 tests)
-pnpm contracts:test                                      # the Soroban contract (17 tests)
+pnpm --filter web test                                   # vitest run (888 tests)
+pnpm contracts:test                                      # the Soroban contract (28 tests)
 pnpm --filter web exec vitest run test/money.test.ts     # one file
 pnpm --filter web exec vitest run -t "name"              # one test by name
 pnpm --filter web exec tsc --noEmit                      # typecheck
@@ -836,7 +840,7 @@ goes wrong.
 - [x] Storefronts: five starters, the canvas, twenty block kinds, drag to reorder, sanitiser + sandboxed iframe
 - [x] Builder generate / edit / fix, with the thread kept per shop
 - [x] Files people bring: CSV and statement parsing, reconciliation with no model near it
-- [x] 524 tests / 76 files and 17 contract tests, typecheck and Biome clean
+- [x] 888 tests / 108 files and 28 contract tests, typecheck and Biome clean
 - [x] Deployed: [payus-plum.vercel.app](https://payus-plum.vercel.app); `Dockerfile` + `render.yaml` for anywhere else
 
 **One limitation worth naming.** Cashing out through **Gaian** is built end to

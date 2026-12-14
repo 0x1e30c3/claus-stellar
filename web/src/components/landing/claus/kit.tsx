@@ -35,6 +35,7 @@ export const H2: CSSProperties = {
 export const SECTION = {
   features: "features",
   balance: "balance",
+  cashout: "cash-out",
   grow: "grow",
   app: "app",
   how: "how",

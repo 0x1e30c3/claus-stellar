@@ -60,7 +60,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can it pay out to my bank?",
     answer:
-      "Not for real yet. A release goes to a Stellar address in USDC, signed by your own wallet. The bank cash-out is shown with a live rate and marked as simulated everywhere it appears.",
+      "Through Gaian. You pay a local bank or e-wallet QR from your own wallet in USDC, and Gaian pays the recipient in their currency, after it has checked your identity on its own page. It is built against Gaian's test network, and a deployment without Gaian set up shows a simulation and says so.",
   },
 ];
 

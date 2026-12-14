@@ -52,6 +52,25 @@ Guardian :: The proposal is allowed, asked about or refused
 - **The Advisor does not write queries.** It picks one of six by name, and
   it runs scoped to you.
 
+## Asking the Advisor
+
+Press **Ask** in the bottom-right corner of any dashboard page. The Advisor
+opens over the page you are on, so the invoice or balance you were looking at
+stays in view, and the conversation is still there when you close it and come
+back from another page. **History** reopens earlier conversations; **New**
+starts one.
+
+Every answer arrives in one card with the rows it was read from, and **How that
+answer was reached** shows which of the six queries it chose and why.
+
+**Without a model** (no Claude key on the deployment) the Advisor still
+answers, in **plain mode**: it picks the query by the words in your question,
+in English or Indonesian, and reads the rows back in a fixed sentence. It
+covers money still owed, invoices paid, payments in, balances, refunds and
+payouts. A question outside those gets a sentence saying what it can answer,
+not a guess. Attached spreadsheets are described and can still be reconciled;
+PDFs and Word files need a model.
+
 ## The Guardian
 
 Given a proposal, your limits and the facts, the Guardian answers **allow**,

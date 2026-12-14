@@ -18,6 +18,7 @@ const HERO_IMAGE = "/landing/split.jpg";
 const NAV: { label: string; target: string }[] = [
   { label: "Why Claus", target: SECTION.features },
   { label: "Your balance", target: SECTION.balance },
+  { label: "Cash out", target: SECTION.cashout },
   { label: "Grow", target: SECTION.grow },
   { label: "App", target: SECTION.app },
   { label: "How it works", target: SECTION.how },
