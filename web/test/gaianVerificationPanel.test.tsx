@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { getQueryKey } from "@trpc/react-query";
 import { GaianVerification } from "../src/components/dashboard/screens/GaianVerification";
 import type { Verification } from "../src/server/modules/gaian/gaian.service";
@@ -28,36 +29,68 @@ describe("Cash out through Gaian (Settings)", () => {
     ).toBeTruthy();
   });
 
-  it("lists each country in words, ready ones first", () => {
-    renderWith({
-      available: true,
-      sandbox: true,
-      linked: true,
-      stale: null,
-      checkedAt: "2026-12-14T10:00:00.000Z",
-      markets: [
-        {
-          country: "VN",
-          name: "Vietnam",
-          status: "APPROVED",
-          ready: true,
-          words: "Verified. You can cash out here.",
-        },
-        {
-          country: "BR",
-          name: "Brazil",
-          status: "PENDING",
-          ready: false,
-          words: "Gaian is checking your documents.",
-        },
-      ],
-    });
+  const linked: Verification = {
+    available: true,
+    sandbox: true,
+    linked: true,
+    stale: null,
+    checkedAt: "2026-12-14T10:00:00.000Z",
+    markets: [
+      {
+        country: "VN",
+        name: "Vietnam",
+        status: "APPROVED",
+        ready: true,
+        words: "Verified. You can cash out here.",
+      },
+      {
+        country: "BR",
+        name: "Brazil",
+        status: "PENDING",
+        ready: false,
+        words: "Gaian is checking your documents.",
+      },
+      {
+        country: "ID",
+        name: "Indonesia",
+        status: "NOT_STARTED",
+        ready: false,
+        words: "Not verified yet.",
+      },
+    ],
+  };
+
+  it("shows one country at a time, opening on a ready one, with a summary", () => {
+    renderWith(linked);
+    expect(screen.getByText("Ready in 1 of 3 countries.")).toBeTruthy();
     expect(screen.getByText("Verified. You can cash out here.")).toBeTruthy();
-    expect(screen.getByText("Checking")).toBeTruthy();
-    expect(screen.getByText(/the 2 countries Gaian pays out to/)).toBeTruthy();
+    // The others are not stacked down the page.
+    expect(screen.queryByText("Gaian is checking your documents.")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Continue verification" }),
     ).toBeTruthy();
+  });
+
+  it("finds a country by typing, and shows its status", async () => {
+    const user = userEvent.setup();
+    renderWith(linked);
+    const box = screen.getByRole("combobox");
+    await user.clear(box);
+    await user.type(box, "indo");
+    // Typing narrows the list to what matches.
+    expect(screen.queryByRole("option", { name: /Brazil/ })).toBeNull();
+    await user.click(await screen.findByRole("option", { name: /Indonesia/ }));
+    expect(screen.getByText("Not verified yet.")).toBeTruthy();
+    expect(screen.queryByText("Verified. You can cash out here.")).toBeNull();
+  });
+
+  it("says when nothing matches what was typed", async () => {
+    const user = userEvent.setup();
+    renderWith(linked);
+    const box = screen.getByRole("combobox");
+    await user.clear(box);
+    await user.type(box, "narnia");
+    expect(await screen.findByText(/No country by that name/)).toBeTruthy();
   });
 
   it("offers no button once every country is ready", () => {
