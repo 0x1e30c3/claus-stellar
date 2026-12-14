@@ -927,3 +927,74 @@ export const growSnapshots = pgTable(
   },
   (t) => [uniqueIndex("grow_snapshots_one_a_day").on(t.owner, t.pool, t.day)],
 );
+
+/** Gaian's word for where a person stands in one market. */
+export type GaianMarketStatus =
+  | "APPROVED"
+  | "PENDING"
+  | "NOT_STARTED"
+  | "REJECTED";
+
+export type GaianMarket = {
+  status: GaianMarketStatus;
+  /** Gaian's reason, when it gives one for a refusal. */
+  rejectReason?: string;
+  /** `contact_support` when only Gaian can change it. */
+  action?: string;
+};
+
+/**
+ * The link between a Claus account and its Gaian user (GAIAN.md). It holds
+ * Gaian's id and the per-market status Gaian last reported, and nothing about
+ * the person: identity is collected on Gaian's own page and stays there, and
+ * `GET /users/{id}`, which answers with name, birth date and address, is never
+ * called. One Gaian user per owner, created on the first "Verify".
+ */
+export const gaianUsers = pgTable("gaian_users", {
+  owner: text("owner").primaryKey(), // username
+  gaianUserId: text("gaian_user_id").notNull().unique(),
+  markets: jsonb("markets").$type<Record<string, GaianMarket>>(),
+  /** When `markets` was last read from Gaian; null before the first read. */
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * One cash-out through Gaian: a QR paid with USDC from the owner's wallet.
+ * Nothing here is posted to the ledger — the money left the books when it was
+ * withdrawn to the wallet — so this row and the audit log are the record.
+ * Every figure is Gaian's, as quoted; `settlementUnits` is the USDC the
+ * transaction was held to (7 decimals).
+ */
+export const gaianOrders = pgTable(
+  "gaian_orders",
+  {
+    id: text("id").primaryKey(), // Gaian's orderId
+    owner: text("owner").notNull(),
+    quoteId: text("quote_id").notNull(),
+    country: text("country").notNull(),
+    fiatAmount: text("fiat_amount").notNull(), // Gaian's own figure, as text
+    fiatCurrency: text("fiat_currency").notNull(),
+    settlementUnits: numeric("settlement_units", {
+      precision: 30,
+      scale: 0,
+    }).notNull(),
+    exchangeRate: text("exchange_rate").notNull(),
+    /** protocolFeeUsd, minimumFeeUsd, tenantFeeUsd, settlementBaseUsd: Gaian's strings. */
+    fees: jsonb("fees").$type<Record<string, string>>().notNull(),
+    /** What the QR itself names; shown so the owner knows who was paid. */
+    beneficiaryName: text("beneficiary_name"),
+    bankName: text("bank_name"),
+    depositAddress: text("deposit_address").notNull(),
+    memo: text("memo").notNull(),
+    payWith: text("pay_with").$type<"USDC" | "XLM">().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    status: integer("status").notNull(),
+    statusLabel: text("status_label").notNull(),
+    txHash: text("tx_hash").unique(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("gaian_orders_by_owner").on(t.owner, t.createdAt)],
+);

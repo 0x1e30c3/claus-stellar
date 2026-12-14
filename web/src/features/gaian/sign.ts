@@ -11,11 +11,16 @@ import { createHmac } from "node:crypto";
 // the `=` padding and the gateway then refuses the signature, which is why
 // this is base64 with two characters swapped instead.
 
-/** The JSON body as the gateway will re-serialise it, or "" for none. */
+/**
+ * The JSON body as the gateway will re-serialise it, or "" for none. An empty
+ * object counts as none: the sandbox verifies `{}` as an empty body, so `{}`
+ * signed as "{}" is refused (found 2026-12-14, GAIAN.md §2.5), and it is
+ * then not sent at all.
+ */
 export function canonicalBody(
   body: Record<string, unknown> | null | undefined,
 ): string {
-  if (!body) return "";
+  if (!body || Object.keys(body).length === 0) return "";
   const sorted: Record<string, unknown> = {};
   for (const k of Object.keys(body).sort()) sorted[k] = body[k];
   return JSON.stringify(sorted);

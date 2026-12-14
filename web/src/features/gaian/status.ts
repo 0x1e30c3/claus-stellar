@@ -90,3 +90,35 @@ export function verifyOutcome(code: number): VerifyOutcome {
   if (code === 0) return "pending";
   return "failed";
 }
+
+/**
+ * Where a person stands in one market, in words. `NOT_STARTED` with
+ * `action: contact_support` is not something more verification fixes: Gaian
+ * has not opened that market for them, so the sentence says who can.
+ */
+export function marketWords(m: {
+  status: string;
+  rejectReason?: string;
+  action?: string;
+}): { ready: boolean; words: string } {
+  if (m.status === "APPROVED")
+    return { ready: true, words: "Verified. You can cash out here." };
+  if (m.status === "PENDING")
+    return { ready: false, words: "Gaian is checking your documents." };
+  if (m.status === "REJECTED")
+    return {
+      ready: false,
+      words: m.rejectReason
+        ? `Gaian refused: ${m.rejectReason}. Contact Gaian support.`
+        : "Gaian refused verification here. Contact Gaian support.",
+    };
+  if (m.action === "contact_support")
+    return {
+      ready: false,
+      words:
+        "Gaian has not opened this country for you. Contact Gaian support.",
+    };
+  if (m.status === "NOT_STARTED")
+    return { ready: false, words: "Not verified yet." };
+  return { ready: false, words: `Gaian reported "${m.status}".` };
+}

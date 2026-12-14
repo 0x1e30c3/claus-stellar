@@ -26,6 +26,11 @@ describe("canonicalBody", () => {
     expect(canonicalBody(null)).toBe("");
   });
 
+  it("treats an empty object as no body, as the gateway does", () => {
+    // Signed as "{}", the sandbox answered 401; signed as "", 200 (§2.5).
+    expect(canonicalBody({})).toBe("");
+  });
+
   it("sorts only the top level, as the gateway does", () => {
     expect(canonicalBody({ b: { z: 1, a: 2 }, a: 1 })).toBe(
       '{"a":1,"b":{"z":1,"a":2}}',

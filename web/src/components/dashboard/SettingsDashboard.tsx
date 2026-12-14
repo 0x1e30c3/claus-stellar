@@ -9,6 +9,7 @@ import { useSession } from "../SessionProvider";
 import { ChangeRecoveryPinDialog } from "./ChangeRecoveryPinDialog";
 import { DashboardPageHeader } from "./DashboardPageHeader";
 import { NAV_ITEMS } from "./navItems";
+import { GaianVerification } from "./screens/GaianVerification";
 import { GuardianLimits } from "./screens/GuardianLimits";
 import { dashButtonSecondary } from "./styles";
 import { TelegramRow } from "./TelegramRow";
@@ -73,6 +74,9 @@ export function SettingsDashboard({ username }: { username: string }) {
       </div>
       <div className="mt-8">
         <GuardianLimits />
+      </div>
+      <div className="mt-8">
+        <GaianVerification />
       </div>
       {others.length > 0 ? (
         <section className="mt-8">

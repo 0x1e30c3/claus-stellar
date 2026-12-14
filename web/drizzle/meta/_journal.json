@@ -148,6 +148,13 @@
       "when": 1797049525304,
       "tag": "0020_merge_freelancer_into_personal",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797244282562,
+      "tag": "0021_wandering_hannibal_king",
+      "breakpoints": true
     }
   ]
 }

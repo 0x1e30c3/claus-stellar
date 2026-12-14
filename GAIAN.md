@@ -293,6 +293,32 @@ These calls used a throwaway testnet account, funded by friendbot.
   client, the pure checks, the Markets rates panel, and parse-first in the
   flow. The order flow itself waits on one approved sandbox user.
 
+### 2.5 Verification, built (2026-12-14, sandbox)
+
+- **An empty JSON object is signed as an empty body.** `POST
+  /users/{id}/kyc-url` with `{}`:
+  - signed over `"{}"`, it was refused with `401 Signature verification failed`;
+  - signed over `""`, it was accepted;
+  - with no body at all, it was accepted.
+
+  So `canonicalBody({})` is `""` and the client sends nothing. The docs do
+  not say this. It is the case every local, http deployment meets, because
+  the callback is sent only over https.
+- **The hosted link is Didit's.** `data.url` is
+  `https://verify.didit.me/…`. It is a short-lived session, so it is made
+  per click and never stored or logged.
+- **`GET /users/{id}` answers with personal data** (name, birth date,
+  address, ID number, per the spec), so Claus never calls it. Status comes
+  from `/users/{id}/markets` alone.
+- **What is built:**
+  - migration 0021 (`gaian_users`, `gaian_orders`);
+  - `ensureGaianUser`: one Gaian user per owner, under an advisory lock;
+    tested with three simultaneous clicks;
+  - `verification`: markets read fresh, and when Gaian does not answer the
+    last reading is shown and said to be old;
+  - `verificationLink`;
+  - the **Settings → Cash out through Gaian** section.
+
 **Not documented, so each is a [VERIFY]:**
 - the Stellar `depositAddress`;
 - whether the sandbox serves `chainId 148`;
@@ -556,7 +582,7 @@ Phases 1–3 are the integration. Without them there is nothing to claim.
 - [x] Markets: "Cash out, via Gaian" panel, with the Reflector gap
 - [ ] KYC path for one sandbox user (hosted link, or submitted test data):
       owner's decision
-- [ ] Migration 0021, users and KYC
+- [x] Migration 0021, users and KYC (Settings section; tests `gaianVerification`, `gaianVerificationPanel`)
 - [ ] Order flow, one sandbox order `verified`, tx hash recorded here
 - [ ] Webhook + poll
 - [ ] Screen at 390 px and desktop (Withdraw, Markets panel, Settings)
