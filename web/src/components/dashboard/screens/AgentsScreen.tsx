@@ -513,7 +513,7 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
       // there is nothing to say where typing happens. What went was the
       // rule *above* it, which ran the full width of the panel while the
       // composer stopped well short of both sides.
-      className="rounded-2xl border border-(--dash-line-strong) bg-(--dash-surface) p-2.5 transition-colors focus-within:border-(--dash-fg)"
+      className="rounded-2xl border border-(--dash-line-strong) bg-(--dash-surface) p-2.5 transition-[border-color,box-shadow] focus-within:border-(--dash-fg) focus-within:shadow-[0_0_0_3px_var(--dash-tint)]"
       onSubmit={(event) => {
         event.preventDefault();
         send(text);
@@ -534,7 +534,7 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
         }}
         placeholder="Ask about your money…"
         aria-label="Ask the Advisor"
-        className={`max-h-48 min-h-12 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] leading-relaxed outline-none placeholder:text-(--dash-ash) ${dashFocus}`}
+        className="max-h-48 min-h-12 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] leading-relaxed outline-none placeholder:text-(--dash-ash) focus-visible:outline-none"
       />
       <div className="mt-2 flex items-center justify-between gap-3 border-t border-(--dash-line) pt-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -814,10 +814,16 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
         <div className="shrink-0 pt-2">
           <div className={COLUMN}>
             {plain ? (
-              <p className="mb-2 text-[11px] leading-4 text-(--dash-ash)">
-                Plain mode: no model is configured, so answers are built by rule
-                from your rows. It covers money owed, invoices paid, payments
-                in, balances, refunds and payouts.
+              <p
+                className="mb-2 flex items-center gap-2 text-[11px] text-(--dash-ash)"
+                title="No model is configured, so answers are built by rule from your rows. It covers money owed, invoices paid, payments in, balances, refunds and payouts."
+              >
+                <span className="shrink-0 rounded-full border border-(--dash-line) px-2 py-0.5 font-semibold tracking-[0.08em] uppercase">
+                  Plain mode
+                </span>
+                <span className="truncate">
+                  Answers by rule, from your rows.
+                </span>
               </p>
             ) : null}
             {fileError ? (
