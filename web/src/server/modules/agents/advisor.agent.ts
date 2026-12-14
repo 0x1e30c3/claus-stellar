@@ -1,5 +1,11 @@
 import "server-only";
 import { z } from "zod";
+import {
+  answerPlain,
+  answerPlainTable,
+  PLAIN_TOPICS,
+  pickPlain,
+} from "../../../features/advisor/plain";
 import { invoiceStatus } from "../../../features/invoices/input";
 import { formatMinor } from "../../../features/invoices/money";
 import {
@@ -239,7 +245,7 @@ export async function runAdvisor(
   options: { ask?: typeof askForJson } = {},
 ): Promise<AdvisorAnswer> {
   const ask = options.ask ?? askForJson;
-  if (!options.ask && !claudeConfigured()) throw new ClaudeNotConfiguredError();
+  if (!options.ask && !claudeConfigured()) return runPlain(owner, question);
 
   const chosen: Completion = await ask({
     system: PICK_SYSTEM,
@@ -275,6 +281,52 @@ export async function runAdvisor(
     answer,
     model: `${completion.model}@${completion.promptVersion}`,
     pickedBy: `${chosen.model}@${chosen.promptVersion}`,
+  };
+}
+
+/** Why a question reached none of the six, as the sentence the screen shows. */
+export class PlainNoMatchError extends Error {
+  constructor() {
+    super(
+      `No model is configured here, so the Advisor answers by rule and only about ${PLAIN_TOPICS}. Try asking about one of those.`,
+    );
+    this.name = "PlainNoMatchError";
+  }
+}
+
+/** The plain Advisor's model id, on the answer and in the transcript. */
+export const PLAIN_MODEL = "rules@plain-1";
+
+/**
+ * No model: the same six queries, picked by the words in the question, and
+ * answered by a sentence built from the rows. The figures check still runs,
+ * so a template that ever wrote a number it was not given fails the same
+ * way a model would.
+ */
+async function runPlain(
+  owner: string,
+  question: string,
+): Promise<AdvisorAnswer> {
+  const picked = pickPlain(question);
+  const query = picked ? byName.get(picked.query) : undefined;
+  if (!picked || !query) throw new PlainNoMatchError();
+  const { rows, caption } = await query.run(owner);
+  const answer = answerPlain(query.name, rows);
+  const invented = unknownNumbers(answer, figuresIn(rows));
+  if (invented.length > 0)
+    throw new ClaudeShapeError(
+      `The plain answer used figures that are not in the rows (${invented.join(", ")}).`,
+    );
+  return {
+    question,
+    source: "ledger",
+    query: query.name,
+    why: picked.why,
+    caption,
+    rows,
+    answer,
+    model: PLAIN_MODEL,
+    pickedBy: PLAIN_MODEL,
   };
 }
 
@@ -354,9 +406,20 @@ export async function runAdvisorOnTable(
   options: { ask?: typeof askForJson } = {},
 ): Promise<AdvisorAnswer> {
   const ask = options.ask ?? askForJson;
-  if (!options.ask && !claudeConfigured()) throw new ClaudeNotConfiguredError();
-
   const caption = `${file.name}`;
+  if (!options.ask && !claudeConfigured())
+    return {
+      question,
+      source: "table",
+      query: "uploaded file",
+      why: `Read ${file.name}, which you attached. Nothing from your ledger was used.`,
+      caption,
+      rows: file.rows,
+      answer: answerPlainTable(file.name, file.rows),
+      model: PLAIN_MODEL,
+      pickedBy: "—",
+    };
+
   const { answer, completion } = await answerFrom(
     ask,
     question,

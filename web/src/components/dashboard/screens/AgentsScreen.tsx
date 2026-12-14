@@ -502,21 +502,10 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
     }
   };
 
-  if (status.data && !status.data.configured)
-    return (
-      <div
-        className={`grid place-items-center text-center ${compact ? "h-full px-6" : "py-24"}`}
-      >
-        <div className="max-w-sm">
-          <p className="text-lg">The Advisor is off</p>
-          <p className="mt-2 text-sm leading-6 text-(--dash-ash)">
-            No model is configured on this deployment, so the six seats that
-            call one are not available. Payments, the ledger and every page you
-            use to move money work as usual.
-          </p>
-        </div>
-      </div>
-    );
+  // No model on this deployment: the Advisor still answers, by rule, from
+  // the same six queries (features/advisor/plain.ts). Said once, above the
+  // composer, so nobody mistakes a template for a reading.
+  const plain = status.data ? !status.data.configured : false;
 
   const composer = (
     <form
@@ -820,6 +809,13 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
         {/* Always here, at the bottom, whether or not anything has been asked. */}
         <div className="shrink-0 pt-2">
           <div className={COLUMN}>
+            {plain ? (
+              <p className="mb-2 text-[11px] leading-4 text-(--dash-ash)">
+                Plain mode: no model is configured, so answers are built by rule
+                from your rows. It covers money owed, invoices paid, payments
+                in, balances, refunds and payouts.
+              </p>
+            ) : null}
             {fileError ? (
               <p className="mb-2 text-[11px] text-(--dash-err)" role="alert">
                 {fileError}

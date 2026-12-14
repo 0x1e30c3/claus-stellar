@@ -28,6 +28,7 @@ import { emailCollectorLetter } from "../notifications/notifications.service";
 import { appOrigin } from "../payments/applyPayment";
 import { requireUsername } from "../profiles/profiles.service";
 import {
+  PlainNoMatchError,
   runAdvisor,
   runAdvisorOnDocument,
   runAdvisorOnTable,
@@ -68,6 +69,8 @@ import { runReporter } from "./reporter.agent";
 // payment.
 
 function mapError(e: unknown): never {
+  if (e instanceof PlainNoMatchError)
+    throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
   if (e instanceof NothingToChaseError)
     throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
   if (e instanceof ClaudeNotConfiguredError)
