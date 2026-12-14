@@ -231,6 +231,8 @@ export type NotificationEvents = {
   requestReceived: boolean;
   /** A Blend position that cannot be paid out in full, or a crowded pool. Absent means on. */
   growWatch?: boolean;
+  /** A cash-out through Gaian ended: paid, failed or expired. Absent means on. */
+  cashOut?: boolean;
 };
 
 export const notificationSettings = pgTable("notification_settings", {
@@ -250,6 +252,7 @@ export type NotificationEventType =
   | "paymentPing"
   | "requestReceived"
   | "growWatch"
+  | "cashOut"
   | "test";
 
 /** One row per sent notification: its id is the event key, so it is sent once. */
@@ -967,6 +970,37 @@ export const gaianUsers = pgTable("gaian_users", {
  * Every figure is Gaian's, as quoted; `settlementUnits` is the USDC the
  * transaction was held to (7 decimals).
  */
+/**
+ * A quote Gaian gave this owner, kept until an order is placed from it. The
+ * order is built from this row and never from what a browser sends back, so
+ * the amount and recipient the owner saw are the ones the order is held to.
+ */
+export const gaianQuotes = pgTable(
+  "gaian_quotes",
+  {
+    id: text("id").primaryKey(), // Gaian's quoteId
+    owner: text("owner").notNull(),
+    country: text("country").notNull(),
+    fiatAmount: text("fiat_amount").notNull(),
+    fiatCurrency: text("fiat_currency").notNull(),
+    settlementUnits: numeric("settlement_units", {
+      precision: 30,
+      scale: 0,
+    }).notNull(),
+    exchangeRate: text("exchange_rate").notNull(),
+    fees: jsonb("fees").$type<Record<string, string>>().notNull(),
+    beneficiaryName: text("beneficiary_name"),
+    bankName: text("bank_name"),
+    /** The wallet the quote was made for; the order must be paid from it. */
+    fromAddress: text("from_address").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Set once an order is placed from it: a quote is single use. */
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("gaian_quotes_by_owner").on(t.owner, t.createdAt)],
+);
+
 export const gaianOrders = pgTable(
   "gaian_orders",
   {
@@ -993,6 +1027,12 @@ export const gaianOrders = pgTable(
     status: integer("status").notNull(),
     statusLabel: text("status_label").notNull(),
     txHash: text("tx_hash").unique(),
+    /** Paying with XLM: the most the path payment may spend, base units. */
+    sendMaxUnits: numeric("send_max_units", { precision: 30, scale: 0 }),
+    /** Gaian's reasonCode when verification failed. */
+    reason: text("reason"),
+    /** Set once the owner has been told the order ended. */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

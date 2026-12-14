@@ -16,6 +16,7 @@ import { SAVINGS_PATH } from "@/lib/auth-routes";
 import { trpc } from "@/trpc/react";
 import { useSession } from "../../SessionProvider";
 import { dashButtonPrimary, dashButtonSecondary } from "../styles";
+import { GaianCashOut } from "./GaianCashOut";
 import {
   Cell,
   CopyButton,
@@ -386,6 +387,12 @@ function Actions({
   const toggle = (which: typeof open) =>
     setOpen((now) => (now === which ? null : which));
   const hasPots = pots.some((p) => p.target.startsWith("pos:"));
+  // Live through Gaian when this deployment holds Gaian's keys; otherwise the
+  // simulated form stays, and says it is simulated.
+  const gaian = trpc.gaian.verification.useQuery(undefined, {
+    staleTime: 60_000,
+  });
+  const gaianLive = Boolean(gaian.data?.available);
   return (
     <div className="grid gap-4 border-t border-(--dash-line) p-5">
       <div className="flex flex-wrap gap-2">
@@ -438,7 +445,7 @@ function Actions({
           className={dashButtonSecondary}
           onClick={() => toggle("bank")}
         >
-          To a bank (simulated)
+          {gaianLive ? "To a bank or e-wallet" : "To a bank (simulated)"}
         </button>
       </div>
       {open === "receive" ? <Receive address={address} /> : null}
@@ -461,7 +468,18 @@ function Actions({
       {open === "refund" ? (
         <Refund network={network} address={address} />
       ) : null}
-      {open === "bank" ? <ToBank pots={pots} /> : null}
+      {open === "bank" ? (
+        gaianLive ? (
+          <GaianCashOut
+            network={network}
+            address={address}
+            pots={pots}
+            sandbox={gaian.data?.available ? gaian.data.sandbox : false}
+          />
+        ) : (
+          <ToBank pots={pots} />
+        )
+      ) : null}
     </div>
   );
 }

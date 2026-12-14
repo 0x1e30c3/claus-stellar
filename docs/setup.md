@@ -99,9 +99,15 @@ writes a gap to the audit log rather than skipping silently. Amounts are
 always read back from the chain, never taken from a browser.
 
 **Optional partners.** `TRUSTLESS_WORK_API_KEY` turns on escrow checkout for
-shop items marked *escrow*. Gaian (bank off-ramp) runs `GAIAN_MODE=simulated`:
-the quote uses a real Reflector rate and the withdrawal is recorded, labelled
-simulated, with nothing posted to the books.
+shop items marked *escrow*. **Gaian** (cash-out to a local bank or e-wallet):
+with `GAIAN_API_KEY` and `GAIAN_API_SECRET` set, Withdraw offers **To a bank or
+e-wallet**, which pays a QR through Gaian from the owner's wallet (sandbox unless
+`GAIAN_API_URL` says otherwise). For order updates by push, register the webhook
+with `node web/scripts/gaian-probe.mjs webhook https://<your deployment>` and copy
+the secret it writes to `web/.gaian-probe.json` into `GAIAN_WEBHOOK_SECRET`;
+without it, `/api/cron/outbox` polls instead. Without the keys the button is
+**To a bank (simulated)**: a Reflector-rate quote, recorded, labelled simulated,
+nothing posted to the books.
 
 ### The agents (optional)
 

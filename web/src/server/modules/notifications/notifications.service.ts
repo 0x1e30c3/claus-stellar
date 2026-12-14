@@ -244,6 +244,49 @@ export async function notifyGrowWarning(
   });
 }
 
+/**
+ * A cash-out through Gaian reached its end. Once per order (the event key is
+ * the order id). Names the amounts and the recipient the QR itself carries,
+ * nothing more.
+ */
+export async function notifyCashOut(
+  username: string,
+  order: {
+    orderId: string;
+    status: number;
+    fiat: string;
+    usdc: string;
+    to: string | null;
+  },
+) {
+  const profile = await ownerOf(username);
+  if (!profile) return;
+  const who = order.to ? ` to ${order.to}` : "";
+  const done = order.status === 10;
+  const expired = order.status === 22;
+  await dispatch({
+    userId: profile.userId,
+    eventKey: `cash-out:${order.orderId}`,
+    eventType: "cashOut",
+    email: {
+      subject: done
+        ? `Paid: ${order.fiat}${who}`
+        : expired
+          ? "A cash-out expired"
+          : "A cash-out did not go through",
+      title: done
+        ? "The recipient has the money"
+        : "Gaian did not pay this one",
+      message: done
+        ? `Gaian paid ${order.fiat}${who}, for ${order.usdc} USDC from your wallet.`
+        : expired
+          ? `The payment of ${order.fiat}${who} expired before it was completed. If USDC left your wallet for it, contact Gaian support with the order id ${order.orderId}.`
+          : `Gaian could not complete the payment of ${order.fiat}${who}. If USDC left your wallet for it, contact Gaian support with the order id ${order.orderId}.`,
+      path: "/dashboard",
+    },
+  });
+}
+
 export async function sendTestEmail(userId: string): Promise<boolean> {
   const env = getServerEnv();
   if (!env.RESEND_API_KEY) return false;

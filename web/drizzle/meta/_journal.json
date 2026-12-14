@@ -155,6 +155,13 @@
       "when": 1797244282562,
       "tag": "0021_wandering_hannibal_king",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797247686051,
+      "tag": "0022_lucky_psynapse",
+      "breakpoints": true
     }
   ]
 }

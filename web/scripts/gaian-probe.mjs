@@ -64,7 +64,7 @@ function sign(method, path, query, body, ts) {
     .replace(/\//g, "_");
 }
 
-async function call(method, path, { query = "", body } = {}) {
+async function call(method, path, { query = "", body, quiet = false } = {}) {
   if (method !== "GET" && !SANDBOX)
     throw new Error(`Refusing ${method} ${path}: not the sandbox host.`);
   const raw = canonical(body);
@@ -89,6 +89,8 @@ async function call(method, path, { query = "", body } = {}) {
     json = text.slice(0, 400);
   }
   console.log(`\n${method} ${path}${query ? `?${query}` : ""} → ${res.status}`);
+  // An answer that carries a secret is not printed: it goes to the state file.
+  if (quiet) return { status: res.status, json };
   console.log(
     JSON.stringify(json, null, 2).slice(
       0,
@@ -149,8 +151,43 @@ if (cmd === "rate") {
       fromAddress: arg,
     },
   });
+} else if (cmd === "webhook") {
+  // Registers this deployment's /api/gaian/webhook with Gaian. The secret
+  // Gaian answers with is written to the gitignored state file, never to the
+  // terminal: copy it into GAIAN_WEBHOOK_SECRET on the server.
+  if (!arg?.startsWith("https://"))
+    throw new Error("Pass the deployment's https:// origin.");
+  const url = `${arg.replace(/\/+$/, "")}/api/gaian/webhook`;
+  const r = await call("POST", "/api/v2/webhook-endpoints", {
+    body: { url, eventTypes: ["order.status.updated", "user.status.updated"] },
+    quiet: true,
+  });
+  const d = r.json?.data ?? r.json;
+  if (d?.secret) {
+    writeFileSync(
+      stateFile,
+      JSON.stringify(
+        { ...state, webhookId: d.id, webhookSecret: d.secret },
+        null,
+        2,
+      ),
+    );
+    console.log(
+      `Registered ${url} (id ${d.id}). The secret is in ${stateFile}.`,
+    );
+  } else {
+    console.log(
+      "Gaian did not return a secret:",
+      JSON.stringify(r.json).slice(0, 300),
+    );
+  }
+} else if (cmd === "webhook-test") {
+  if (!state.webhookId) throw new Error("Run `webhook <origin>` first.");
+  await call("POST", `/api/v2/webhook-endpoints/${state.webhookId}/test`, {
+    body: { eventType: "order.status.updated" },
+  });
 } else {
   console.log(
-    "Usage: gaian-probe.mjs rate [country] | user | status | quote <G…>",
+    "Usage: gaian-probe.mjs rate [country] | user | status | quote <G…> | webhook <https://origin> | webhook-test",
   );
 }

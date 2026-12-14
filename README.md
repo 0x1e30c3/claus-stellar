@@ -68,8 +68,9 @@ payout, a report, a shop page, a follow-up letter, an answer out of your own boo
 USDC payment in their own wallet, a Soroban contract splits it on arrival, and Claus
 reads it back from the chain, posts it to the ledger and settles the invoice: once,
 however many times it is reported. Releases and refunds are signed by the merchant's
-own wallet; the server holds no Stellar key at all. The one simulated thing is the
-bank off-ramp (Gaian), and it is labelled as such on every screen.
+own wallet; the server holds no Stellar key at all. Cash-out to a local bank or
+e-wallet goes through **Gaian** (pay a QR with USDC); without Gaian keys it falls back
+to a labelled simulation.
 
 ---
 
@@ -207,7 +208,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
 | **Blend** v2 lending pool | `server/modules/stellar/savings/blend.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
 | **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
 | **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
-| **Gaian** off-ramp | `server/modules/stellar/gaian.service.ts` | **simulated**: not connected to Gaian's live API yet ([GAIAN.md](GAIAN.md) is the plan); labelled "simulated" on every screen, no money moves |
+| **Gaian** off-ramp (pay a QR with USDC) | `server/modules/gaian/`, `features/gaian/`, `app/api/gaian/webhook` | **built against the sandbox**: rates, hosted KYC, market status, read QR, quote, order, the owner's wallet signs Gaian's transaction after Claus checks it, verify, webhook + poll, email on the outcome. Signing and the read calls are checked live; a quote is refused until a sandbox user passes KYC, so the first live order is still to come ([GAIAN.md](GAIAN.md) §2.6). Without keys it falls back to a labelled simulation |
 | **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
 
 ### How it holds together
@@ -838,16 +839,16 @@ goes wrong.
 - [x] 524 tests / 76 files and 17 contract tests, typecheck and Biome clean
 - [x] Deployed: [payus-plum.vercel.app](https://payus-plum.vercel.app); `Dockerfile` + `render.yaml` for anywhere else
 
-**One limitation worth naming.** Cashing USDC out to a bank (Gaian) is
-**simulated**. When this was built Gaian listed no Stellar route. Since
-2026-12-12 its docs list Stellar (USDC, an unsigned transaction the payer signs),
-but a quote is made from a QR code, needs a KYC'd user, and the sandbox's
-Stellar support is unverified, so the live path is planned in
-[GAIAN.md](GAIAN.md) and not built. Until then the quote uses a real Reflector
-rate and the withdrawal is recorded as simulated, labelled that way on every
-screen, with nothing posted to the books. Nothing else is simulated: the
-payment, the split, the posting, the release and the refund all run for real on
-testnet.
+**One limitation worth naming.** Cashing out through **Gaian** is built end to
+end against Gaian's sandbox, but its first live order is still to come: Gaian
+quotes only for a user who has passed its identity check, and our sandbox user
+has not yet. Everything up to that point has been called live (signing, rates,
+the KYC link, reading the sandbox VietQR, and a quote that reached the identity
+gate with the Stellar shape accepted); everything after it is tested against
+stubs that follow Gaian's published API ([GAIAN.md](GAIAN.md) §2.6). A
+deployment without Gaian keys shows the old simulation, labelled as such.
+Nothing else is simulated: the payment, the split, the posting, the release and
+the refund all run for real on testnet.
 
 **Deployed demo.** The live URL above still runs the build from before the move to
 Stellar until it is redeployed with the Stellar env set.

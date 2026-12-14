@@ -35,6 +35,7 @@ export function EmailNotificationsRow() {
     paymentPing: true,
     requestReceived: true,
     growWatch: true,
+    cashOut: true,
   });
 
   const hasPrefilledRef = useRef(false);
@@ -50,6 +51,7 @@ export function EmailNotificationsRow() {
         ...query.data.settings.events,
         requestReceived: query.data.settings.events.requestReceived ?? true,
         growWatch: query.data.settings.events.growWatch ?? true,
+        cashOut: query.data.settings.events.cashOut ?? true,
       });
       hasPrefilledRef.current = true;
     } else if (query.data && !query.data.settings) {
@@ -259,6 +261,26 @@ export function EmailNotificationsRow() {
                   <p className="text-xs text-(--dash-ash)">
                     When the pool cannot pay out all of your savings today, or
                     is nearly fully lent. At most once a day.
+                  </p>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={events.cashOut}
+                  onChange={(e) =>
+                    setEvents({ ...events, cashOut: e.target.checked })
+                  }
+                  className="mt-0.5 size-4 rounded border-(--dash-line-strong) bg-(--dash-surface) text-(--dash-fg) focus:ring-(--dash-fg)"
+                />
+                <div>
+                  <span className="text-sm font-medium text-(--dash-fg)">
+                    A cash-out through Gaian ended
+                  </span>
+                  <p className="text-xs text-(--dash-ash)">
+                    When a QR you paid is settled, fails or expires. Once per
+                    payment.
                   </p>
                 </div>
               </label>

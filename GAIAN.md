@@ -330,6 +330,50 @@ These calls used a throwaway testnet account, funded by friendbot.
 - the response's `status: 0` example label, which contradicts the status
   table. We follow the table.
 
+### 2.6 The order flow, built (2026-12-14)
+
+Everything in §4 is built. What has run live and what has only run against
+stubs, stated separately:
+
+- **Live against the sandbox:** signing, rates, creating a user, the hosted
+  KYC link, `/markets`, `parseQr` on the sandbox VietQR, and a quote that
+  reached `403 NATIONALITY_REQUIRED` with the Stellar shape accepted.
+- **Against stubs that follow the OpenAPI (`openapi-payments-v2.json`,
+  re-read 2026-12-14):** quote → order → check → sign → submit → verify →
+  status, the webhook and the poll. `test/gaianCashOut.test.ts` runs that
+  path on a real Postgres with only `fetch` and `rpc.ts` stubbed.
+- **Not yet live:** the first order. It needs one sandbox user APPROVED for
+  VN, which is the owner's KYC step. When it passes, a VietQR order on
+  testnet is the proof, and its hash goes in the checklist below.
+
+Decisions made while building it:
+
+- **Quotes are stored (`gaian_quotes`, migration 0022).** The order is built
+  from the stored row, never from what a browser sends back, so the amount
+  and recipient the owner saw are what the order is held to. A quote is
+  claimed atomically (`used_at`), so two tabs cannot place two orders.
+- **The wallet is checked before the quote is spent.** A short wallet is a
+  sentence ("move the difference first") and costs nothing; the screen then
+  offers the withdrawal from a pot and asks for a fresh price.
+- **The XLM ceiling is stored (`send_max_units`).** The signed copy is held
+  to the ceiling the owner was shown, not to its own `sendMax`, which would
+  let a changed transaction vouch for itself.
+- **Gaian's `tokenAddress` must be our USDC.** If the sandbox settles in a
+  different testnet USDC from the one `STELLAR_USDC_ISSUER` names, the order
+  is refused with a sentence saying so, before anything is signed. That is
+  the first thing the live order will tell us.
+- **One status rule for the screen, the poll and the webhook:** a terminal
+  status (10, 20, 21, 22) is never left, so a late or replayed event cannot
+  reopen a finished order. That is also why deliveries need no dedupe table.
+- **Webhook:** `POST /api/gaian/webhook`, `sha256=` HMAC over
+  `{timestamp}.{raw body}`, refused outside ±5 minutes. Register it with
+  `node scripts/gaian-probe.mjs webhook https://<deployment>`: the secret goes
+  to the gitignored `.gaian-probe.json`, never to the terminal; copy it into
+  `GAIAN_WEBHOOK_SECRET`. `webhook-test` asks Gaian to send a test event.
+- **Poll:** `/api/cron/outbox` asks about paid orders that have not ended and
+  were last touched over two minutes ago.
+- **Email:** one per order when it ends (`cashOut`, on unless turned off).
+
 ## 3. Phase 0: the go/no-go probe (needs the owner, about 0.5 day)
 
 Nothing in phases 1–6 starts until this answers.
@@ -568,7 +612,7 @@ Phases 1–3 are the integration. Without them there is nothing to claim.
 
 ## 8. Checklist
 
-- [ ] Sandbox key in `.env.local` (owner)
+- [x] Sandbox key in `.env.local` (owner)
 - [x] Phase 0 probe; answers written into §2 (steps 1–3; KYC still open)
 - [x] Client + pure checks + tests (2026-12-14):
   - `features/gaian/{sign,status,errors,rates,checkOrder,countries}.ts`;
@@ -583,9 +627,12 @@ Phases 1–3 are the integration. Without them there is nothing to claim.
 - [ ] KYC path for one sandbox user (hosted link, or submitted test data):
       owner's decision
 - [x] Migration 0021, users and KYC (Settings section; tests `gaianVerification`, `gaianVerificationPanel`)
-- [ ] Order flow, one sandbox order `verified`, tx hash recorded here
-- [ ] Webhook + poll
+- [x] Order flow built: read QR, quote (stored, single use), order, check,
+      sign, submit, verify with retry, status (`gaian.orders.ts`,
+      `GaianCashOut.tsx`; tests `gaianOrder`, `gaianCashOut`)
+- [ ] **One sandbox order `verified`, tx hash recorded here** (waits on KYC)
+- [x] Webhook + poll (`/api/gaian/webhook`, `/api/cron/outbox`)
+- [ ] Webhook registered on the deployed URL (`gaian-probe.mjs webhook`)
 - [ ] Screen at 390 px and desktop (Withdraw, Markets panel, Settings)
-- [ ] Privacy: webhook PII never stored or logged (test); "what is public" copy
-- [ ] README: Gaian moves from "simulated" to "live on sandbox" (or the
-      honest reason why not); `HACKATHON.md` §3.7 and `CLAUDE.md` updated
+- [x] Privacy: webhook PII never stored or logged (test); "what is public" copy
+- [x] README, docs (Balance), `CLAUDE.md` updated; `HACKATHON.md` §3.7 still to do

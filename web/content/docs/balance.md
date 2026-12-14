@@ -50,18 +50,41 @@ Sign :: You sign `withdraw` in your wallet for exactly that release
 Settle :: The contract's event marks the release paid, with its hash
 ```
 
-## Cash out to a bank (simulated)
+## Cash out to a bank or e-wallet, via Gaian
 
-**To a bank (simulated)**, beside **Withdraw**, shows what an amount would
-be in a local currency at Reflector's rate and records the request. **It is simulated: no
-money moves and your books are not touched**, and every screen that shows it
-says so.
+**To a bank or e-wallet**, beside **Withdraw**, pays a local bank or e-wallet
+QR code in another country with USDC from your own wallet. **Gaian** pays the
+recipient in their currency: dong, pesos, reais.
 
-The real off-ramp is Gaian. Its API now supports Stellar, but paying out
-through it needs a Gaian account with identity verification, and starts from
-the recipient's QR code rather than a bank account number. Connecting it is
-planned, not built. Until it is, take USDC out with **Withdraw** to your own
-wallet and cash out with a service you already use.
+1. **Verify once** in **Settings → Cash out through Gaian**. Gaian collects
+   your documents on its own page; Claus never sees them. Each country opens
+   separately.
+2. **Paste the QR's text** and press **Read the QR**. You see who it pays and
+   at which bank before any money is mentioned.
+3. **Get the price.** Gaian's binding figures: what they receive, what you
+   pay in USDC, the rate and the fees. The price is held for two minutes.
+4. **Sign and pay.** Your wallet signs one payment. Gaian builds it; Claus
+   checks it is exactly the payment you were shown (amount, destination,
+   memo, expiry) before your wallet sees it and again before it is sent.
+5. **Follow it.** The order list under the form shows each payment's status
+   until Gaian has paid, and you get an email when it ends.
+
+If your wallet holds less USDC than the price, the form offers to move the
+difference out of your balance first: a second signature, then a fresh price.
+You can also pay with **XLM**: the payment then converts on the way, and
+spends at most the amount Gaian states.
+
+Things to know:
+
+- The USDC leaves your wallet for Gaian. It is not posted to your books as a
+  sale or a payout, because it already left them when it moved to your wallet.
+- Once your USDC reaches Gaian it cannot be pulled back from Claus. If Gaian
+  then fails to pay, its support refunds it.
+- A Stellar payment's amount and addresses are public, like any Stellar
+  payment. The recipient's name and your identity are never put on chain.
+- On a deployment without Gaian keys, this button reads **To a bank
+  (simulated)**: it shows an amount at Reflector's rate, records the request,
+  and moves no money.
 
 ## Escrow
 

@@ -103,7 +103,17 @@ export const serverEnvSchema = z.object({
   GAIAN_API_URL: optionalString,
   GAIAN_API_KEY: optionalString,
   GAIAN_API_SECRET: optionalString,
-  /** "simulated" unless Gaian's Stellar support is confirmed and keys are set. */
+  /** The secret Gaian gave the webhook endpoint; without it deliveries are refused. */
+  GAIAN_WEBHOOK_SECRET: optionalString,
+  /**
+   * The one address every Stellar order pays into, once it is known. When
+   * set, an order naming any other deposit address is refused before signing.
+   */
+  GAIAN_STELLAR_DEPOSIT: optionalString,
+  /**
+   * Governs the fallback only: without Gaian keys, Withdraw shows the
+   * simulated cash-out. With keys, the live QR flow is offered instead.
+   */
   GAIAN_MODE: enumVar(["live", "simulated"]).transform(
     (value) => value ?? "simulated",
   ),
@@ -146,6 +156,8 @@ export function getServerEnv() {
     GAIAN_API_URL: process.env.GAIAN_API_URL,
     GAIAN_API_KEY: process.env.GAIAN_API_KEY,
     GAIAN_API_SECRET: process.env.GAIAN_API_SECRET,
+    GAIAN_WEBHOOK_SECRET: process.env.GAIAN_WEBHOOK_SECRET,
+    GAIAN_STELLAR_DEPOSIT: process.env.GAIAN_STELLAR_DEPOSIT,
     GAIAN_MODE: process.env.GAIAN_MODE,
   });
 }
