@@ -513,7 +513,7 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
       // there is nothing to say where typing happens. What went was the
       // rule *above* it, which ran the full width of the panel while the
       // composer stopped well short of both sides.
-      className="rounded-(--dash-radius) border border-(--dash-line-strong) bg-(--dash-surface) p-2.5 focus-within:border-(--dash-fg)"
+      className="rounded-2xl border border-(--dash-line-strong) bg-(--dash-surface) p-2.5 transition-colors focus-within:border-(--dash-fg)"
       onSubmit={(event) => {
         event.preventDefault();
         send(text);
@@ -712,7 +712,7 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
                     <button
                       type="button"
                       onClick={() => send(example)}
-                      className={`group flex w-full items-center gap-3 rounded-(--dash-radius) border border-(--dash-line) px-4 py-3 text-left text-sm transition-colors hover:border-(--dash-line-strong) hover:bg-(--dash-tint) ${dashFocus}`}
+                      className={`group flex w-full items-center gap-3 rounded-xl border border-(--dash-line) px-4 py-3 text-left text-sm transition-colors hover:border-(--dash-line-strong) hover:bg-(--dash-tint) ${dashFocus}`}
                     >
                       <span className="flex-1">{example}</span>
                       <ArrowRight
@@ -757,7 +757,7 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
                     ) : null}
                     {/* The wrapper runs the full width so the day marker can
                       sit in the middle of it; the bubble keeps its measure. */}
-                    <p className="max-w-[85%] rounded-(--dash-radius) rounded-br-sm bg-(--dash-fg) px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-(--dash-surface)">
+                    <p className="max-w-[85%] rounded-2xl rounded-br-md bg-(--dash-fg) px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-(--dash-surface)">
                       {turn.text}
                     </p>
                   </div>
@@ -773,14 +773,18 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
                       <ErrorNote>{turn.text}</ErrorNote>
                     ) : (
                       <>
-                        <p className="text-[15px] leading-relaxed">
-                          {turn.text}
-                        </p>
-                        {turn.source === "document" ? (
-                          <Unchecked name={turn.caption} />
-                        ) : (
-                          <Rows caption={turn.caption} rows={turn.rows} />
-                        )}
+                        {/* The answer and the rows it was read from sit in
+                          one bubble: they are one claim and its evidence. */}
+                        <div className="grid max-w-[92%] gap-3 rounded-2xl rounded-tl-md border border-(--dash-line) bg-(--dash-surface) px-4 py-3">
+                          <p className="text-[15px] leading-relaxed">
+                            {turn.text}
+                          </p>
+                          {turn.source === "document" ? (
+                            <Unchecked name={turn.caption} />
+                          ) : (
+                            <Rows caption={turn.caption} rows={turn.rows} />
+                          )}
+                        </div>
                         <RunBar
                           query={turn.query}
                           rows={turn.rows.length}
@@ -1071,7 +1075,7 @@ function ReconciledReport({ report }: { report: Reconciled }) {
         // sale and its fee separately against books that post the net is
         // the usual cause. Said, not matched: pairing them automatically is
         // how a reconciler starts agreeing with things it should not.
-        <p className="rounded-(--dash-radius) border border-(--dash-line) bg-(--dash-tint) p-3 text-sm leading-relaxed">
+        <p className="rounded-xl border border-(--dash-line) bg-(--dash-tint) p-3 text-sm leading-relaxed">
           The two lists come to the same amount, so these are probably the same
           movements written down differently — a sale and its fee on separate
           lines against one posting of the net, most often.

@@ -82,7 +82,7 @@ export function AdvisorLauncher() {
           // A phone gets the whole screen, over the tab bar; a desk gets a
           // card above the button, tall enough for an answer and its rows.
           "fixed inset-0 z-[45] flex flex-col bg-(--dash-surface) pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
-          "lg:inset-auto lg:right-6 lg:bottom-24 lg:h-[min(44rem,calc(100svh-8rem))] lg:w-[26rem] lg:rounded-(--dash-radius) lg:border lg:border-(--dash-line-strong) lg:pt-0 lg:pb-0 lg:shadow-[0_24px_64px_-24px_rgb(0_0_0/0.35)]",
+          "lg:inset-auto lg:right-6 lg:bottom-24 lg:h-[min(44rem,calc(100svh-8rem))] lg:w-[26rem] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-(--dash-line-strong) lg:pt-0 lg:pb-0 lg:shadow-[0_24px_64px_-24px_rgb(0_0_0/0.35)]",
           "transition-[opacity,visibility] duration-150 motion-reduce:transition-none",
           open ? "visible opacity-100" : "invisible opacity-0",
         )}
