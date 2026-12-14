@@ -89,7 +89,7 @@ async function call(method, path, { query = "", body } = {}) {
     json = text.slice(0, 400);
   }
   console.log(`\n${method} ${path}${query ? `?${query}` : ""} → ${res.status}`);
-  console.log(JSON.stringify(json, null, 2).slice(0, 3000));
+  console.log(JSON.stringify(json, null, 2).slice(0, Number(process.env.PROBE_MAX ?? 3000)));
   return { status: res.status, json };
 }
 
@@ -113,6 +113,15 @@ if (cmd === "rate") {
     const id = r.json?.data?.userId ?? r.json?.data?.id ?? r.json?.userId;
     if (id) writeFileSync(stateFile, JSON.stringify({ userId: id }, null, 2));
   }
+} else if (cmd === "status") {
+  // Read-only: what Gaian knows about the probe's user.
+  if (!state.userId) throw new Error("Run `user` first.");
+  const u = state.userId;
+  await call("GET", `/api/v2/users/${u}`);
+  await call("GET", `/api/v2/users/${u}/markets`);
+  await call("GET", `/api/v2/users/${u}/markets/requirements`);
+  await call("GET", `/api/v2/users/${u}/payment-methods`);
+  await call("GET", "/api/v2/limits/user", { query: `userId=${u}` });
 } else if (cmd === "quote") {
   if (!state.userId) throw new Error("Run `user` first.");
   if (!arg?.startsWith("G")) throw new Error("Pass a testnet G… address.");
@@ -132,5 +141,5 @@ if (cmd === "rate") {
     },
   });
 } else {
-  console.log("Usage: gaian-probe.mjs rate | user | quote <G…>");
+  console.log("Usage: gaian-probe.mjs rate [country] | user | status | quote <G…>");
 }

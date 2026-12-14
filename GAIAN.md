@@ -236,6 +236,41 @@ self-serve, legal, and the OpenAPI specs `openapi-{payments,user,webhook}-v2.jso
   paid. It stays a [VERIFY] until a quote succeeds. VN is on route 4, PH on
   route 7, and every other corridor on route 5.
 
+### 2.3 Phase 0, step 2: `user` and `status` (2026-12-14, sandbox)
+
+One sandbox user was created. Its id is kept only in the gitignored
+`web/.gaian-probe.json`. Everything below was read back with GETs.
+
+- **A new user starts empty:** `kycStatus: NOT_STARTED`, all 8 markets
+  `NOT_STARTED`, and `QR_PAYMENT` and `CARD_PAYMENT` both `NOT_STARTED`.
+- **KYC needs two different amounts of data.**
+  - **Profile only.** AR, BR, CO, ID, PE and TH need the 12 required
+    profile fields and **no images**. The fields are: first and last name,
+    national ID, its type, nationality, occupation, country of residence,
+    email, date of birth, address line 1, city and ID expiry date.
+  - **Profile plus documents.** **VN** adds issue date, gender, phone, the
+    front, back and hold-ID images, and a `kycReport` PDF. **PH** adds the
+    same except the issue date.
+  - The only sandbox QR is a VietQR, so the demo corridor is the one that
+    asks the most.
+- **Limits, as the sandbox reports them for this user:**
+  - every corridor caps the next transaction at **USD 4,000**, the tenant
+    cap, except **ID at USD 559** and **TH at USD 650**;
+  - per day: BR allows USD 100,000; ID and TH USD 6,500; the rest USD
+    50,000;
+  - velocity: 4 orders per 60 s.
+- **`limits` reports a tenth country, KH, with `supported: false`.**
+  Markets has 8 keys and the rate endpoint has 9 corridors, so the three
+  lists differ again. The screen keys everything by country code and
+  renders only what `supported` and the rate endpoint agree on.
+- **`limits` lists BO, but `markets` does not.** So a Bolivian user's market
+  status cannot be read.
+
+Still open, and decided by step 3:
+- what a quote answers before KYC;
+- whether sandbox KYC can pass, through the hosted link or through
+  submitted test data.
+
 **Not documented, so each is a [VERIFY]:**
 - the Stellar `depositAddress`;
 - whether the sandbox serves `chainId 148`;
