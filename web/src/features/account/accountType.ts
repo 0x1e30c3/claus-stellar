@@ -1,5 +1,4 @@
 import {
-  AGENTS_PATH,
   DASHBOARD_PATH,
   DEVELOPERS_PATH,
   INVOICES_PATH,
@@ -62,7 +61,6 @@ const NAV: Record<AccountType, readonly string[]> = {
   // person gets Markets in its place: what their money is worth elsewhere.
   personal: [
     DASHBOARD_PATH,
-    AGENTS_PATH,
     LINKS_PATH,
     REQUESTS_PATH,
     INVOICES_PATH,
@@ -73,7 +71,6 @@ const NAV: Record<AccountType, readonly string[]> = {
   ],
   business: [
     DASHBOARD_PATH,
-    AGENTS_PATH,
     INVOICES_PATH,
     TRANSACTIONS_PATH,
     SAVINGS_PATH,

@@ -7,12 +7,10 @@ import {
   Link2,
   PiggyBank,
   Settings,
-  Sparkles,
   Store,
   Table2,
 } from "lucide-react";
 import {
-  AGENTS_PATH,
   DASHBOARD_PATH,
   DEVELOPERS_PATH,
   INVOICES_PATH,
@@ -43,12 +41,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Overview",
     description: "Balance, payment link and recent activity.",
     icon: LayoutGrid,
-  },
-  {
-    href: AGENTS_PATH,
-    label: "Agents",
-    description: "Ask about your money, and run the seats that think.",
-    icon: Sparkles,
   },
   {
     href: LINKS_PATH,
@@ -123,7 +115,6 @@ const GROUPS: readonly { label: string; hrefs: readonly string[] }[] = [
     label: "Get paid",
     hrefs: [LINKS_PATH, INVOICES_PATH, STOREFRONT_PATH, REQUESTS_PATH],
   },
-  { label: "Agents", hrefs: [AGENTS_PATH] },
   { label: "Build", hrefs: [DEVELOPERS_PATH] },
 ];
 

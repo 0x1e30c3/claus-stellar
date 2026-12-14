@@ -28,20 +28,23 @@ describe("account type navigation", () => {
     expect(hiddenFor(null, NAV_ITEMS)).toEqual([]);
   });
 
-  it("puts invoices first for a business, after the two every type has", () => {
+  it("puts invoices first for a business, after the Overview", () => {
     const nav = hrefs(navFor("business", NAV_ITEMS));
-    // Overview and Agents lead for everyone; what follows is what the
-    // account type is for. The point is the order of the first few, not the
-    // whole list — adding a page further down should not break this.
-    expect(nav.slice(0, 4)).toEqual([
+    // The Overview leads for everyone; what follows is what the account type
+    // is for. The point is the order of the first few, not the whole list —
+    // adding a page further down should not break this.
+    expect(nav.slice(0, 3)).toEqual([
       DASHBOARD_PATH,
-      AGENTS_PATH,
       INVOICES_PATH,
       TRANSACTIONS_PATH,
     ]);
     expect(nav).toContain(LINKS_PATH);
     expect(nav).toContain(DEVELOPERS_PATH);
     expect(nav.at(-1)).toBe(SETTINGS_PATH);
+  });
+
+  it("has no Agents page: the Advisor is a panel on every page", () => {
+    expect(hrefs([...NAV_ITEMS])).not.toContain(AGENTS_PATH);
   });
 
   it("keeps business tools out of a personal account, but reachable", () => {

@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { AdvisorLauncher } from "./AdvisorLauncher";
 import { useDashboardMode } from "./DashboardBackground";
 import { DemoBanner } from "./DemoBanner";
 import { groupNav, NAV_ITEMS, type NavItem } from "./navItems";
@@ -92,7 +93,7 @@ function DashboardNavLayout({
   pathname: string;
   contentClassName?: string;
 }) {
-  const { accountType } = useSession();
+  const { accountType, username } = useSession();
   const items = navFor(accountType, NAV_ITEMS);
   const mainItems = items.filter((item) => item.href !== SETTINGS_PATH);
   const footerItems = items.filter((item) => item.href === SETTINGS_PATH);
@@ -146,6 +147,7 @@ function DashboardNavLayout({
       <div className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 rounded-(--dash-radius) border border-(--dash-line-solid) bg-(--dash-surface) lg:hidden">
         <MobileTabs pathname={pathname} items={items} />
       </div>
+      {username ? <AdvisorLauncher /> : null}
     </div>
   );
 }

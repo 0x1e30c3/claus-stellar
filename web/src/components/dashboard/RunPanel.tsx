@@ -55,6 +55,7 @@ export function RunPanel({
         // cannot see. `inert` takes the whole subtree out of both.
         inert={!open}
         aria-label={title}
+        data-run-panel={open ? "open" : "closed"}
         className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col border-l border-(--dash-line-strong) bg-(--dash-surface) transition-transform duration-200 motion-reduce:transition-none ${
           open ? "translate-x-0" : "translate-x-full"
         }`}

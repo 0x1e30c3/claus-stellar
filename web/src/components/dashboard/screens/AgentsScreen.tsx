@@ -282,7 +282,12 @@ function Conversations({
   );
 }
 
-export function AgentsScreen() {
+/**
+ * The Advisor's conversation. `compact` is the floating panel's shape: no
+ * rail beside it (the history is a drawer at every width), and it fills the
+ * panel instead of measuring itself against the page.
+ */
+export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
   const status = trpc.agents.status.useQuery();
   const utils = trpc.useUtils();
   const chats = trpc.agents.chats.useQuery();
@@ -499,7 +504,9 @@ export function AgentsScreen() {
 
   if (status.data && !status.data.configured)
     return (
-      <div className="grid place-items-center py-24 text-center">
+      <div
+        className={`grid place-items-center text-center ${compact ? "h-full px-6" : "py-24"}`}
+      >
         <div className="max-w-sm">
           <p className="text-lg">The seats that think are off</p>
           <p className="mt-2 text-sm leading-6 text-(--dash-ash)">
@@ -649,31 +656,55 @@ export function AgentsScreen() {
     // Measured against the shell rather than guessed: the page header and
     // the main's own padding take 259px on a desktop and rather more on a
     // phone, where the tab bar is also in the way.
-    <div className="flex h-[calc(100svh-19rem)] min-h-96 gap-5 lg:h-[calc(100svh-17rem)]">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div
+      className={
+        compact
+          ? "flex h-full min-h-0"
+          : "flex h-[calc(100svh-19rem)] min-h-96 gap-5 lg:h-[calc(100svh-17rem)]"
+      }
+    >
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${compact ? "px-4 pb-4" : ""}`}
+      >
         {/* Below `lg` the rail is a drawer, so the way to it has to be on the
           page. It sits above the transcript rather than in the composer:
           the composer is for asking, and this is not asking. */}
-        <div className="flex shrink-0 items-center justify-between gap-3 pb-1 lg:hidden">
+        <div
+          className={`flex shrink-0 items-center justify-between gap-3 ${compact ? "border-b border-(--dash-line) py-2" : "pb-1 lg:hidden"}`}
+        >
           <p className="min-w-0 truncate text-[11px] text-(--dash-ash)">
             {openTitle}
           </p>
-          <button
-            type="button"
-            onClick={() => setRailOpen(true)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border border-(--dash-line) px-2.5 py-1 text-[11px] text-(--dash-ash) transition-colors hover:border-(--dash-line-strong) hover:text-(--dash-fg) ${dashFocus}`}
-          >
-            <History className="size-3.5" aria-hidden />
-            History
-            {chats.data?.chats.length ? ` (${chats.data.chats.length})` : ""}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {compact && turns.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => openConversation(null)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full border border-(--dash-line) px-2.5 py-1 text-[11px] text-(--dash-ash) transition-colors hover:border-(--dash-line-strong) hover:text-(--dash-fg) ${dashFocus}`}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                New
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setRailOpen(true)}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border border-(--dash-line) px-2.5 py-1 text-[11px] text-(--dash-ash) transition-colors hover:border-(--dash-line-strong) hover:text-(--dash-fg) ${dashFocus}`}
+            >
+              <History className="size-3.5" aria-hidden />
+              History
+              {chats.data?.chats.length ? ` (${chats.data.chats.length})` : ""}
+            </button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {turns.length === 0 && !busy && !history.isLoading ? (
             // Nothing asked yet: an introduction and the questions it can
             // actually answer. The composer does not move to meet them — a
             // reply box that travels is one you have to find twice.
-            <div className="mx-auto flex h-full w-full max-w-xl flex-col justify-center py-6">
+            <div
+              className={`mx-auto flex w-full max-w-xl flex-col justify-center ${compact ? "min-h-full py-5" : "h-full py-6"}`}
+            >
               <div className="text-center">
                 <Sparkles
                   className="mx-auto size-5 text-(--dash-ash)"
@@ -705,7 +736,9 @@ export function AgentsScreen() {
               {historyNote ? <div className="mt-4">{historyNote}</div> : null}
             </div>
           ) : (
-            <div className={`${COLUMN} grid gap-6 py-6`}>
+            <div
+              className={`${COLUMN} grid ${compact ? "gap-5 py-4" : "gap-6 py-6"}`}
+            >
               {historyNote}
               {kept.length > 0 ? (
                 <p className="text-center text-[11px] text-(--dash-ash)">
@@ -799,7 +832,11 @@ export function AgentsScreen() {
       {/* The rail, where there is room for it. */}
       <aside
         aria-label="Conversations"
-        className="hidden w-60 shrink-0 border-l border-(--dash-line) pl-4 lg:block"
+        className={
+          compact
+            ? "hidden"
+            : "hidden w-60 shrink-0 border-l border-(--dash-line) pl-4 lg:block"
+        }
       >
         <Conversations
           chats={chats.data?.chats ?? []}
