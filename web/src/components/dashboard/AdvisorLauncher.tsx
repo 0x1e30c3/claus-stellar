@@ -3,7 +3,6 @@
 import { Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { trpc } from "@/trpc/react";
 import { AgentsScreen } from "./screens/AgentsScreen";
 import { dashFocus } from "./styles";
 
@@ -21,14 +20,13 @@ import { dashFocus } from "./styles";
 //   ancestor their containing block and pin them inside the panel.
 // - Escape closes the panel only when no drawer is open over it: the drawer
 //   listens for Escape too, and one key should close one thing.
+// - The button is there whether or not a model is configured. Hiding it made
+//   the Advisor look missing rather than off; the panel says which.
 
 /** `?advisor=open` opens it, which is where the old /agents page now sends people. */
 export const ADVISOR_PARAM = "advisor";
 
 export function AdvisorLauncher() {
-  const status = trpc.agents.status.useQuery(undefined, {
-    staleTime: 5 * 60_000,
-  });
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -71,9 +69,6 @@ export function AdvisorLauncher() {
       window.removeEventListener("keydown", onKey);
     };
   }, [open, hide]);
-
-  // No model on this deployment: a button that opens onto "off" is noise.
-  if (!status.data?.configured) return null;
 
   return (
     <>

@@ -508,10 +508,11 @@ export function AgentsScreen({ compact = false }: { compact?: boolean } = {}) {
         className={`grid place-items-center text-center ${compact ? "h-full px-6" : "py-24"}`}
       >
         <div className="max-w-sm">
-          <p className="text-lg">The seats that think are off</p>
+          <p className="text-lg">The Advisor is off</p>
           <p className="mt-2 text-sm leading-6 text-(--dash-ash)">
-            No model is configured on this deployment, so the six that call one
-            are not available. Everything on the money path is unaffected.
+            No model is configured on this deployment, so the six seats that
+            call one are not available. Payments, the ledger and every page you
+            use to move money work as usual.
           </p>
         </div>
       </div>
