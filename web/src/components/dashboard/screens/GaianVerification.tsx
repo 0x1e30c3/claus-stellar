@@ -119,6 +119,11 @@ export function GaianVerification() {
               .
             </p>
           ) : null}
+          <p className="border-t border-(--dash-line-solid) px-5 py-3 text-sm leading-6 text-(--dash-ash)">
+            These are the {v.markets.length} countries Gaian pays out to, as
+            Gaian lists them. One verification can open several; each country
+            asks for its own documents.
+          </p>
           <Ledger
             className="border-0 border-t border-(--dash-line-solid)"
             style={{ "--row-actions": "0rem" } as React.CSSProperties}

@@ -54,6 +54,7 @@ describe("Cash out through Gaian (Settings)", () => {
     });
     expect(screen.getByText("Verified. You can cash out here.")).toBeTruthy();
     expect(screen.getByText("Checking")).toBeTruthy();
+    expect(screen.getByText(/the 2 countries Gaian pays out to/)).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Continue verification" }),
     ).toBeTruthy();
