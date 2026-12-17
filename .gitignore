@@ -12,6 +12,7 @@ dist/
 .claude
 .superstack/
 coverage/
+push.sh
 
 *.tsbuildinfo
 .vercel
