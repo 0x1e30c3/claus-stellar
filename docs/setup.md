@@ -201,6 +201,16 @@ What a demo account may not do is fenced in code, not by `NODE_ENV`:
   verified.
 - **Never links Telegram**, which would bind a stranger's chat to a sandbox.
 
+**Test funds.** On testnet, every pay button (invoice, pay link, shop) and
+the dashboard's "Turn on USDC" steps offer **Get test USDC for your wallet**
+(`TestFundsButton` → `POST /api/payments/stellar/faucet`). Circle's testnet
+USDC has no faucet a program can call, so it is Friendbot for a new account,
+then one trade the visitor's own wallet signs: a USDC trustline if missing,
+and 1 000 test XLM sold into USDC on the testnet order book with a 3% floor.
+The server signs nothing; the signed copy is held to exactly that trade
+(`readFaucetTrade`) before it is sent, so the public route cannot relay
+anything else. Limited per caller and per wallet; refused on mainnet.
+
 Every screen carries a band saying what this is. Demo accounts accumulate,
 one per visitor: there is no cleanup job yet, so delete them between rounds
 if you run this for long.
@@ -328,12 +338,13 @@ Afterwards, point the Telegram webhook at the new host
 | `GET /api/cron/invoices` | issues due recurring invoices, sends overdue reminders | daily |
 | `GET /api/cron/outbox` | runs queued money-path work (a settlement that failed inline), expires stale proposals | every minute |
 | `GET /api/cron/stellar` | the event watcher: records payments, withdrawals and refunds the browser did not report | every minute |
+| `GET /api/cron/grow` | reads every savings position and venue price, emails a warning when a position cannot be paid out in full | hourly |
 
-`render.yaml` schedules all three — as containers that share the app's image and
+`render.yaml` schedules all four — as containers that share the app's image and
 call the routes with `web/scripts/cron.mjs`, so a missed run shows up as a
 failed job rather than a quiet success. (`web/vercel.json` schedules only
-the first, for a Vercel deploy; `.github/workflows/outbox.yml` calls the
-other two.) Locally you can call any of them by hand:
+the first, for a Vercel deploy; `.github/workflows/outbox.yml` calls outbox and stellar,
+`.github/workflows/grow.yml` calls grow.) Locally you can call any of them by hand:
 
 ```sh
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/invoices

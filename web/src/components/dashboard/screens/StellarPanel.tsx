@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { type ReactNode, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMinor } from "@/features/invoices/money";
+import { TestFundsButton } from "@/features/payments/stellar/TestFundsButton";
 import {
   accountUrl,
   contractUrl,
@@ -190,6 +191,13 @@ function Activate({
               Freighter on Testnet, press{" "}
               <strong className="text-(--dash-fg)">Fund with Friendbot</strong>.
               It is free.
+              <span className="mt-3 block">
+                Or do this step and the next in one go, with some test USDC on
+                top:
+              </span>
+              <span className="mt-2 block">
+                <TestFundsButton network={network} />
+              </span>
             </>
           ) : (
             "Every Stellar account keeps a small XLM reserve, and pays its fees in XLM."
@@ -238,7 +246,9 @@ function Step({
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium">{title}</p>
-        <p className="mt-1 text-sm leading-6 text-(--dash-ash)">{children}</p>
+        <div className="mt-1 text-sm leading-6 text-(--dash-ash)">
+          {children}
+        </div>
       </div>
     </li>
   );

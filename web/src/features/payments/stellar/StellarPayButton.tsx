@@ -5,6 +5,7 @@ import { post } from "@/features/payments/post";
 import { type StellarNetwork, txUrl } from "@/features/stellar/explorer";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/react";
+import { TestFundsButton } from "./TestFundsButton";
 import { connectWallet, signXdr, txHash } from "./wallet";
 
 // Paying: USDC on Stellar, through claus_router. The payer
@@ -172,6 +173,7 @@ export function StellarPayButton({
         {network === "testnet" ? "Stellar testnet · " : "Stellar · "}
         Your own wallet · split on arrival
       </p>
+      {busy ? null : <TestFundsButton network={network} />}
       {error ? (
         <p className="text-sm font-medium" role="alert">
           {error}

@@ -15,6 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { ReadPayment } from "../../../features/gaian/checkOrder";
 import type { ChainEvent } from "../../../features/stellar/events";
+import { FRIENDBOT_URL } from "../../../features/stellar/faucet";
 import { type StellarConfig, stellarConfig } from "./stellar.config";
 import {
   PayerNotReadyError,
@@ -984,4 +985,23 @@ export async function walletHoldings(
     assetUnits: line ? unitsOf(line.balance) : 0n,
     trustline: Boolean(line),
   };
+}
+
+/**
+ * Testnet only: asks Friendbot to create `address` with lumens. Signs
+ * nothing; Friendbot pays from its own account. An account that already
+ * exists is refused by Friendbot, which is not a failure here.
+ */
+export async function friendbot(address: string): Promise<void> {
+  const c = config();
+  if (c.network !== "testnet")
+    throw new StellarOffError("Friendbot only exists on testnet.");
+  const res = await fetch(
+    `${FRIENDBOT_URL}?addr=${encodeURIComponent(address)}`,
+    { signal: AbortSignal.timeout(20_000) },
+  ).catch(() => null);
+  if (!res)
+    throw new TxFailedError("Friendbot did not answer. Try again in a minute.");
+  if (res.ok || res.status === 400) return;
+  throw new TxFailedError("Friendbot did not answer. Try again in a minute.");
 }
