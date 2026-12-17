@@ -15,7 +15,7 @@ import { dashButtonPrimary, dashButtonSecondary } from "../styles";
 import { ErrorNote } from "./kit";
 import { useRound } from "./stellarRound";
 
-// Pay a local QR code with USDC, through Gaian (GAIAN.md §4.5).
+// Pay a local QR code with USDC, through Gaian (docs/GAIAN.md §4.5).
 //
 // Read the QR first, so the person sees *who* they are paying before any
 // money is mentioned; then Gaian's binding price with its two-minute clock;
