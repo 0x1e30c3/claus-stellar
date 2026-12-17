@@ -29,7 +29,7 @@
 | **Try it** | **[payus-plum.vercel.app](https://payus-plum.vercel.app)** |
 | Code | [github.com/0x1e30c3/claus-stellar](https://github.com/0x1e30c3/claus-stellar) |
 | Contract (testnet) | [`CC4NA3IY…LSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2) on stellar.expert |
-| Plan and checked facts | [`HACKATHON.md`](HACKATHON.md) |
+| Plan and checked facts | [`docs/HACKATHON.md`](docs/HACKATHON.md) |
 | Development notes | [`docs/development.md`](docs/development.md) |
 
 **Everything here runs on the Stellar testnet.** Every contract call and every screen is live,
@@ -208,7 +208,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
 | **Blend** v2 lending pool | `server/modules/stellar/savings/blend.ts`, `features/stellar/blend.ts` | real: `submit` built for the owner's wallet and simulated against the live `TestnetV2` pool; position, `b_rate` and the rate curve read from the pool |
 | **Reflector** fiat FX feed | `server/modules/stellar/reflector.ts`, probed by `web/scripts/stellar/reflector-probe.mjs` | real (testnet feed) |
 | **Trustless Work** single-release escrow | `server/modules/stellar/{trustless,escrow.service}.ts` | built against their published OpenAPI; needs a `TRUSTLESS_WORK_API_KEY` to run |
-| **Gaian** off-ramp (pay a QR with USDC) | `server/modules/gaian/`, `features/gaian/`, `app/api/gaian/webhook` | **built against the sandbox**: rates, hosted KYC, market status, read QR, quote, order, the owner's wallet signs Gaian's transaction after Claus checks it, verify, webhook + poll, email on the outcome. Signing and the read calls are checked live; a quote is refused until a sandbox user passes KYC, so the first live order is still to come ([GAIAN.md](GAIAN.md) §2.6). Without keys it falls back to a labelled simulation |
+| **Gaian** off-ramp (pay a QR with USDC) | `server/modules/gaian/`, `features/gaian/`, `app/api/gaian/webhook` | **built against the sandbox**: rates, hosted KYC, market status, read QR, quote, order, the owner's wallet signs Gaian's transaction after Claus checks it, verify, webhook + poll, email on the outcome. Signing and the read calls are checked live; a quote is refused until a sandbox user passes KYC, so the first live order is still to come ([docs/GAIAN.md](docs/GAIAN.md) §2.6). Without keys it falls back to a labelled simulation |
 | **Fystack** MPC | (none) | future work: the platform key could live in an MPC wallet; the hosted API shows no Stellar signing yet |
 
 ### How it holds together
@@ -273,7 +273,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
    `pnpm contracts:deploy` (`scripts/stellar/deploy.sh`) for your own deployment.
 
 The full plan, the facts checked against each tool, and what was verified live are
-in [`HACKATHON.md`](HACKATHON.md).
+in [`docs/HACKATHON.md`](docs/HACKATHON.md).
 
 ---
 
@@ -849,7 +849,7 @@ quotes only for a user who has passed its identity check, and our sandbox user
 has not yet. Everything up to that point has been called live (signing, rates,
 the KYC link, reading the sandbox VietQR, and a quote that reached the identity
 gate with the Stellar shape accepted); everything after it is tested against
-stubs that follow Gaian's published API ([GAIAN.md](GAIAN.md) §2.6). A
+stubs that follow Gaian's published API ([docs/GAIAN.md](docs/GAIAN.md) §2.6). A
 deployment without Gaian keys shows the old simulation, labelled as such.
 Nothing else is simulated: the payment, the split, the posting, the release and
 the refund all run for real on testnet.
@@ -899,10 +899,11 @@ so the site and the repository say the same thing.
 
 | Doc | What's in it |
 |---|---|
+| [Documentation index](docs/README.md) | Overview of the project docs and which notes are archived |
 | [`/docs`](web/content/docs) | The docs site: product guide pages in `web/content/docs`, the rest read from the files below |
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
 | [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
-| [`HACKATHON.md`](HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |
+| [`docs/HACKATHON.md`](docs/HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |
 | [Development notes](docs/development.md) | Open design questions (savings pots and their locks first), remaining work, and the checklist to the deadline |
 | [The earlier plan](docs/plan.md) | Archived: the PayPal-era work plan, written as it happened |
 | [The earlier submission](docs/submission.md) | Archived: the PayPal AI Hackathon write-up |
