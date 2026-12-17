@@ -18,7 +18,7 @@ import { StellarOffError } from "./stellar.errors";
 // 2026-12-08 its v2 docs listed no Stellar chain. On 2026-12-12 they do
 // (chainId 148, USDC, an unsigned XDR the payer signs), but a quote is built
 // from a QR code and needs a KYC'd Gaian user, and whether the sandbox serves
-// Stellar is unverified. Until that is probed with a key (GAIAN.md, phase 0)
+// Stellar is unverified. Until that is probed with a key (docs/GAIAN.md, phase 0)
 // this records the off-ramp as **simulated**: the quote is real arithmetic
 // at Reflector's rate, and nothing else happens.
 //
@@ -27,7 +27,7 @@ import { StellarOffError } from "./stellar.errors";
 // The payouts row (status `simulated`, rail `gaian`) and the audit entry are
 // the record, and every screen that shows it says "simulated".
 //
-// GAIAN_MODE=live is refused until the live path in GAIAN.md is built: a
+// GAIAN_MODE=live is refused until the live path in docs/GAIAN.md is built: a
 // withdrawal to the owner's own wallet, then Gaian's own unsigned payment,
 // checked before and after the wallet signs it.
 
@@ -50,7 +50,7 @@ function mode(): "simulated" {
   const m = getServerEnv().GAIAN_MODE ?? "simulated";
   if (m !== "simulated")
     throw new StellarOffError(
-      "The live Gaian path is not built yet (see GAIAN.md), so only GAIAN_MODE=simulated is supported.",
+      "The live Gaian path is not built yet (see docs/GAIAN.md), so only GAIAN_MODE=simulated is supported.",
     );
   return m;
 }
