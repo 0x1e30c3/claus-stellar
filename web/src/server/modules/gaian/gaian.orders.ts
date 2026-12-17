@@ -33,7 +33,7 @@ import { gaian, gaianConfig } from "./gaian.client";
 import { GaianError, GaianOffError } from "./gaian.errors";
 import { ensureGaianUser, readMarkets } from "./gaian.service";
 
-// Pay a local QR code with USDC, through Gaian (GAIAN.md §4).
+// Pay a local QR code with USDC, through Gaian (docs/GAIAN.md §4).
 //
 // Read the QR → quote → place the order → the owner's wallet signs Gaian's
 // transaction → submit → verify → follow it to the end. Claus signs nothing
