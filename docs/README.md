@@ -1,20 +1,25 @@
-# Claus
+# Dokumentasi
 
-USDC payments on Stellar that a team of agents can operate: a Soroban
-contract splits every payment on arrival, every agent proposes, and a
-deterministic Guardian decides.
+Dokumen proyek dikelompokkan berdasarkan tujuan. Mulai dari README utama untuk
+gambaran produk dan cara menjalankannya.
 
-These are the working documents:
+## Panduan proyek
 
-- **[Setting it up](setup.md)** — what to install, which keys to get, and
-  how to deploy it.
-- **[Accepting payments](api.md)** — the widget, the checkout API, signed
-  webhooks and the `@claus/js` library.
-- **[The plan](plan.md)** — what was built, in what order, and the
-  decisions taken along the way. Written as it happened.
-- **[The submission](submission.md)** — the hackathon write-up: why this
-  was built, what broke along the way, and what the failures taught.
+| Dokumen | Isi |
+|---|---|
+| [`setup.md`](setup.md) | Persiapan lokal, konfigurasi, dan deployment |
+| [`api.md`](api.md) | Checkout API, widget, SDK, dan webhook |
+| [`development.md`](development.md) | Catatan pengembangan, keputusan terbuka, dan pekerjaan tersisa |
+| [`plan.md`](plan.md) | Rencana lama era PayPal; dipertahankan sebagai arsip |
+| [`submission.md`](submission.md) | Naskah submission PayPal AI Hackathon; dipertahankan sebagai arsip |
 
-The repository's own [README](../README.md) is the short version, and
-`CLAUDE.md` at the root is the map for anyone (or anything) changing the
-code.
+## Catatan teknis Stellar
+
+| Dokumen | Isi |
+|---|---|
+| [`HACKATHON.md`](HACKATHON.md) | Keputusan dan fakta implementasi Stellar yang diperiksa selama Build Your Bridge, termasuk status submission |
+| [`GAIAN.md`](GAIAN.md) | Integrasi off-ramp Gaian, hasil pemeriksaan sandbox, desain, serta pekerjaan yang masih perlu verifikasi |
+
+`CLAUDE.md` di root berisi panduan kerja untuk agen coding. Untuk status produk
+terkini, gunakan README utama dan bagian status pada catatan teknis terkait;
+dokumen bertanda arsip menjelaskan konteks lama.
