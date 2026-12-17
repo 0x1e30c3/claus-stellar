@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Phase 0 of GAIAN.md: what does Gaian's API actually answer for Stellar?
+// Phase 0 of docs/GAIAN.md: what does Gaian's API actually answer for Stellar?
 // No dependencies. Reads GAIAN_API_URL / GAIAN_API_KEY / GAIAN_API_SECRET
 // from the environment or web/.env.local, and never prints the secret.
 //
