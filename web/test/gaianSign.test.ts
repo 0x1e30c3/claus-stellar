@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canonicalBody, gaianSignature } from "../src/features/gaian/sign";
 
 // Gaian's signing recipe. The sandbox accepted requests signed this way on
-// 2026-12-12 (GAIAN.md §2.2); these hold the recipe down without a key.
+// 2026-12-12 (docs/GAIAN.md §2.2); these hold the recipe down without a key.
 
 const base = {
   apiKey: "gaian_pub_test",
