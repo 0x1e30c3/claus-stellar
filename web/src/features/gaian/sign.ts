@@ -14,7 +14,7 @@ import { createHmac } from "node:crypto";
 /**
  * The JSON body as the gateway will re-serialise it, or "" for none. An empty
  * object counts as none: the sandbox verifies `{}` as an empty body, so `{}`
- * signed as "{}" is refused (found 2026-12-14, GAIAN.md §2.5), and it is
+ * signed as "{}" is refused (found 2026-12-14, docs/GAIAN.md §2.5), and it is
  * then not sent at all.
  */
 export function canonicalBody(
