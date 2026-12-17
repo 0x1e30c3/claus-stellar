@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       "escrow_not_configured",
       "Escrow orders are not set up here.",
     );
-  if (!rateLimit(`stellar:escrow:${clientKey(request)}`, 10, 60_000).ok)
+  if (!(await rateLimit(`stellar:escrow:${clientKey(request)}`, 10, 60_000)).ok)
     return payError(429, "rate_limited", "Too many attempts; wait a minute.");
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success)

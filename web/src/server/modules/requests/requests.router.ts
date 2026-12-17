@@ -40,7 +40,7 @@ export const requestsRouter = createTRPCRouter({
     .output(requestOutput)
     .mutation(async ({ ctx, input }) => {
       const me = await requireUsername(ctx.privyUserId);
-      if (!rateLimit(`requests:create:${me}`, 30, 60 * 60_000).ok)
+      if (!(await rateLimit(`requests:create:${me}`, 30, 60 * 60_000)).ok)
         throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
       const created = await createRequest(me, input).catch(mapError);
       void notifyRequestReceived(input.to, me, created.id).catch(() => {});

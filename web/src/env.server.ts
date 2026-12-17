@@ -41,6 +41,15 @@ export const serverEnvSchema = z.object({
   PRIVY_APP_ID: optionalString,
   PRIVY_APP_SECRET: optionalString,
   RESEND_API_KEY: optionalString,
+  /**
+   * Upstash Redis for rate limits shared across serverless instances. The
+   * Vercel integration sets the KV_* pair; Upstash's own names also work.
+   * Without either, limits are counted in this process's memory.
+   */
+  KV_REST_API_URL: optionalString,
+  KV_REST_API_TOKEN: optionalString,
+  UPSTASH_REDIS_REST_URL: optionalString,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
   /** The bot that carries approvals. Without it, Telegram is simply off. */
   TELEGRAM_BOT_TOKEN: optionalString,
   /** Sent back by Telegram as X-Telegram-Bot-Api-Secret-Token. */
@@ -128,6 +137,10 @@ export function getServerEnv() {
     PRIVY_APP_ID: process.env.PRIVY_APP_ID,
     PRIVY_APP_SECRET: process.env.PRIVY_APP_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    KV_REST_API_URL: process.env.KV_REST_API_URL,
+    KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
     EMAIL_FROM: process.env.EMAIL_FROM,

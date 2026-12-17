@@ -1,0 +1,21 @@
+# `vercel deploy` from this machine uploads the working tree, and local build
+# outputs (gigabytes) are not in git. Vercel installs and builds on its side.
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.next
+**/.next-local
+**/out
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.claude
+.agents
+.superstack
+backups
+design-ref
+contracts/target
+contracts/**/test_snapshots
+.stellar
+web/--full-page

@@ -162,7 +162,16 @@ browser could confirm, and what expires stale proposals. On Vercel:
   choice to avoid: money stays in `in_flight` until something calls it.
 
 Postgres is not included either way; Neon or Supabase both work, and
-`DATABASE_URL` is all the app wants.
+`DATABASE_URL` is all the app wants. Through the Vercel Marketplace:
+
+- **Neon** sets `DATABASE_URL` (pooled, which is what serverless functions
+  should use) and `DATABASE_URL_UNPOOLED`. Run migrations against the
+  unpooled one: `DATABASE_URL=$DATABASE_URL_UNPOOLED pnpm --filter web db:migrate`.
+- **Upstash Redis** sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Rate limits
+  are then counted in Redis; without it each serverless instance counts in its
+  own memory, which on Vercel means the limits barely hold.
+- **Resend** sets `RESEND_API_KEY`. `EMAIL_FROM` is still yours to set, on a
+  domain Resend has verified.
 
 ### The public demo (two modes)
 

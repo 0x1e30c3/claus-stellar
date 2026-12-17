@@ -17,7 +17,7 @@ const body = z
 export async function POST(request: Request) {
   const off = stellarOff();
   if (off) return off;
-  if (!rateLimit(`stellar:submit:${clientKey(request)}`, 20, 60_000).ok)
+  if (!(await rateLimit(`stellar:submit:${clientKey(request)}`, 20, 60_000)).ok)
     return payError(429, "rate_limited", "Too many attempts; wait a minute.");
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success)

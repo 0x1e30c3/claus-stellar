@@ -100,7 +100,7 @@ describe("readOrder", () => {
   it("refuses a deposit address other than the configured one", () => {
     const o = readOrder(order, {
       ...want,
-      depositAddress: "GA" + "A".repeat(55),
+      depositAddress: `GA${"A".repeat(55)}`,
     });
     expect(!o.ok && o.reason).toMatch(/does not know as Gaian/);
   });

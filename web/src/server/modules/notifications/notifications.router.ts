@@ -41,8 +41,8 @@ const updateSettingsInput = z
       });
   });
 
-const limited = (key: string, limit: number, windowMs: number) => {
-  if (!rateLimit(key, limit, windowMs).ok)
+const limited = async (key: string, limit: number, windowMs: number) => {
+  if (!(await rateLimit(key, limit, windowMs)).ok)
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",
       message: "Too many attempts. Try again shortly.",
@@ -90,7 +90,7 @@ export const notificationsRouter = createTRPCRouter({
     ),
 
   sendTest: protectedProcedure.mutation(async ({ ctx }) => {
-    limited(`notifications:test:${ctx.privyUserId}`, 3, 10 * 60_000);
+    await limited(`notifications:test:${ctx.privyUserId}`, 3, 10 * 60_000);
     if (!(await sendTestEmail(ctx.privyUserId)))
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -110,8 +110,12 @@ export const notificationsRouter = createTRPCRouter({
         .strict(),
     )
     .mutation(async ({ ctx, input }) => {
-      limited(`notifications:ping:${ctx.ip ?? "unknown"}`, 10, 60 * 60_000);
-      limited(`notifications:ping-to:${input.username}`, 20, 60 * 60_000);
+      await limited(
+        `notifications:ping:${ctx.ip ?? "unknown"}`,
+        10,
+        60 * 60_000,
+      );
+      await limited(`notifications:ping-to:${input.username}`, 20, 60 * 60_000);
       await notifyPaymentPing(input.username, input.nonce);
       return { ok: true };
     }),
@@ -119,7 +123,11 @@ export const notificationsRouter = createTRPCRouter({
   unsubscribe: publicProcedure
     .input(z.object({ token: z.string().trim().min(1) }))
     .mutation(async ({ ctx, input }) => {
-      limited(`notifications:unsubscribe:${ctx.ip ?? "unknown"}`, 30, 60_000);
+      await limited(
+        `notifications:unsubscribe:${ctx.ip ?? "unknown"}`,
+        30,
+        60_000,
+      );
       return { success: await disableByUnsubscribeToken(input.token) };
     }),
 });
