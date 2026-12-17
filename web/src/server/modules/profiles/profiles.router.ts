@@ -53,7 +53,13 @@ export const profilesRouter = createTRPCRouter({
     .output(z.object({ available: z.boolean() }))
     .query(async ({ ctx, input }) => {
       if (
-        !rateLimit(`username-available:${ctx.ip ?? "unknown"}`, 60, 60_000).ok
+        !(
+          await rateLimit(
+            `username-available:${ctx.ip ?? "unknown"}`,
+            60,
+            60_000,
+          )
+        ).ok
       )
         throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
       return { available: await usernameAvailable(input.username) };

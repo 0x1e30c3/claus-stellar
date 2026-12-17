@@ -69,7 +69,7 @@ export type Caller = {
  */
 export async function authorize(request: Request): Promise<Caller | Response> {
   const from = `api-fail:${addressOf(request)}`;
-  if (exhausted(from, LIMITS.failuresPerAddress))
+  if (await exhausted(from, LIMITS.failuresPerAddress))
     return apiError(
       429,
       "rate_limited",
@@ -78,7 +78,7 @@ export async function authorize(request: Request): Promise<Caller | Response> {
     );
   const auth = await authenticateApiKey(request.headers.get("authorization"));
   if (!auth) {
-    rateLimit(from, LIMITS.failuresPerAddress, LIMITS.failureWindowMs);
+    await rateLimit(from, LIMITS.failuresPerAddress, LIMITS.failureWindowMs);
     return apiError(
       401,
       "unauthorized",
@@ -92,10 +92,14 @@ export async function authorize(request: Request): Promise<Caller | Response> {
       "insufficient_scope",
       `This key may ${auth.scopes.join(" and ")}, and this request needs "${scope}". Make a key with that scope in Developers → API keys.`,
     );
-  const limited = rateLimit(`api:${auth.keyId}`, LIMITS.perMinute, 60_000);
+  const limited = await rateLimit(
+    `api:${auth.keyId}`,
+    LIMITS.perMinute,
+    60_000,
+  );
   const moves =
     scope === "move"
-      ? rateLimit(`api-move:${auth.keyId}`, LIMITS.movesPerMinute, 60_000)
+      ? await rateLimit(`api-move:${auth.keyId}`, LIMITS.movesPerMinute, 60_000)
       : limited;
   if (!limited.ok || !moves.ok)
     return apiError(429, "rate_limited", "Too many requests; slow down.", {

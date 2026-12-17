@@ -111,7 +111,11 @@ function PriceMock() {
         ))}
       </dl>
       <div className="flex items-center gap-3 rounded-2xl border border-[#18161B]/10 px-3 py-2">
-        <svg viewBox="0 0 36 36" className="size-8 -rotate-90" aria-hidden>
+        <svg
+          viewBox="0 0 36 36"
+          className="size-8 -rotate-90"
+          aria-hidden="true"
+        >
           <circle
             cx="18"
             cy="18"
