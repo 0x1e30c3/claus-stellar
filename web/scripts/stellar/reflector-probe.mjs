@@ -1,6 +1,6 @@
 // Asks Reflector's fiat FX feed what it actually serves, by simulation (no
 // fees, no key). Run: node scripts/stellar/reflector-probe.mjs [testnet|mainnet]
-// What it prints is what HACKATHON.md §3.4 and features/stellar/fx.ts rely on.
+// What it prints is what docs/HACKATHON.md §3.4 and features/stellar/fx.ts rely on.
 import {
   Account,
   BASE_FEE,
