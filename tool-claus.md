@@ -19,6 +19,8 @@ menulis ulang jalur uang.
 | Prioritas 1 | MCP server + Guardian approval → CLI developer → auto-setup skill |
 | Prioritas 2 | OpenAPI + multi-SDK → observability → sandbox/test clock → docs |
 
+Inventaris fitur aplikasi yang bisa dibungkus SDK ada di **§8**.
+
 Satu kalimat prinsip: **agen boleh membaca dan mengusulkan; manusia yang menandatangani;
 Guardian yang memutuskan; semua tercatat.**
 
@@ -431,9 +433,101 @@ pnpm build:sdk
 
 ---
 
-## 8. Lampiran
+## 8. Inventaris fitur Claus → kandidat method SDK
 
-### 8.1 Endpoint yang dibungkus SDK saat ini
+Prinsip: **SDK hanya membungkus endpoint publik `/api/v1`**. Sebagian besar fitur Claus
+hari ini masih berupa prosedur dashboard/tRPC (`protectedProcedure`). Supaya bisa dipakai
+developer luar, fitur itu harus dibuatkan REST endpoint publik + scope dulu — bukan
+diexpose langsung dari tRPC.
+
+Widget pembayaran yang dimaksud dalam diskusi adalah `checkout.url` (halaman hosted)
+dan `checkout.embed_url` (iframe di toko). Keduanya **sudah ada di SDK**; yang bisa
+ditambahkan adalah `createStorefront` dan helper embed.
+
+### 8.1 Sudah dibungkus SDK (`@claus/js` v0.2.0)
+
+| Domain | Method |
+|---|---|
+| Checkout | `createCheckout`, `getCheckout`, `listCheckouts`, `voidCheckout` |
+| Invoice | `createInvoice`, `listInvoices`, `getInvoice`, `voidInvoice` |
+| Payment link | `createPaymentLink`, `listPaymentLinks`, `getPaymentLink`, `updatePaymentLink` |
+| Saldo & laporan | `getBalances`, `getSettlementReport` |
+| Gerak uang | `prepareTransaction`, `submitTransaction` (deposit/send/withdraw) |
+| Webhook | `verifyWebhook`, `constructEvent` |
+| Util | `stellarExplorerUrl`, `ClausError`, `SignatureError` |
+
+17 endpoint + util. Dari sisi gateway, ini sudah mencakup **accept → verify → report → move**.
+
+### 8.2 Terima pembayaran
+
+| Fitur app (sumber) | Calon method SDK | Catatan |
+|---|---|---|
+| Storefront & produk (`storefront.router.ts`) | `createStorefront`, `updateStorefront`, `publishStorefront`, `listProducts` | Bikin toko + widget checkout lewat SDK |
+| Embed widget | `getEmbedUrl(checkoutId)` atau opsi `embed: true` di `createCheckout` | Tidak perlu merangkai `embed_url` sendiri |
+| Payment request (`requests.router.ts`) | `createPaymentRequest`, `listPaymentRequests`, `declinePaymentRequest` | Alur minta bayar, bukan sekadar link |
+| Invoice berulang (`invoices.router.ts`) | `stopInvoiceRecurrence`, `listReminders` | `stopRecurring` sudah ada di dashboard |
+| Split rule/pot (`ledger.router.ts`) | `previewSplit`, `createSplitRule`, `updateSplitRule` | Berguna untuk merchant dengan banyak pot |
+| FX Reflector (`stellar.router.ts` → `fxRate`) | `getFxRate`, `createInvoice({ currency })` | Tagih USD pada rate on-chain |
+| Escrow Trustless Work | `createEscrowCheckout`, `getEscrow`, `completeDelivery` | Perlu `TRUSTLESS_WORK_API_KEY` aktif |
+
+### 8.3 Gerak & kelola uang
+
+| Fitur app (sumber) | Calon method SDK | Catatan |
+|---|---|---|
+| Refund on-chain (`refundable`, `prepareRefund`, `completeRefund`) | `prepareRefund`, `submitRefund` | Kontrak & dashboard sudah ada; **masih belum di SDK** |
+| Vault/lock (`prepareVault`, `savings`) | `getSavings`, `prepareVault`, `lockPot`, `tightenLock` | SDK saat ini hanya **baca** `lock` dari `getBalances` |
+| Grow/Blend (`prepareGrow`, `completeGrow`) | `getSavingsPosition`, `prepareGrow`, `submitGrow` | Posisi & `b_rate` dari pool TestnetV2 |
+| Guardian (`guardian.router.ts`) | `getProposals`, `approveProposal`, `refuseProposal` | **Wajib hash + konfirmasi manusia**; jangan auto-approve |
+| Swap (`swapQuote`, `prepareSwap`) | `getMarkets`, `getSwapQuote`, `prepareSwap`, `submitSwap` | Perlu scope `move` |
+| Faucet testnet (`prepareFaucet`) | `prepareFaucet`, `submitFaucet` | Testnet/demo saja, jangan di mainnet |
+
+### 8.4 Laporan, developer platform, identitas
+
+| Domain | Calon method SDK | Catatan |
+|---|---|---|
+| Ledger (`ledger.router.ts`) | `getLedgerSummary`, `listLedgerEntries` | Lengkapi `getSettlementReport` |
+| Payout | `listPayouts` | Iterasi dari `settlement` |
+| Webhook (`developer.router.ts`) | `createWebhookEndpoint`, `listWebhookEndpoints`, `updateWebhookEndpoint`, `deleteWebhookEndpoint`, `testWebhook` | Mirip Stripe Webhook Endpoints |
+| Webhook secret | `rotateWebhookSecret` | **Sebbaiknya step-up/dashboard**, bukan kunci biasa |
+| Delivery log | `listWebhookDeliveries`, `retryWebhook` | Melengkapi `constructEvent` |
+| Audit log | `listAuditLog` | Filter actor `api_key:*`, `mcp:*` |
+| Profil (`profiles.router.ts`) | `getProfileByUsername`, `checkUsernameAvailable` | Publik & aman |
+| Akun | `getMe` | Data sensitif; scope `read` ketat |
+| Telegram / notifikasi | — | Tetap dashboard (kode sekali pakai) |
+| Enam agent AI / Advisor | — | Jangan di SDK dulu; mereka menulis proposal, bukan primitive gateway |
+| Buat API key | — | **Jangan lewat API key biasa** (eskalasi scope); tetap dashboard/OAuth |
+
+### 8.5 Yang sebaiknya tetap di dashboard
+
+- Login Privy, passkey/PIN, recovery, claim `@username`, pengaturan akun.
+- Buat/revoke API key, rotasi webhook secret (butuh autentikasi lebih kuat).
+- Telegram linking, notifikasi, settings.
+- Approval Guardian & chat AI (terlalu sensitif untuk dipanggil agen bebas).
+- Faucet testnet & seed demo (lingkungan demo saja).
+
+### 8.6 Urutan batch
+
+1. **Nilai tinggi, risiko rendah** — `prepareRefund`/`submitRefund`, `createStorefront` +
+   `getEmbedUrl`, `createPaymentRequest`, `listWebhookDeliveries`/`retryWebhook`,
+   `listAuditLog`, `getLedgerSummary`/`listLedgerEntries`.
+2. **Perlu desain approval/scope** — vault/lock, Grow/Blend, payout+Guardian, swap,
+   escrow, FX Reflector.
+3. **Hati-hati** — API key management, AI advisor/agents, Gaian off-ramp, telegram.
+
+Contoh widget yang sudah bisa dipakai hari ini:
+
+```ts
+const checkout = await claus.createCheckout({
+  amount: "25.00",
+  reference: "order_1042",
+});
+// checkout.url       → halaman hosted (redirect)
+// checkout.embed_url → iframe di toko
+```
+
+## 9. Lampiran
+
+### 9.1 Endpoint yang dibungkus SDK saat ini
 
 ```
 POST   /api/v1/checkouts
@@ -454,7 +548,7 @@ POST   /api/v1/stellar/transactions
 POST   /api/v1/stellar/transactions/submit
 ```
 
-### 8.2 Contoh pemakaian SDK setelah rilis
+### 9.2 Contoh pemakaian SDK setelah rilis
 
 ```ts
 import { Claus, constructEvent, SignatureError } from "@claus/js";
@@ -478,7 +572,7 @@ const event = await constructEvent(
 );
 ```
 
-### 8.3 Glosarium
+### 9.3 Glosarium
 
 - **SDK** — library yang di-import backend developer; bukan executable, bukan `npx`.
 - **MCP** — Model Context Protocol: protokol standar agar klien AI memanggil tools di server.
