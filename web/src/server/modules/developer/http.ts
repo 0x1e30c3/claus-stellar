@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { getServerEnv } from "../../../env.server";
 import { type Scope, scopeFor } from "../../../features/developer/scopes";
+import { negotiateApiVersion } from "../../../features/developer/version";
 import { auditLog, getDb } from "../../db/client";
 import { exhausted, rateLimit } from "../../lib/rateLimit";
 import { authenticateApiKey } from "./developer.service";
@@ -68,6 +69,13 @@ export type Caller = {
  * to ask for one.
  */
 export async function authorize(request: Request): Promise<Caller | Response> {
+  const version = negotiateApiVersion(request.headers.get("claus-version"));
+  if (!version.ok)
+    return apiError(
+      400,
+      "unsupported_version",
+      `Unsupported Claus-Version. Supported version: 2026-12-18.`,
+    );
   const from = `api-fail:${addressOf(request)}`;
   if (await exhausted(from, LIMITS.failuresPerAddress))
     return apiError(
