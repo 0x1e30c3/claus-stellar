@@ -14,6 +14,11 @@ import {
   readBody,
   recordCall,
 } from "@/server/modules/developer/http";
+import {
+  IdempotencyMismatch,
+  idempotencyKey,
+  idempotent,
+} from "@/server/modules/developer/idempotency";
 import { listInvoices } from "@/server/modules/invoices/invoices.service";
 
 export const dynamic = "force-dynamic";
@@ -49,9 +54,42 @@ export async function POST(request: Request) {
       "amount must be positive, with up to 2 decimals.",
     );
   }
-  const invoice = await createCheckout(auth.owner, input);
-  await recordCall(auth, request, 201, { id: invoice.id });
-  return apiJson(await checkoutFor(invoice, publicOrigin(request)), 201);
+  const key = idempotencyKey(request);
+  if (key instanceof Response) return key;
+  try {
+    const result = key
+      ? await idempotent(
+          auth,
+          key,
+          request.method,
+          new URL(request.url).pathname,
+          input,
+          async (tx) => {
+            const invoice = await createCheckout(auth.owner, input, tx);
+            return {
+              status: 201,
+              body: await checkoutFor(invoice, publicOrigin(request), tx),
+            };
+          },
+        )
+      : {
+          status: 201,
+          body: await (async () => {
+            const invoice = await createCheckout(auth.owner, input);
+            return checkoutFor(invoice, publicOrigin(request));
+          })(),
+        };
+    await recordCall(auth, request, result.status, { id: result.body.id });
+    return apiJson(result.body, result.status);
+  } catch (error) {
+    if (error instanceof IdempotencyMismatch)
+      return apiError(
+        422,
+        "idempotency_key_reused",
+        "Idempotency-Key was already used with a different request.",
+      );
+    throw error;
+  }
 }
 
 /** GET /api/v1/checkouts: newest first; `?status=open|partially_paid|paid|void`, `?reference=`, `?limit=`. */
