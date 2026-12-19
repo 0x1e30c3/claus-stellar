@@ -23,19 +23,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return api(
     request,
-    async ({ owner, origin, body }) =>
-      linkApi(
-        await createLink(
-          owner,
-          // Optional here, although the dashboard's form always sends them.
-          createLinkInput.parse({
-            description: null,
-            amount: null,
-            ...(body as object),
-          }),
-        ),
-        origin,
-      ),
+    async ({ owner, origin, body, idempotent }) => {
+      const input = createLinkInput.parse({
+        description: null,
+        amount: null,
+        ...(body as object),
+      });
+      return idempotent(input, async (tx) =>
+        linkApi(await createLink(owner, input, tx), origin),
+      );
+    },
     201,
   );
 }
