@@ -30,9 +30,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return api(
     request,
-    async ({ owner, origin, body }) => {
+    async ({ owner, origin, body, idempotent }) => {
       const input = invoiceInput.parse(invoiceCreate.parse(body));
-      return invoiceApi(await createInvoice(owner, input), origin);
+      const fingerprint =
+        body && typeof body === "object" && !Array.isArray(body) &&
+        !("number" in body)
+          ? { ...input, number: undefined }
+          : input;
+      return idempotent(fingerprint, async (tx) =>
+        invoiceApi(await createInvoice(owner, input, tx), origin),
+      );
     },
     201,
   );
