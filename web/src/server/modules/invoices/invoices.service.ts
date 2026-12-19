@@ -115,10 +115,11 @@ const newToken = () => randomBytes(24).toString("base64url");
 export async function createInvoice(
   owner: string,
   input: CreateInput,
+  executor: Pick<ReturnType<typeof getDb>, "insert"> = getDb(),
 ): Promise<InvoiceView> {
   const now = new Date();
   try {
-    const [row] = await getDb()
+    const [row] = await executor
       .insert(invoices)
       .values({
         id: newId(),
