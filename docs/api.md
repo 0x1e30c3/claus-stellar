@@ -28,6 +28,8 @@ and withdrawals for a wallet to sign. Paid in USDC on Stellar.
 | `GET /api/v1/payment_links/:id` | Read one |
 | `POST /api/v1/payment_links/:id` | Change it, or switch it off and on |
 | `GET /api/v1/balances` | Each balance, from the books and from the contract |
+| `GET /api/v1/ledger/summary` | This owner's ledger accounts and balances |
+| `GET /api/v1/ledger/entries` | This owner's ledger postings (`limit`, `offset`) |
 | `GET /api/v1/reports/settlement` | The settlement report for `from`..`to` |
 | `POST /api/v1/stellar/transactions` | Build a deposit, send or withdrawal, unsigned |
 | `POST /api/v1/stellar/transactions/submit` | Send it once a wallet has signed it |
@@ -128,6 +130,30 @@ integer minor units (cents) of `currency`.
 `GET /api/v1/checkouts?status=open&reference=order_1042&limit=20` returns
 `{ "object": "list", "data": [checkout, …], "has_more": false }`, newest
 first. `limit` is 1 to 100, 20 by default; every list in the API takes it.
+
+### Read the ledger
+
+`GET /api/v1/ledger/summary` returns this key owner's accounts and their
+normal-direction balances in integer minor units (`balance_minor` strings).
+`GET /api/v1/ledger/entries?limit=20&offset=0` returns the owner's postings,
+newest first, with both sides of each transaction. `limit` defaults to 20 and
+is capped at 100; `offset` defaults to 0. Each response uses `{ "object":
+"list", "data": [...], "has_more": boolean, "limit": n, "offset": n }`.
+Both endpoints require the `read` scope. Amounts are strings to preserve
+integer precision.
+
+```json
+{
+  "object": "ledger_summary",
+  "currency": "USD",
+  "accounts": [
+    { "account": "merchant_payable:shop", "kind": "merchant_payable", "owner": "shop", "label": "Yours", "balance_minor": "2500", "currency": "USD" }
+  ]
+}
+```
+
+A ledger-entry row contains `id`, `txn_id`, `kind`, `ref`, `memo`, `account`,
+`debit_minor`, `credit_minor`, `currency` and `created_at`.
 
 `POST /api/v1/checkouts/:id/void` closes a checkout nobody has paid and
 returns it with `status: "void"`. A paid checkout answers `409`.
