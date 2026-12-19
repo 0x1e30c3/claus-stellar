@@ -3,7 +3,13 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { toDecimal } from "../../../features/invoices/money";
 import type { InvoiceView } from "../../../features/invoices/types";
-import { getDb, invoices, payments, stellarAccounts } from "../../db/client";
+import {
+  type Db,
+  getDb,
+  invoices,
+  payments,
+  stellarAccounts,
+} from "../../db/client";
 import { createInvoice, publicInvoice } from "../invoices/invoices.service";
 import { stellarConfig } from "../stellar/stellar.config";
 import type {
@@ -68,8 +74,9 @@ export function toCheckout(
 export async function checkoutFor(
   invoice: InvoiceView,
   origin: string,
+  executor: Db = getDb(),
 ): Promise<CheckoutView> {
-  const db = getDb();
+  const db = executor;
   let c: ReturnType<typeof stellarConfig> = null;
   try {
     c = stellarConfig();
@@ -119,26 +126,31 @@ const inDays = (days: number) =>
 export async function createCheckout(
   owner: string,
   input: CheckoutInput,
+  executor?: Parameters<typeof createInvoice>[2],
 ): Promise<InvoiceView> {
   const id = randomBytes(5).toString("hex").toUpperCase();
-  return createInvoice(owner, {
-    number: `CO-${id}`,
-    clientName: input.customer_name || "Checkout",
-    clientEmail: input.customer_email ?? null,
-    dueDate: input.due_date ?? inDays(7),
-    notes: input.description,
-    items: [
-      {
-        description: input.description || "Checkout",
-        quantity: 1,
-        unitPrice: input.amount,
-      },
-    ],
-    currency: input.currency,
-    recurrence: "none",
-    source: "api",
-    reference: input.reference ?? null,
-  });
+  return createInvoice(
+    owner,
+    {
+      number: `CO-${id}`,
+      clientName: input.customer_name || "Checkout",
+      clientEmail: input.customer_email ?? null,
+      dueDate: input.due_date ?? inDays(7),
+      notes: input.description,
+      items: [
+        {
+          description: input.description || "Checkout",
+          quantity: 1,
+          unitPrice: input.amount,
+        },
+      ],
+      currency: input.currency,
+      recurrence: "none",
+      source: "api",
+      reference: input.reference ?? null,
+    },
+    executor,
+  );
 }
 
 /** A checkout (any invoice) of `owner`, by id. */
