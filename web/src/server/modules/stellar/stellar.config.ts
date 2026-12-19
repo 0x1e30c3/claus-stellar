@@ -133,7 +133,7 @@ export function stellarConfig(): StellarConfig | null {
     reflectorFx: env.REFLECTOR_FX_CONTRACT_ID ?? d.reflectorFx,
     reflectorCex: env.REFLECTOR_CEX_CONTRACT_ID ?? d.reflectorCex,
     // Fiat feeds do not move while the markets are shut, so the default
-    // allows a weekend (three days); see the probe notes in HACKATHON.md.
+    // allows a weekend (three days); see the probe notes in docs/HACKATHON.md.
     reflectorMaxAgeSeconds: Number(env.REFLECTOR_MAX_AGE_SECONDS ?? 86_400 * 3),
     blendPool: env.BLEND_POOL_ID ?? d.blendPool,
     blendAsset: env.BLEND_ASSET_ID ?? d.blendAsset,

@@ -15,7 +15,7 @@ import {
 import { gaian, gaianConfig, isSandbox } from "./gaian.client";
 import { GaianError, GaianOffError } from "./gaian.errors";
 
-// Gaian: USDC on Stellar out to local money (GAIAN.md). This file holds what
+// Gaian: USDC on Stellar out to local money (docs/GAIAN.md). This file holds what
 // the dashboard asks of it; the client holds how it is asked.
 
 export type CashOutRate = {

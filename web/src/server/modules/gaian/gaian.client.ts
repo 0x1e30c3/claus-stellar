@@ -7,7 +7,7 @@ import { GaianError, GaianOffError } from "./gaian.errors";
 
 // The only file that talks to Gaian, so tests stub exactly this.
 //
-// Three things the docs do not say, found against the sandbox (GAIAN.md §2.2):
+// Three things the docs do not say, found against the sandbox (docs/GAIAN.md §2.2):
 // X-Request-ID is required, whatever the docs call it; the signed body and
 // the sent body must be the same bytes; and there are three error shapes
 // (payment `{success:false,error:{code,message}}`, user/KYC `{message}`, and

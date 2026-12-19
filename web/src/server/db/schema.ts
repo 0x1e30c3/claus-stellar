@@ -947,7 +947,7 @@ export type GaianMarket = {
 };
 
 /**
- * The link between a Claus account and its Gaian user (GAIAN.md). It holds
+ * The link between a Claus account and its Gaian user (docs/GAIAN.md). It holds
  * Gaian's id and the per-market status Gaian last reported, and nothing about
  * the person: identity is collected on Gaian's own page and stays there, and
  * `GET /users/{id}`, which answers with name, birth date and address, is never

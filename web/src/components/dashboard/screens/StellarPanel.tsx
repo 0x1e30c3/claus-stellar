@@ -1054,7 +1054,7 @@ function Escrows({
 
 /**
  * Withdraw to a bank through Gaian — simulated. The live Gaian path is not
- * built yet (GAIAN.md), so this quotes at Reflector's rate and records the
+ * built yet (docs/GAIAN.md), so this quotes at Reflector's rate and records the
  * request, and says plainly that no money moved.
  */
 function ToBank({

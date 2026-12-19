@@ -134,7 +134,7 @@ describe("Markets", () => {
   });
 
   describe("Cash out, via Gaian", () => {
-    // Rates as the sandbox quoted them on 2026-12-12 (GAIAN.md §2.2).
+    // Rates as the sandbox quoted them on 2026-12-12 (docs/GAIAN.md §2.2).
     const rates: CashOutRates = {
       available: true,
       sandbox: true,

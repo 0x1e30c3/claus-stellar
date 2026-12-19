@@ -49,4 +49,4 @@ echo "admin:  $ADMIN_ADDRESS"
 echo "token:  $USDC_SAC"
 echo "https://stellar.expert/explorer/$NETWORK/contract/$ID"
 echo
-echo "Put CLAUS_ROUTER_CONTRACT_ID=$ID in web/.env.local and record it in README.md / HACKATHON.md."
+echo "Put CLAUS_ROUTER_CONTRACT_ID=$ID in web/.env.local and record it in README.md / docs/HACKATHON.md."

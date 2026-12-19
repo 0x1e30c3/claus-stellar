@@ -3,7 +3,7 @@
 > Ditulis 2026-12-11. Batas kirim Build Your Bridge: **2026-12-20**.
 > Dokumen ini fokus ke pengembangan: apa yang sudah ada di kode, apa yang
 > kurang, konsep yang diusulkan, langkah, dan kriteria selesai. Rencana
-> hackathon dan keputusan D1 sampai D12 tetap di `HACKATHON.md`; arsitektur di
+> hackathon dan keputusan D1 sampai D12 tetap di `docs/HACKATHON.md`; arsitektur di
 > `CLAUDE.md`. Referensi `file:baris` diambil dari kode per tanggal di atas.
 > Fakta eksternal yang belum dicek ditandai **TODO(verify)**.
 
@@ -89,7 +89,7 @@ Rinciannya:
    "polisi tidur", bukan komitmen. Padahal copy UI berkata "The contract
    refuses to release a locked pot until the date passes ... Not even Claus can
    open it early" (`StellarPanel.tsx:520-523`), dan skrip demo §10 di
-   `HACKATHON.md` memamerkan pot terkunci sebagai inti cerita DeFi & Savings.
+   `docs/HACKATHON.md` memamerkan pot terkunci sebagai inti cerita DeFi & Savings.
    Juri dari SDF yang membaca kontrak akan melihat ini. Hal yang sama berlaku
    untuk menurunkan `goal` ke 1 base unit.
 2. **Pot "yatim" hilang dari layar.** `balances()` di kontrak hanya
@@ -100,7 +100,7 @@ Rinciannya:
    0 karena dihitung dari saldo token kontrak, jadi tidak ada alarm.
 3. **Tidak ada progres menuju target.** Layar hanya menulis "Locked until ... or
    $X" (`StellarPanel.tsx:248-260`); progress bar yang direncanakan di
-   `HACKATHON.md` §7.1 belum ada. Kalau vault sudah terbuka karena tanggal
+   `docs/HACKATHON.md` §7.1 belum ada. Kalau vault sudah terbuka karena tanggal
    lewat, teksnya menjadi "Unlocked until 2026-..." yang membingungkan.
 4. **Perilaku target perlu dijelaskan.** Kunci-by-goal terbuka selama
    `held >= goal`; setelah sebagian ditarik dan saldo turun di bawah target,
@@ -214,7 +214,7 @@ Kontrak (`contracts/claus_router/src`), ukuran S:
    wasm baru memakai identitas `claus-admin`. Storage tidak berubah bentuk
    (struct `Vault` sama, hanya varian `Error` bertambah). **TODO(verify)**
    langkah CLI persisnya (`stellar contract upload` lalu `invoke ... upgrade
-   --wasm_hash`) dan catat wasm hash baru di `HACKATHON.md` §3.0 (oleh pemilik
+   --wasm_hash`) dan catat wasm hash baru di `docs/HACKATHON.md` §3.0 (oleh pemilik
    dokumen itu, bukan dari dokumen ini).
 
 Server, ukuran S:
@@ -276,15 +276,15 @@ Ukuran total: **M**. Prioritas: **P0** untuk perbaikan kontrak dan copy
 
 **Keadaan.** Semua jalur (aktivasi, bayar, withdraw, lock, refund) diuji
 dengan hanya jaringan yang di-stub, dan kontrak sudah di-smoke-test lewat CLI
-(`HACKATHON.md` §3.0, Status). Belum pernah dijalankan di browser dengan
+(`docs/HACKATHON.md` §3.0, Status). Belum pernah dijalankan di browser dengan
 Freighter. Wallets Kit dimuat malas di `web/src/features/payments/stellar/wallet.ts`.
 
 **Konsep.** Satu sesi rekaman yang sekaligus menjadi bahan video (§10 di
-`HACKATHON.md`): dua profil browser, satu merchant dan satu pembayar, keduanya
+`docs/HACKATHON.md`): dua profil browser, satu merchant dan satu pembayar, keduanya
 dengan Freighter di testnet, XLM dari Friendbot dan trustline USDC.
 
 **Langkah.**
-1. Siapkan dua akun pembayar berdana (risiko faucet di `HACKATHON.md` §12).
+1. Siapkan dua akun pembayar berdana (risiko faucet di `docs/HACKATHON.md` §12).
 2. Merchant: aktivasi (`set_rules`), cek `inSync` di status.
 3. Pembayar: bayar invoice berharga IDR (Reflector), cek tautan tx.
 4. Merchant: pot sesuai (chain = buku, rekonsiliasi 0), lock pot, coba tarik
@@ -309,7 +309,7 @@ hanya satu cron yang terjadwal, `/api/cron/invoices` harian
 padahal: settlement yang gagal inline diantrekan di outbox
 (`ledger.settle.capture`), `expireStaleProposals()` dipanggil dari
 `/api/cron/outbox`, dan retensi event RPC sekitar 7 hari
-(`HACKATHON.md` §12). `render.yaml` sudah punya cron `outbox` tiap menit dan
+(`docs/HACKATHON.md` §12). `render.yaml` sudah punya cron `outbox` tiap menit dan
 `stellar` tiap 5 menit (baris 81-113).
 
 **Konsep.** Pilih satu dari dua:
@@ -334,7 +334,7 @@ tertutup sendiri.
 
 ## 4. Submission: Passport, repo publik, README, video
 
-**Keadaan.** Checklist `HACKATHON.md` §1 dan §14 belum dicentang: profil
+**Keadaan.** Checklist `docs/HACKATHON.md` §1 dan §14 belum dicentang: profil
 Stellar Passport tiap anggota, repo publik dan tertaut di Passport, URL demo
 dan video. §11 masih menyisakan diagram arsitektur dan tautan demo/video.
 §13 masih punya pertanyaan untuk panitia (boleh memakai codebase lama,
@@ -361,7 +361,7 @@ dengan jaringan di-stub. Belum ada panggilan sungguhan karena belum ada
 `TRUSTLESS_WORK_API_KEY`. Bentuk `trustline` masih tebakan:
 `web/src/server/modules/stellar/trustless.ts:17-19` (TODO(verify)), dikirim
 sebagai `{ address, symbol }` di baris 111, sementara spesifikasinya menyebut
-"array of objects" (`HACKATHON.md` §3.5).
+"array of objects" (`docs/HACKATHON.md` §3.5).
 
 **Konsep.** Satu escrow sungguhan di testnet menyelesaikan pertanyaan. Kalau
 bentuknya ternyata array, ubah satu baris dan tambah tes yang mengunci bentuk
@@ -385,7 +385,7 @@ memakai kurs Reflector sungguhan, lalu tercatat sebagai payout berstatus
 `simulated` (rail `gaian`) **tanpa posting ledger**, karena tidak ada uang
 keluar dari kontrak. `GAIAN_MODE` selain `simulated` ditolak (baris 47-53).
 Alasannya: dokumentasi Gaian v2 tidak mencantumkan chain Stellar, contoh
-sandbox hanya VietQR (TODO(verify) `HACKATHON.md` §3.7). Semua layar sudah
+sandbox hanya VietQR (TODO(verify) `docs/HACKATHON.md` §3.7). Semua layar sudah
 menulis "simulated". Guardian menghitung `simulated` ke batas harian
 (`guardian.service.ts:148`), yang konservatif dan benar.
 
@@ -442,7 +442,7 @@ rekonsiliasi tetap 0.
 
 ## 8. Wallet di dalam iframe embed
 
-**Keadaan.** Pertanyaan terbuka di `HACKATHON.md` §13: apakah ekstensi wallet
+**Keadaan.** Pertanyaan terbuka di `docs/HACKATHON.md` §13: apakah ekstensi wallet
 (Freighter dan lain-lain) bisa dipakai dari dalam `/embed/*` yang dibingkai
 `public/embed.js`. Belum diuji.
 
@@ -463,7 +463,7 @@ fallback yang terbukti. **Ukuran** S (uji) sampai M (fallback).
 
 ## 9. Fystack (side track)
 
-**Keadaan.** Tidak ada kode Fystack di `web/src`. `HACKATHON.md` §3.7: endpoint
+**Keadaan.** Tidak ada kode Fystack di `web/src`. `docs/HACKATHON.md` §3.7: endpoint
 Stellar di API hosted tidak ditemukan (TODO(verify)), repo open source
 `fystack/stellar-wallet` berlabel unaudited dan testnet-only. D4 menaruh
 smart wallet/MPC di P2.

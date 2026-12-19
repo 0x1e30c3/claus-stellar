@@ -16,7 +16,7 @@
 //   can freeze or claw back, and it is not offered to US persons.
 //
 // Every id, address and asset below was read from the issuer's or protocol's
-// own source and probed on chain on 2026-12-11 (HACKATHON.md §11b).
+// own source and probed on chain on 2026-12-11 (docs/HACKATHON.md §11b).
 
 import type { StellarNetwork } from "../stellar/explorer";
 
