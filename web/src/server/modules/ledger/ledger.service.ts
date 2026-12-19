@@ -226,6 +226,7 @@ export type LedgerRow = {
 export async function entriesFor(
   owner: string,
   limit = 500,
+  offset = 0,
 ): Promise<LedgerRow[]> {
   const rows = await getDb()
     .select({
@@ -244,7 +245,8 @@ export async function entriesFor(
     .innerJoin(ledgerTxns, eq(ledgerTxns.id, ledgerEntries.txnId))
     .where(eq(ledgerTxns.owner, owner))
     .orderBy(desc(ledgerEntries.createdAt), asc(ledgerEntries.id))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   return rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
