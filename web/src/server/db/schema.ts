@@ -202,6 +202,21 @@ export const apiKeys = pgTable(
 );
 
 /** Where to POST signed events for `owner` (one endpoint per account). */
+export const idempotencyKeys = pgTable(
+  "api_idempotency_keys",
+  {
+    keyId: text("key_id").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    method: text("method").notNull(),
+    path: text("path").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    status: integer("status"),
+    response: jsonb("response"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("api_idempotency_key_unique").on(t.keyId, t.idempotencyKey)],
+);
+
 export const webhooks = pgTable("webhooks", {
   owner: text("owner").primaryKey(), // username
   url: text("url").notNull(),
