@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { isDemoOwner } from "@/lib/demo";
+import { trpc } from "@/trpc/react";
 import { navFor } from "../../features/account/accountType";
 import { SETTINGS_PATH } from "../../lib/auth-routes";
 import { cn } from "../../lib/utils";
@@ -127,6 +128,7 @@ function DashboardNavLayout({
               <span className="dashboard-tile-title">{current}</span>
             </div>
             <div className="flex items-center gap-2">
+              <NetworkBadge />
               <ModeToggle />
               <AccountMenu />
             </div>
@@ -148,6 +150,33 @@ function DashboardNavLayout({
         <MobileTabs pathname={pathname} items={items} />
       </div>
       {username ? <AdvisorLauncher /> : null}
+    </div>
+  );
+}
+
+function NetworkBadge() {
+  const status = trpc.stellar.status.useQuery(undefined, { retry: false });
+  if (status.data?.network !== "testnet") return null;
+
+  return (
+    <div className="group relative flex items-center">
+      <span
+        tabIndex={0}
+        aria-label="Testnet — Mainnet coming soon"
+        className="inline-flex cursor-default items-center gap-1.5 rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] text-(--dash-ash) uppercase"
+      >
+        <span
+          className="size-1.5 rounded-full bg-amber-500"
+          aria-hidden="true"
+        />
+        Testnet
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute top-full right-0 z-50 mt-2 whitespace-nowrap rounded-(--dash-radius-sm) border border-(--dash-line-solid) bg-(--dash-fg) px-2.5 py-1.5 text-xs font-medium text-(--dash-surface) opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        Mainnet coming soon
+      </span>
     </div>
   );
 }

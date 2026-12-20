@@ -371,6 +371,37 @@ function Active({
       ) : null}
       {b ? (
         <>
+          {b.wallet ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-(--dash-line) bg-(--dash-bg) px-5 py-3.5 text-sm">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div>
+                  <span className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+                    Wallet USDC
+                  </span>
+                  <p className="mt-0.5 text-base font-medium tabular-nums">
+                    <Money minor={b.wallet.usdcMinor} />
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+                    Wallet XLM (fees)
+                  </span>
+                  <p className="mt-0.5 text-base font-medium tabular-nums">
+                    {Number(b.wallet.xlm).toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{" "}
+                    XLM
+                  </p>
+                </div>
+              </div>
+              <p className="max-w-md text-xs leading-5 text-(--dash-ash)">
+                Held in your wallet — use{" "}
+                <strong className="text-(--dash-fg)">Deposit</strong> below to
+                move USDC into a pot, or pay an invoice/link directly.
+              </p>
+            </div>
+          ) : null}
           <Ledger className="border-0 sm:grid-cols-2 lg:grid-cols-3">
             {b.pots.length === 0 ? (
               <Cell className="text-sm text-(--dash-ash)">

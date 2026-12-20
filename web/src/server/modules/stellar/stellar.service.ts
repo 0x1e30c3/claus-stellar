@@ -86,6 +86,7 @@ import {
   readTx,
   submit,
   usdcStanding,
+  walletHoldings,
 } from "./rpc";
 import { stellarConfig } from "./stellar.config";
 import {
@@ -963,7 +964,29 @@ export async function stellarBalances(owner: string) {
       vault,
     });
   }
-  return { address: row.address, pots, reconciliation: await reconcile() };
+  const [reconciliation, holdings] = await Promise.all([
+    reconcile(),
+    walletHoldings(row.address, `USDC:${config().usdcIssuer}`).catch(() => null),
+  ]);
+  return {
+    address: row.address,
+    pots,
+    reconciliation,
+    wallet: holdings
+      ? {
+          exists: holdings.exists,
+          trustline: holdings.trustline,
+          usdcMinor: (holdings.assetUnits / 100_000n).toString(),
+          xlm: formatXlmUnits(holdings.xlmUnits),
+        }
+      : null,
+  };
+}
+
+function formatXlmUnits(units: bigint): string {
+  const whole = units / 10_000_000n;
+  const frac = ((units % 10_000_000n) / 100_000n).toString().padStart(2, "0");
+  return `${whole}.${frac}`;
 }
 
 /**
