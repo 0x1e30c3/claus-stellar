@@ -67,6 +67,7 @@ const NAV: Record<AccountType, readonly string[]> = {
     TRANSACTIONS_PATH,
     SAVINGS_PATH,
     MARKETS_PATH,
+    DEVELOPERS_PATH,
     SETTINGS_PATH,
   ],
   business: [
