@@ -11,3 +11,10 @@ export class ApiKeyNotFoundError extends Error {
     this.name = "ApiKeyNotFoundError";
   }
 }
+
+export class WebhookNotFoundError extends Error {
+  constructor() {
+    super("No webhook endpoint is configured.");
+    this.name = "WebhookNotFoundError";
+  }
+}

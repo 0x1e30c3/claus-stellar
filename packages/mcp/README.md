@@ -15,6 +15,40 @@ export CLAUS_API_KEY="claus_sk_..." # read scope is enough
 node packages/mcp/server.mjs
 ```
 
+## Client config examples
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "claus": {
+      "command": "node",
+      "args": ["/absolute/path/to/packages/mcp/server.mjs"],
+      "env": {
+        "CLAUS_BASE_URL": "https://your-claus.example.com",
+        "CLAUS_API_KEY": "claus_sk_..."
+      }
+    }
+  }
+}
+```
+
+Generic MCP client (stdio):
+
+```json
+{
+  "command": "node",
+  "args": ["/absolute/path/to/packages/mcp/server.mjs"],
+  "env": {
+    "CLAUS_BASE_URL": "https://your-claus.example.com",
+    "CLAUS_API_KEY": "claus_sk_..."
+  }
+}
+```
+
+The server speaks JSON-RPC 2.0 over newline-delimited stdio and uses MCP protocol `2024-11-05`.
+
 ## Tools (read-only)
 - `get_balances`
 - `get_ledger_summary`

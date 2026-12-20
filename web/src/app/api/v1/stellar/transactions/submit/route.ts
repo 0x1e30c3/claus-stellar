@@ -4,6 +4,7 @@ import {
   completeDeposit,
   completeSend,
   completeWithdraw,
+  recoverSubmittedTransaction,
 } from "@/server/modules/stellar/stellar.service";
 
 export const dynamic = "force-dynamic";
@@ -30,21 +31,38 @@ const submit = z.discriminatedUnion("action", [
 export async function POST(request: Request) {
   return api(request, async ({ owner, body, note, idempotent }) => {
     const s = submit.parse(body);
-    return idempotent(s, async () => {
-      const done =
-        s.action === "deposit"
-          ? await completeDeposit(owner, s.signed_xdr)
-          : s.action === "send"
-            ? await completeSend(owner, s.to, s.signed_xdr)
-            : await completeWithdraw(owner, s.signed_xdr, { knownOnly: true });
-      note({ action: s.action, tx: done.hash });
-      return {
-        object: "stellar_transaction",
-        action: s.action,
-        status: "confirmed",
-        hash: done.hash,
-        url: done.url,
-      };
-    });
+    return idempotent(
+      s,
+      async () => {
+        const done =
+          s.action === "deposit"
+            ? await completeDeposit(owner, s.signed_xdr)
+            : s.action === "send"
+              ? await completeSend(owner, s.to, s.signed_xdr)
+              : await completeWithdraw(owner, s.signed_xdr, { knownOnly: true });
+        note({ action: s.action, tx: done.hash });
+        return {
+          object: "stellar_transaction",
+          action: s.action,
+          status: "confirmed",
+          hash: done.hash,
+          url: done.url,
+        };
+      },
+      {
+        pending: {
+          status: 202,
+          body: {
+            object: "stellar_transaction" as const,
+            action: s.action,
+            status: "pending" as const,
+            hash: null,
+            url: null,
+          },
+        },
+        recover: (payload) =>
+          recoverSubmittedTransaction(owner, payload as typeof s),
+      },
+    );
   });
 }

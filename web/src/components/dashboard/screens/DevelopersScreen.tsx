@@ -38,6 +38,7 @@ import {
 
 export function DevelopersScreen() {
   const overview = trpc.developer.overview.useQuery();
+  const apiRequests = trpc.developer.apiRequests.useQuery();
   const [naming, setNaming] = useState(false);
   const [issued, setIssued] = useState<{ name: string; key: string } | null>(
     null,
@@ -134,6 +135,40 @@ export function DevelopersScreen() {
                 }
               />
             ))}
+          </Ledger>
+        )}
+      </Panel>
+
+      <Panel
+        title="Recent API requests"
+        hint="Last 50 changes made with your API keys. Bodies are never stored."
+      >
+        {(apiRequests.data?.length ?? 0) === 0 ? (
+          <EmptyState title="No API calls yet">
+            Calls from an API key will appear here with method, path and result.
+          </EmptyState>
+        ) : (
+          <Ledger className="border-0 border-t border-(--dash-line-solid)">
+            {apiRequests.data?.map((row) => {
+              const detail = (row.detail ?? {}) as Record<string, unknown>;
+              return (
+                <ListRow
+                  key={row.id}
+                  title={
+                    <span className="font-medium">
+                      {String(detail.method ?? "POST")}{" "}
+                      {String(detail.path ?? "")}
+                    </span>
+                  }
+                  meta={`HTTP ${String(detail.status ?? "?")} · ${row.actor}${detail.id ? ` · ${String(detail.id)}` : ""}`}
+                  trailing={
+                    <span className="text-sm text-(--dash-ash)">
+                      {new Date(row.createdAt).toLocaleString()}
+                    </span>
+                  }
+                />
+              );
+            })}
           </Ledger>
         )}
       </Panel>
@@ -345,6 +380,29 @@ node skills/claus/scripts/claus.mjs checkout --amount 25.00 --reference order_10
           <pre className="overflow-x-auto rounded-lg border border-(--dash-line) bg-(--dash-bg) p-3 font-(family-name:--font-landing-mono) text-xs leading-6">
             <code>{env}</code>
           </pre>
+        </div>
+
+        <div className="grid gap-2">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+            JavaScript SDK (claus-sdk)
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-(--dash-line) bg-(--dash-bg) p-3 font-(family-name:--font-landing-mono) text-xs leading-6">
+            <code>{`import { Claus } from "claus-sdk";
+
+const claus = new Claus({
+  apiKey: process.env.CLAUS_API_KEY!,
+  baseUrl: "${apiBase.replace(/\/api\/v1\/?$/, "")}",
+});
+
+const checkout = await claus.createCheckout(
+  { amount: "25.00", reference: "order_1042" },
+  { idempotencyKey: "order_1042" },
+);`}</code>
+          </pre>
+          <p className="text-sm text-(--dash-ash)">
+            Use the SDK on your server only. Verify webhooks with the raw body
+            via <code>constructEvent()</code>.
+          </p>
         </div>
 
         <div className="grid gap-2">

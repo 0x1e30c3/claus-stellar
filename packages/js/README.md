@@ -92,7 +92,7 @@ missed does not change what it says.
 ## Errors
 
 ```ts
-import { ClausError } from "@claus/js";
+import { ClausError } from "claus-sdk";
 
 try {
   await claus.getCheckout("missing");
@@ -132,6 +132,12 @@ invoice.url; // send this to your client
 // Payment links: a fixed price, or leave `amount` out to let the payer choose.
 const link = await claus.createPaymentLink({ slug: "tips", title: "Tips" });
 await claus.updatePaymentLink(link.id, { active: false });
+
+// Webhook endpoint: the secret is returned only by rotate, so store it once.
+await claus.setWebhook({ url: "https://yourapp.example/hooks/claus" });
+const hook = await claus.getWebhook(); // { url } — never the secret
+const { secret } = await claus.rotateWebhookSecret();
+await claus.deleteWebhook();
 
 // Balances, from the books and from the contract, and the settlement report.
 const { balances } = await claus.getBalances();

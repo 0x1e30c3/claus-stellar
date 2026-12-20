@@ -15,6 +15,7 @@ import { apiKeys, getDb, webhookDeliveries, webhooks } from "../../db/client";
 import {
   ApiKeyNotFoundError,
   InvalidWebhookUrlError,
+  WebhookNotFoundError,
 } from "./developer.errors";
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -181,7 +182,7 @@ export async function rotateWebhookSecret(owner: string) {
     .set({ secret, updatedAt: new Date() })
     .where(eq(webhooks.owner, owner))
     .returning({ owner: webhooks.owner });
-  if (!rotated.length) throw new InvalidWebhookUrlError();
+  if (!rotated.length) throw new WebhookNotFoundError();
   return { secret };
 }
 

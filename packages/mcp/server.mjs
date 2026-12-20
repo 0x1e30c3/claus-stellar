@@ -19,6 +19,7 @@ const TOOLS = [
   { name: 'get_invoice', description: 'Get one invoice by id.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
   { name: 'list_payment_links', description: 'List payment links.', inputSchema: { type: 'object', properties: { active: { type: 'boolean' }, limit: { type: 'number' } }, additionalProperties: false } },
   { name: 'get_payment_link', description: 'Get one payment link by id.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false } },
+  { name: 'get_webhook', description: 'Read the configured webhook endpoint URL (never returns the secret).', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
 ];
 
 const seg = (v) => encodeURIComponent(String(v));
@@ -55,6 +56,7 @@ async function runTool(name, args = {}) {
     case 'get_invoice': return callApi(`/api/v1/invoices/${seg(args.id)}`);
     case 'list_payment_links': return callApi(`/api/v1/payment_links${q(args, ['active','limit'])}`);
     case 'get_payment_link': return callApi(`/api/v1/payment_links/${seg(args.id)}`);
+    case 'get_webhook': return callApi('/api/v1/webhook');
     default: throw new Error(`Unknown tool: ${name}`);
   }
 }

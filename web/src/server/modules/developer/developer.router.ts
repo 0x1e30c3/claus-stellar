@@ -1,10 +1,14 @@
 import { TRPCError } from "@trpc/server";
+import { and, desc, eq, like } from "drizzle-orm";
 import { getServerEnv } from "../../../env.server";
+import { getDb } from "../../db/client";
+import { auditLog } from "../../db/schema";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { requireUsername } from "../profiles/profiles.service";
 import {
   ApiKeyNotFoundError,
   InvalidWebhookUrlError,
+  WebhookNotFoundError,
 } from "./developer.errors";
 import { createKeyInput, keyIdInput, webhookInput } from "./developer.schema";
 import {
@@ -22,7 +26,7 @@ import {
 function mapError(e: unknown): never {
   if (e instanceof InvalidWebhookUrlError)
     throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
-  if (e instanceof ApiKeyNotFoundError)
+  if (e instanceof ApiKeyNotFoundError || e instanceof WebhookNotFoundError)
     throw new TRPCError({ code: "NOT_FOUND", message: e.message });
   throw e;
 }
@@ -80,5 +84,15 @@ export const developerRouter = createTRPCRouter({
         message: "Set a webhook URL first.",
       });
     return delivery;
+  }),
+  /** Recent API-key calls from the audit log, for debugging integrations. */
+  apiRequests: protectedProcedure.query(async ({ ctx }) => {
+    const me = await owner(ctx);
+    return getDb()
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.owner, me), like(auditLog.action, "api.%")))
+      .orderBy(desc(auditLog.createdAt))
+      .limit(50);
   }),
 });

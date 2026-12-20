@@ -9,7 +9,14 @@
 
 export const API_VERSION = "2026-12-18";
 
-export type WriteOptions = { idempotencyKey?: string };
+export type RequestOptions = {
+  /** Cancel the request (and any pending retry) via AbortController. */
+  signal?: AbortSignal;
+  /** Per-attempt timeout in milliseconds. Overrides `ClausOptions.timeoutMs`. */
+  timeoutMs?: number;
+};
+
+export type WriteOptions = RequestOptions & { idempotencyKey?: string };
 
 export type Checkout = {
   id: string;
@@ -252,14 +259,21 @@ export type ConfirmedTransaction = {
   url: string;
 };
 
-export type ListOptions = { limit?: number };
+export type ListOptions = { limit?: number; offset?: number };
 
-export type WebhookEvent = {
-  id: string;
-  type: "checkout.paid" | "invoice.paid" | "test";
-  created: number;
-  data: Checkout;
-};
+export type WebhookEvent =
+  | {
+      id: string;
+      type: "checkout.paid" | "invoice.paid";
+      created: number;
+      data: Checkout;
+    }
+  | {
+      id: string;
+      type: "test";
+      created: number;
+      data: { message: string };
+    };
 
 /** An error Claus itself reported, with the code it used. */
 export class ClausError extends Error {
@@ -304,6 +318,14 @@ export type ClausOptions = {
    * (an internal tool behind a login) and you accept that.
    */
   dangerouslyAllowBrowser?: boolean;
+  /** Default per-attempt timeout in milliseconds. No timeout when omitted. */
+  timeoutMs?: number;
+  /**
+   * Automatic retries on transient failures (429, 5xx, network errors) for
+   * safe requests (`GET`, or write requests with an `idempotencyKey`).
+   * Defaults to `0` (no automatic retries).
+   */
+  maxRetries?: number;
 };
 
 /** Plain http is allowed only to this machine: a key must not cross a network in the clear. */
@@ -330,6 +352,8 @@ export class Claus {
   readonly #apiKey: string;
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
+  readonly #timeoutMs?: number;
+  readonly #maxRetries: number;
 
   constructor(options: ClausOptions) {
     if (!options.apiKey) throw new Error("A Claus API key is required.");
@@ -346,6 +370,8 @@ export class Claus {
     this.#apiKey = options.apiKey;
     this.#baseUrl = checkedBaseUrl(options.baseUrl);
     this.#fetch = options.fetch ?? globalThis.fetch;
+    this.#timeoutMs = options.timeoutMs;
+    this.#maxRetries = Math.max(0, options.maxRetries ?? 0);
   }
 
   /** Opens a checkout. Send the buyer to its `url`. */
@@ -357,15 +383,24 @@ export class Claus {
   }
 
   /** Reads one back — the authority on whether it is paid. */
-  async getCheckout(id: string): Promise<Checkout> {
-    return this.#call<Checkout>("GET", `/api/v1/checkouts/${seg(id)}`);
+  async getCheckout(id: string, options?: RequestOptions): Promise<Checkout> {
+    return this.#call<Checkout>(
+      "GET",
+      `/api/v1/checkouts/${seg(id)}`,
+      undefined,
+      options,
+    );
   }
 
   /** Newest first. Filter by `status` or by your own `reference`. */
   async listCheckouts(
-    options: ListOptions & { status?: Status; reference?: string } = {},
+    options: ListOptions & { status?: Status; reference?: string } & RequestOptions = {},
   ): Promise<List<Checkout>> {
-    return this.#call("GET", `/api/v1/checkouts${query(options)}`);
+    const { signal, timeoutMs, ...params } = options;
+    return this.#call("GET", `/api/v1/checkouts${query(params)}`, undefined, {
+      signal,
+      timeoutMs,
+    });
   }
 
   /** Closes a checkout nobody has paid. A paid one cannot be voided. */
@@ -388,13 +423,22 @@ export class Claus {
   }
 
   async listInvoices(
-    options: ListOptions & { status?: Status } = {},
+    options: ListOptions & { status?: Status } & RequestOptions = {},
   ): Promise<List<Invoice>> {
-    return this.#call("GET", `/api/v1/invoices${query(options)}`);
+    const { signal, timeoutMs, ...params } = options;
+    return this.#call("GET", `/api/v1/invoices${query(params)}`, undefined, {
+      signal,
+      timeoutMs,
+    });
   }
 
-  async getInvoice(id: string): Promise<Invoice> {
-    return this.#call("GET", `/api/v1/invoices/${seg(id)}`);
+  async getInvoice(id: string, options?: RequestOptions): Promise<Invoice> {
+    return this.#call(
+      "GET",
+      `/api/v1/invoices/${seg(id)}`,
+      undefined,
+      options,
+    );
   }
 
   async voidInvoice(id: string, options?: WriteOptions): Promise<Invoice> {
@@ -416,13 +460,27 @@ export class Claus {
   }
 
   async listPaymentLinks(
-    options: ListOptions & { active?: boolean } = {},
+    options: ListOptions & { active?: boolean } & RequestOptions = {},
   ): Promise<List<PaymentLink>> {
-    return this.#call("GET", `/api/v1/payment_links${query(options)}`);
+    const { signal, timeoutMs, ...params } = options;
+    return this.#call(
+      "GET",
+      `/api/v1/payment_links${query(params)}`,
+      undefined,
+      { signal, timeoutMs },
+    );
   }
 
-  async getPaymentLink(id: string): Promise<PaymentLink> {
-    return this.#call("GET", `/api/v1/payment_links/${seg(id)}`);
+  async getPaymentLink(
+    id: string,
+    options?: RequestOptions,
+  ): Promise<PaymentLink> {
+    return this.#call(
+      "GET",
+      `/api/v1/payment_links/${seg(id)}`,
+      undefined,
+      options,
+    );
   }
 
   /** Change the words or the amount, or switch it off (`active: false`). */
@@ -439,29 +497,74 @@ export class Claus {
     );
   }
 
+  // ── webhook management ──────────────────────────────────────────────────
+
+  /** Read the webhook endpoint. The signing secret is never returned here. */
+  async getWebhook(options?: RequestOptions): Promise<{ url: string | null }> {
+    return this.#call("GET", "/api/v1/webhook", undefined, options);
+  }
+
+  /** Set or replace the endpoint that receives signed events. */
+  async setWebhook(
+    input: { url: string },
+    options?: WriteOptions,
+  ): Promise<{ url: string }> {
+    return this.#call("PUT", "/api/v1/webhook", input, options);
+  }
+
+  /** Rotate the signing secret. Store the returned value server-side. */
+  async rotateWebhookSecret(
+    options?: WriteOptions,
+  ): Promise<{ secret: string }> {
+    return this.#call(
+      "POST",
+      "/api/v1/webhook/rotate",
+      undefined,
+      options,
+    );
+  }
+
+  /** Remove the endpoint. */
+  async deleteWebhook(options?: WriteOptions): Promise<{ deleted: true }> {
+    return this.#call("DELETE", "/api/v1/webhook", undefined, options);
+  }
+
   // ── money ────────────────────────────────────────────────────────────────
 
   /** Each balance as the books hold it and, once USDC is on, as the contract does. */
-  async getBalances(): Promise<Balances> {
-    return this.#call("GET", "/api/v1/balances");
+  async getBalances(options?: RequestOptions): Promise<Balances> {
+    return this.#call("GET", "/api/v1/balances", undefined, options);
   }
 
   /** The ledger accounts and balances belonging to this API key's owner. */
-  async getLedgerSummary(): Promise<LedgerSummary> {
-    return this.#call("GET", "/api/v1/ledger/summary");
+  async getLedgerSummary(options?: RequestOptions): Promise<LedgerSummary> {
+    return this.#call("GET", "/api/v1/ledger/summary", undefined, options);
   }
 
   /** Every posting of the owner's transactions, newest first. */
-  async listLedgerEntries(options: LedgerEntryOptions = {}): Promise<LedgerEntryList> {
-    return this.#call("GET", `/api/v1/ledger/entries${query(options)}`);
+  async listLedgerEntries(
+    options: LedgerEntryOptions & RequestOptions = {},
+  ): Promise<LedgerEntryList> {
+    const { signal, timeoutMs, ...params } = options;
+    return this.#call(
+      "GET",
+      `/api/v1/ledger/entries${query(params)}`,
+      undefined,
+      { signal, timeoutMs },
+    );
   }
 
   /** The settlement report, by day, ending in the reconciliation. Dates are YYYY-MM-DD. */
-  async getSettlementReport(range: {
-    from: string;
-    to: string;
-  }): Promise<SettlementReport> {
-    return this.#call("GET", `/api/v1/reports/settlement${query(range)}`);
+  async getSettlementReport(
+    range: { from: string; to: string } & RequestOptions,
+  ): Promise<SettlementReport> {
+    const { signal, timeoutMs, ...params } = range;
+    return this.#call(
+      "GET",
+      `/api/v1/reports/settlement${query(params)}`,
+      undefined,
+      { signal, timeoutMs },
+    );
   }
 
   /**
@@ -491,53 +594,154 @@ export class Claus {
   }
 
   async #call<T>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
     options?: WriteOptions,
   ): Promise<T> {
-    const response = await this.#fetch(`${this.#baseUrl}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.#apiKey}`,
-        "Claus-Version": API_VERSION,
-        ...(options?.idempotencyKey
-          ? { "Idempotency-Key": options.idempotencyKey }
-          : {}),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await response.text();
-    let parsed: unknown = null;
-    if (text) {
+    const canRetry = method === "GET" || Boolean(options?.idempotencyKey);
+    const maxAttempts = canRetry ? 1 + this.#maxRetries : 1;
+    const timeoutMs = options?.timeoutMs ?? this.#timeoutMs;
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${this.#apiKey}`,
+      "Claus-Version": API_VERSION,
+      ...(options?.idempotencyKey
+        ? { "Idempotency-Key": options.idempotencyKey }
+        : {}),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    };
+    const encodedBody = body === undefined ? undefined : JSON.stringify(body);
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (options?.signal?.aborted) {
+        throw options.signal.reason ?? new Error("Request aborted.");
+      }
+      const { signal, cleanup } = attemptSignal(options?.signal, timeoutMs);
+      let response: Response;
       try {
-        parsed = JSON.parse(text) as unknown;
-      } catch {
+        response = await this.#fetch(`${this.#baseUrl}${path}`, {
+          method,
+          headers,
+          body: encodedBody,
+          signal,
+        });
+      } catch (err) {
+        cleanup();
+        if (attempt + 1 < maxAttempts && !options?.signal?.aborted) {
+          await sleepWithSignal(retryDelayMs(attempt), options?.signal);
+          continue;
+        }
+        throw err;
+      }
+      cleanup();
+
+      if (
+        attempt + 1 < maxAttempts &&
+        (response.status === 429 || response.status >= 500)
+      ) {
+        await sleepWithSignal(
+          retryDelayMs(attempt, response.headers.get("retry-after")),
+          options?.signal,
+        );
+        continue;
+      }
+
+      const text = await response.text();
+      let parsed: unknown = null;
+      if (text) {
+        try {
+          parsed = JSON.parse(text) as unknown;
+        } catch {
+          throw new ClausError(
+            response.status,
+            "invalid_response",
+            `Claus answered ${response.status} with an invalid response.`,
+            { requestId: response.headers.get("x-request-id") ?? undefined },
+          );
+        }
+      }
+      if (!response.ok) {
+        const payload = parsed as {
+          error?: {
+            code?: string;
+            message?: string;
+            request_id?: string;
+            [k: string]: unknown;
+          };
+        } | null;
+        const error = payload?.error;
         throw new ClausError(
           response.status,
-          "invalid_response",
-          `Claus answered ${response.status} with an invalid response.`,
+          error?.code ?? "error",
+          error?.message ?? `Claus answered ${response.status}`,
+          {
+            requestId:
+              response.headers.get("x-request-id") ??
+              error?.request_id ??
+              undefined,
+            details: error,
+          },
         );
       }
+      return parsed as T;
     }
-    if (!response.ok) {
-      const payload = parsed as {
-        error?: { code?: string; message?: string; [k: string]: unknown };
-      } | null;
-      const error = payload?.error;
-      throw new ClausError(
-        response.status,
-        error?.code ?? "error",
-        error?.message ?? `Claus answered ${response.status}`,
-        {
-          requestId: response.headers.get("x-request-id") ?? undefined,
-          details: error,
-        },
-      );
-    }
-    return parsed as T;
+
+    throw new Error("Unreachable retry loop exit.");
   }
+}
+
+function attemptSignal(
+  outer?: AbortSignal,
+  timeoutMs?: number,
+): { signal?: AbortSignal; cleanup: () => void } {
+  if (!timeoutMs || timeoutMs <= 0) {
+    return { signal: outer, cleanup: () => {} };
+  }
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(outer?.reason);
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener("abort", onAbort, { once: true });
+  }
+  const timer = setTimeout(
+    () => controller.abort(new Error(`Request timed out after ${timeoutMs}ms.`)),
+    timeoutMs,
+  );
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      outer?.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+function retryDelayMs(attempt: number, retryAfter?: string | null): number {
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(10_000, Math.round(seconds * 1000));
+    }
+  }
+  const base = Math.min(2000, 200 * 2 ** attempt);
+  return base + Math.floor(Math.random() * 100);
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(signal.reason ?? new Error("Request aborted."));
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error("Request aborted."));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 /** One path segment, escaped: an id is never pasted into a URL as is. */

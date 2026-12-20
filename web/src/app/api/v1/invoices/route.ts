@@ -5,6 +5,7 @@ import {
   invoiceCreate,
   limitOf,
   list,
+  offsetOf,
 } from "@/server/modules/developer/api";
 import {
   createInvoice,
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
       .map((i) => invoiceApi(i, origin))
       .filter((i) => !status || i.status === status);
     const limit = limitOf(url);
-    return list(all.slice(0, limit), all.length > limit);
+    const offset = offsetOf(url);
+    return list(all.slice(offset, offset + limit), all.length > offset + limit);
   });
 }
 

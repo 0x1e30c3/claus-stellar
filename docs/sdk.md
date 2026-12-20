@@ -27,35 +27,43 @@ Keep the secret API key on the server. Never put it in browser code or a public 
 
 ## Current surface
 
-- Checkouts: create, get, list, void.
-- Invoices: create, get, list, void.
-- Payment links: create, get, list, update.
-- Balances, settlement report, ledger summary, ledger entries.
+- Checkouts: create, get, list (`limit`, `offset`, `status`, `reference`), void.
+- Invoices: create, get, list (`limit`, `offset`, `status`), void.
+- Payment links: create, get, list (`limit`, `offset`, `active`), update.
+- Webhook management: `getWebhook`, `setWebhook`, `rotateWebhookSecret`, `deleteWebhook`.
+- Balances, settlement report, ledger summary, ledger entries (`limit`, `offset`).
 - Prepare and submit wallet-signed Stellar transactions.
-- Verify signed webhook events using `constructEvent`.
+- Verify signed webhook events using `constructEvent` / `verifyWebhook` (`WebhookEvent` is a discriminated union over `checkout.paid`, `invoice.paid`, and `test`).
 
 The SDK only wraps public Claus REST endpoints. It does not expose dashboard-only tRPC procedures.
 
-## Versioning and idempotency
+## Versioning, retries, and idempotency
 
 Every API call sends `Claus-Version: 2026-12-18`. The server currently supports that version; unsupported explicit versions return HTTP 400.
 
-Write methods accept an optional second options argument:
+Write methods accept `{ idempotencyKey, timeoutMs, signal }` and read methods accept `{ timeoutMs, signal }`:
 
 ```ts
+const claus = new Claus({
+  apiKey: process.env.CLAUS_SECRET_KEY!,
+  baseUrl: "https://pay.example.com",
+  timeoutMs: 10_000,
+  maxRetries: 2, // retries GET and idempotent writes on 429 / 5xx / network errors
+});
+
 await claus.createCheckout(
   { amount: "25.00", reference: "order_1042" },
   { idempotencyKey: "checkout-order_1042" },
 );
 ```
 
-Server-side idempotency currently covers create requests to invoices, payment links, and checkouts. A repeat using the same API key, key, method, path, and equivalent validated request replays the original HTTP status and JSON body. Reusing the key with a different request returns HTTP 422 (`idempotency_key_reused`). Generate one stable key per logical operation; do not reuse it for a different operation.
+On supported `POST` / `PUT` / `DELETE` write routes (including checkouts, invoices, payment links, webhook management, and Stellar transaction submission), Claus stores the response for that key (scoped to the API key, method, path, and request payload) and replays it on retries. Reusing the key with a different payload returns HTTP 422 (`idempotency_key_reused`), and concurrent in-flight retries return HTTP 409 (`idempotency_in_progress`). Generate one stable key per logical operation; do not reuse it for a different operation.
 
-This guarantee does **not** cover void/update methods or Stellar transaction submission. Stellar has an external-chain crash/reconciliation boundary and must not be treated as exactly-once by a database idempotency key. Webhook delivery is at-least-once; deduplicate events in the consumer by `event.data.id` or the business reference.
+When `maxRetries > 0`, the SDK only retries `GET` requests and write requests that include an `idempotencyKey`, so unkeyed writes are never duplicated. Webhook delivery is at-least-once; deduplicate events in the consumer by `event.data.id` or `event.data.reference`.
 
 ## Amounts and errors
 
-Use decimal strings for amounts; response minor-unit values are integer strings, not floating-point numbers. API errors throw `ClausError` with `status`, `code`, and a safe message. Webhook signature failures throw `SignatureError`.
+Use decimal strings for amounts; response minor-unit values are integer strings, not floating-point numbers. API errors throw `ClausError` with `status`, `code`, `message`, `requestId`, and `details`. Webhook signature failures throw `SignatureError`.
 
 ## More documentation
 

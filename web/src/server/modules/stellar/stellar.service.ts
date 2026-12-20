@@ -81,6 +81,7 @@ import {
   decodeCall,
   eventsOfTx,
   eventsSince,
+  hashAndSource,
   ledgerWindow,
   readTx,
   submit,
@@ -1301,6 +1302,91 @@ export async function completeWithdraw(
   const { hash, events } = await sendOwners(owner, signedXdr, "withdraw");
   await applyTx(hash, events, { strict: true });
   return { hash, url: txUrl(config().network, hash) };
+}
+
+/**
+ * Recovery for a two-phase idempotent submit: if the signed transaction is
+ * already confirmed on chain, apply it (idempotently) and return the same
+ * response the original submit would have. Returns null while it is not
+ * confirmed yet, so the caller keeps the pending answer.
+ *
+ * Checks that need no chain are done first: a key that was never allowed to
+ * make this move must hear the refusal on a retry, not wait forever for a
+ * transaction that was never sent.
+ */
+export async function recoverSubmittedTransaction(
+  owner: string,
+  payload:
+    | { action: "deposit"; signed_xdr: string }
+    | { action: "send"; signed_xdr: string; to: string }
+    | { action: "withdraw"; signed_xdr: string },
+) {
+  const { hash } = hashAndSource(payload.signed_xdr);
+  const call = decodeCall(payload.signed_xdr);
+  const row = await requireActivation(owner);
+  if (call.contractId !== config().contractId)
+    throw new ChainMismatchError(
+      "That is not the transaction you were given. Start again.",
+    );
+
+  const confirmed = (action: "deposit" | "send" | "withdraw") => ({
+    status: 200,
+    body: {
+      object: "stellar_transaction" as const,
+      action,
+      status: "confirmed" as const,
+      hash,
+      url: txUrl(config().network, hash),
+    },
+  });
+
+  if (payload.action === "deposit") {
+    const [from, merchant] = call.args as [string, string];
+    if (
+      call.fn !== "deposit" ||
+      merchant !== row.address ||
+      call.source !== from
+    )
+      throw new ChainMismatchError(
+        "That is not the deposit you were given. Start again.",
+      );
+  } else if (payload.action === "send") {
+    const to = await recipient(owner, payload.to);
+    if (
+      call.fn !== "send" ||
+      call.args[0] !== row.address ||
+      call.args[2] !== to.address ||
+      call.source !== row.address
+    )
+      throw new ChainMismatchError(
+        "That is not the send you were given. Start again.",
+      );
+  } else {
+    if (
+      call.fn !== "withdraw" ||
+      call.args[0] !== row.address ||
+      call.source !== row.address
+    )
+      throw new ChainMismatchError(
+        "That is not the transaction you were given. Start again.",
+      );
+    const to = call.args[2];
+    if (
+      typeof to !== "string" ||
+      !(await knownDestinations(owner)).has(to.toUpperCase())
+    )
+      throw new InvoiceNotPayableError(UNKNOWN_DESTINATION);
+  }
+
+  let events: ChainEvent[];
+  try {
+    events = await confirmedEvents(hash);
+  } catch (e) {
+    if (e instanceof TxPendingError) return null;
+    throw e;
+  }
+  await applyTx(hash, events, { strict: true });
+  return confirmed(payload.action);
 }
 
 export async function prepareVault(

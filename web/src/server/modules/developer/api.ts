@@ -29,6 +29,10 @@ import {
   TxPendingError,
 } from "../stellar/stellar.errors";
 import {
+  InvalidWebhookUrlError,
+  WebhookNotFoundError,
+} from "./developer.errors";
+import {
   apiError,
   apiJson,
   authorize,
@@ -36,8 +40,15 @@ import {
   publicOrigin,
   readBody,
   recordCall,
+  requestIdOf,
+  withRequestId,
 } from "./http";
-import { IdempotencyMismatch, idempotencyKey, idempotent } from "./idempotency";
+import {
+  IdempotencyMismatch,
+  type IdempotencyOptions,
+  idempotencyKey,
+  idempotent,
+} from "./idempotency";
 
 // The merchant REST API's plumbing: one wrapper every /api/v1 route goes
 // through, so authentication, JSON parsing, validation and the mapping of a
@@ -47,6 +58,14 @@ import { IdempotencyMismatch, idempotencyKey, idempotent } from "./idempotency";
 // "forbidden", so a guessed id learns nothing.
 
 export class ApiNotFound extends Error {}
+
+/** An idempotent route keeps the status it first answered with. */
+export class ApiResponse<T> {
+  constructor(
+    readonly status: number,
+    readonly body: T,
+  ) {}
+}
 
 /** A domain error as the status and code the API documents. */
 function asResponse(e: unknown): Response | null {
@@ -66,9 +85,12 @@ function asResponse(e: unknown): Response | null {
     e instanceof ApiNotFound ||
     e instanceof InvoiceNotFoundError ||
     e instanceof PaymentLinkNotFoundError ||
-    e instanceof PaymentNotFoundError
+    e instanceof PaymentNotFoundError ||
+    e instanceof WebhookNotFoundError
   )
     return apiError(404, "not_found", e.message || "Not found.");
+  if (e instanceof InvalidWebhookUrlError)
+    return apiError(400, "invalid_request", e.message);
   if (
     e instanceof InvoiceNumberTakenError ||
     e instanceof PaymentLinkSlugUnavailableError ||
@@ -99,7 +121,11 @@ type Context = {
   body: unknown;
   /** Adds to what the audit log records about this call (never a secret). */
   note: (detail: Record<string, unknown>) => void;
-  idempotent: <T>(payload: unknown, work: (tx: Db) => Promise<T>) => Promise<T>;
+  idempotent: <T>(
+    payload: unknown,
+    work: (tx: Db) => Promise<T>,
+    options?: IdempotencyOptions<T>,
+  ) => Promise<ApiResponse<T>>;
 };
 
 /**
@@ -112,15 +138,18 @@ export async function api(
   work: (ctx: Context) => Promise<unknown>,
   status = 200,
 ): Promise<Response> {
+  const rid = requestIdOf(request);
   const auth = await authorize(request);
-  if (auth instanceof Response) return auth;
-  const detail: Record<string, unknown> = {};
+  if (auth instanceof Response) return withRequestId(auth, rid);
+  const detail: Record<string, unknown> = { request_id: rid };
   let response: Response;
   try {
     const idempotencyPath = new URL(request.url).pathname;
-    const supportsIdempotency = request.method === "POST";
+    const supportsIdempotency = ["POST", "PUT", "DELETE"].includes(
+      request.method,
+    );
     const rawKey = supportsIdempotency ? idempotencyKey(request) : null;
-    if (rawKey instanceof Response) return rawKey;
+    if (rawKey instanceof Response) return withRequestId(rawKey, rid);
     const result = await work({
       owner: auth.owner,
       keyId: auth.keyId,
@@ -128,22 +157,25 @@ export async function api(
       url: new URL(request.url),
       body: await readBody(request),
       note: (d) => Object.assign(detail, d),
-      idempotent: async (payload, operation) => {
-        if (!rawKey) return operation(getDb());
-        return (
-          await idempotent(
-            auth,
-            rawKey,
-            request.method,
-            idempotencyPath,
-            payload,
-            async (tx) => ({ status, body: await operation(tx) }),
-          )
-        ).body;
+      idempotent: async (payload, operation, options) => {
+        if (!rawKey) return new ApiResponse(status, await operation(getDb()));
+        const saved = await idempotent(
+          auth,
+          rawKey,
+          request.method,
+          idempotencyPath,
+          payload,
+          async (tx) => ({ status, body: await operation(tx) }),
+          options,
+        );
+        return new ApiResponse(saved.status, saved.body);
       },
     });
 
-    response = apiJson(result, status);
+    response =
+      result instanceof ApiResponse
+        ? apiJson(result.body, result.status)
+        : apiJson(result, status);
   } catch (e) {
     const known = asResponse(e);
     if (!known) {
@@ -155,13 +187,19 @@ export async function api(
   }
   // Refusals are recorded too: a key being used to try things is worth seeing.
   await recordCall(auth, request, response.status, detail);
-  return response;
+  return withRequestId(response, rid);
 }
 
 /** `?limit=` as a number between 1 and 100, 20 when absent. */
 export function limitOf(url: URL): number {
   const raw = Number(url.searchParams.get("limit") ?? 20);
   return Number.isInteger(raw) ? Math.min(Math.max(raw, 1), 100) : 20;
+}
+
+/** `?offset=` as a non-negative integer, 0 when absent or nonsense. */
+export function offsetOf(url: URL): number {
+  const raw = Number(url.searchParams.get("offset") ?? 0);
+  return Number.isInteger(raw) && raw >= 0 ? raw : 0;
 }
 
 export const ID = /^[0-9A-Za-z]{8,24}$/;

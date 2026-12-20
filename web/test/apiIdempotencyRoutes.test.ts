@@ -111,6 +111,8 @@ vi.mock("../src/server/modules/developer/http", () => ({
   publicOrigin: () => "https://merchant.test",
   readBody: async (request: Request) => request.json(),
   recordCall: vi.fn(),
+  requestIdOf: () => "req-test",
+  withRequestId: async (response: Response) => response,
 }));
 vi.mock("../src/server/modules/developer/idempotency", () => ({
   idempotent: state.idempotent,

@@ -1,4 +1,4 @@
-import { api, limitOf, linkApi, list } from "@/server/modules/developer/api";
+import { api, limitOf, linkApi, list, offsetOf } from "@/server/modules/developer/api";
 import { createLinkInput } from "@/server/modules/paymentLinks/paymentLinks.schema";
 import {
   createLink,
@@ -7,7 +7,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/v1/payment_links: newest first; `?active=true|false`, `?limit=`. */
+/** GET /api/v1/payment_links: newest first; `?active=true|false`, `?limit=`, `?offset=`. */
 export async function GET(request: Request) {
   return api(request, async ({ owner, origin, url }) => {
     const active = url.searchParams.get("active");
@@ -15,7 +15,8 @@ export async function GET(request: Request) {
       .map((l) => linkApi(l, origin))
       .filter((l) => active === null || String(l.active) === active);
     const limit = limitOf(url);
-    return list(all.slice(0, limit), all.length > limit);
+    const offset = offsetOf(url);
+    return list(all.slice(offset, offset + limit), all.length > offset + limit);
   });
 }
 

@@ -80,6 +80,7 @@ endpoint below. Or call the API directly with
 | What does my ledger show? | `ledger summary` | `GET /api/v1/ledger/summary` |
 | What are my ledger postings? | `ledger entries` | `GET /api/v1/ledger/entries` |
 | What happened this month? | `report --from 2026-12-01 --to 2026-12-31` | `GET /api/v1/reports/settlement` |
+| Manage webhook endpoint | `webhook`, `webhook-set --url URL`, `webhook-rotate`, `webhook-delete` | `GET /api/v1/webhook`, `PUT /api/v1/webhook`, `POST /api/v1/webhook/rotate`, `DELETE /api/v1/webhook` |
 | Move money (prepare) | `prepare --action withdraw --target merchant_payable --amount 50.00` | `POST /api/v1/stellar/transactions` |
 | Move money (after signing) | `submit --action withdraw --signed-xdr XDR` | `POST /api/v1/stellar/transactions/submit` |
 

@@ -35,6 +35,22 @@ const COMMANDS = {
     help: "--id ID",
     run: (f) => call("POST", `/api/v1/checkouts/${seg(need(f, "id"))}/void`),
   },
+  webhook: {
+    help: "[read endpoint]",
+    run: () => call("GET", "/api/v1/webhook"),
+  },
+  "webhook-set": {
+    help: "--url HTTPS_URL",
+    run: (f) => call("PUT", "/api/v1/webhook", { url: need(f, "url") }),
+  },
+  "webhook-rotate": {
+    help: "[rotate signing secret]",
+    run: () => call("POST", "/api/v1/webhook/rotate"),
+  },
+  "webhook-delete": {
+    help: "[remove endpoint]",
+    run: () => call("DELETE", "/api/v1/webhook"),
+  },
   invoice: {
     help: '--client NAME --due YYYY-MM-DD --item "Description:quantity:unit_price" [--item …] [--number N] [--email E] [--notes T] [--recurrence none|weekly|monthly]',
     run: (f) =>
@@ -225,7 +241,7 @@ function help() {
   return [
     "Usage: claus <command> [--flag value …]",
     "Needs CLAUS_BASE_URL and CLAUS_API_KEY in the environment.",
-    "POST commands accept --idempotency-key KEY for safe retries.",
+    "Write commands (POST/PUT/DELETE) accept --idempotency-key KEY for safe retries.",
     "",
     ...lines,
   ].join("\n");

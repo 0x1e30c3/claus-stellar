@@ -1,6 +1,6 @@
 # Claus checkout + webhook (Node example)
 
-Minimal example using `@claus/js`.
+Minimal example using `claus-sdk`.
 
 ## Setup
 

@@ -25,21 +25,74 @@ export const LIMITS = {
 const NO_STORE = {
   "cache-control": "no-store",
   "x-content-type-options": "nosniff",
-};
+} as const;
+
+export function requestId(): string {
+  return randomBytes(8).toString("hex");
+}
+
+/** A caller may bring an id for tracing; otherwise we give the call one. */
+export function requestIdOf(request: Request): string {
+  return request.headers.get("x-request-id")?.trim() || requestId();
+}
+
+/**
+ * Puts the same request id on the header and in an error body, whichever
+ * branch produced the response. Callers can quote one number to support.
+ */
+export async function withRequestId(
+  response: Response,
+  rid = requestId(),
+): Promise<Response> {
+  const headers = new Headers(response.headers);
+  headers.set("x-request-id", rid);
+  headers.delete("content-length");
+  const text = await response.text();
+  let body: string | null = text || null;
+  try {
+    const parsed = JSON.parse(text) as {
+      error?: Record<string, unknown>;
+      [k: string]: unknown;
+    } | null;
+    if (parsed?.error && typeof parsed.error === "object")
+      body = JSON.stringify({
+        ...parsed,
+        error: { ...parsed.error, request_id: rid },
+      });
+  } catch {
+    // Not JSON: the header is still there, and the body is left untouched.
+  }
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 export const apiError = (
   status: number,
   code: string,
   message: string,
   headers: Record<string, string> = {},
-) =>
-  Response.json(
-    { error: { code, message } },
-    { status, headers: { ...NO_STORE, ...headers } },
+) => {
+  const rid = headers["x-request-id"] ?? requestId();
+  return Response.json(
+    { error: { code, message, request_id: rid } },
+    { status, headers: { ...NO_STORE, "x-request-id": rid, ...headers } },
   );
+};
 
-export const apiJson = (value: unknown, status = 200) =>
-  Response.json(value, { status, headers: NO_STORE });
+export const apiJson = (
+  value: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+) => {
+  const rid = headers["x-request-id"] ?? requestId();
+  return Response.json(value, {
+    status,
+    headers: { ...NO_STORE, "x-request-id": rid, ...headers },
+  });
+};
 
 export function publicOrigin(request: Request): string {
   return (getServerEnv().APP_URL || new URL(request.url).origin).replace(

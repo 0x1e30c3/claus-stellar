@@ -16,6 +16,7 @@ Amounts are decimal strings going in ("25.00") and integer minor units in string
 - `POST /api/v1/invoices`, `GET /api/v1/invoices`, `GET /api/v1/invoices/:id`, `POST /api/v1/invoices/:id/void`
 - `POST /api/v1/payment_links`, `GET /api/v1/payment_links`, `GET /api/v1/payment_links/:id`, `POST /api/v1/payment_links/:id`
 - `GET /api/v1/balances`, `GET /api/v1/ledger/summary`, `GET /api/v1/ledger/entries`, `GET /api/v1/reports/settlement`
+- `GET /api/v1/webhook`, `PUT /api/v1/webhook`, `POST /api/v1/webhook/rotate`, `DELETE /api/v1/webhook`
 - `POST /api/v1/stellar/transactions`, `POST /api/v1/stellar/transactions/submit`
 
 ## Rules for agents

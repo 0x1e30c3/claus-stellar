@@ -431,6 +431,18 @@ function verify(secret, rawBody, header) {
 Treat events as at-least-once: use `data.id` or `data.reference` to ignore
 duplicates.
 
+The webhook endpoint can also be managed from your server:
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/v1/webhook` | Read the endpoint URL (never the secret) |
+| `PUT /api/v1/webhook` | Set or replace the endpoint: `{ "url": "https://…" }` |
+| `POST /api/v1/webhook/rotate` | Rotate the signing secret; the new secret is returned once |
+| `DELETE /api/v1/webhook` | Remove the endpoint |
+
+These routes use the normal `read`/`write` scopes and accept `Idempotency-Key`
+for safe retries.
+
 ## The library
 
 `claus-sdk` (in `packages/js`) is the whole API above with the mistakes

@@ -34,6 +34,7 @@ import type {
 } from "../../../features/invoices/types";
 import { newId } from "../../../lib/ids";
 import {
+  type Db,
   getDb,
   type InvoiceRow,
   invoices,
