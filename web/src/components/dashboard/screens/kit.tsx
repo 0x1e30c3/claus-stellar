@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { Check, Copy, MoreHorizontal } from "lucide-react";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -225,6 +226,47 @@ const ACCOUNT_LABEL: Record<string, string> = {
 export function accountLabel(kind: string, accountId: string): string {
   if (kind === "pos") return `Pot · ${accountId.split(":")[2] ?? ""}`;
   return ACCOUNT_LABEL[kind] ?? accountId;
+}
+
+export function ClausLoader({
+  label = "Processing Stellar transaction…",
+  hint = "Check your wallet extension if prompted to sign.",
+}: {
+  label?: string;
+  hint?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-3.5 rounded-(--dash-radius-sm) border border-(--dash-line-strong) bg-(--dash-bg) px-4 py-3"
+    >
+      <div className="relative flex size-9 shrink-0 items-center justify-center">
+        <span
+          className="absolute inset-0 animate-spin rounded-full border-2 border-(--dash-line-strong) border-t-(--dash-fg)"
+          aria-hidden="true"
+        />
+        <Image
+          src="/assets/claus.svg"
+          alt=""
+          width={20}
+          height={20}
+          className="dash-logo-light size-5 animate-pulse"
+        />
+        <Image
+          src="/assets/claus-white.svg"
+          alt=""
+          width={20}
+          height={20}
+          className="dash-logo-dark size-5 animate-pulse"
+        />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-(--dash-fg)">{label}</p>
+        <p className="text-xs text-(--dash-ash)">{hint}</p>
+      </div>
+    </div>
+  );
 }
 
 export function EmptyState({

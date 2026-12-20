@@ -249,10 +249,10 @@ export function GrowPanel({
         backing: "Sign and sell",
       }
     : {
-        put: "Grow",
-        back: "Take back",
-        putting: "Sign and grow",
-        backing: "Sign and take back",
+        put: "Deposit",
+        back: "Withdraw to wallet",
+        putting: "Sign and deposit",
+        backing: "Sign and withdraw",
       };
   const supply = (value: string, pot: string | null) =>
     run(
@@ -317,6 +317,15 @@ export function GrowPanel({
           {v.venue.earns} Set it aside for a pot and it counts toward that
           pot&rsquo;s goal, and Claus keeps the pot&rsquo;s lock for it. You
           sign each move in your own wallet, and the position is in your name.
+        </p>
+        <p className="max-w-2xl text-xs text-(--dash-ash)">
+          How it works:{" "}
+          <strong className="text-(--dash-fg)">Deposit</strong> moves USDC from
+          your Stellar wallet into {v.venue.name}.{" "}
+          <strong className="text-(--dash-fg)">
+            {isBond ? "Sell" : "Withdraw to wallet"}
+          </strong>{" "}
+          returns USDC directly to your Stellar wallet.
         </p>
       </div>
 
@@ -415,7 +424,7 @@ export function GrowPanel({
                       className={dashButtonSecondary}
                       onClick={() => toggle({ kind: "supply", pot: pot.pot })}
                     >
-                      {words.put} for it
+                      {words.put} for this pot
                     </button>
                     {growing ? (
                       <button
@@ -440,11 +449,13 @@ export function GrowPanel({
             })}
             {looseGrowing || v.pots.length === 0 ? (
               <div className="grid gap-1 border-b border-(--dash-line) py-3">
-                <span className="font-medium">Not set aside</span>
+                <span className="font-medium">
+                  General savings (not tied to a pot)
+                </span>
                 <span className="text-sm text-(--dash-ash)">
-                  <Money minor={v.loose.valueMinor} /> growing (
-                  <Signed minor={v.loose.earnedMinor} />) · yours to take back
-                  any time the pool has the cash
+                  <Money minor={v.loose.valueMinor} /> earning (
+                  <Signed minor={v.loose.earnedMinor} />) · withdrawable to your
+                  wallet any time the pool has liquidity
                 </span>
               </div>
             ) : null}
@@ -469,13 +480,13 @@ export function GrowPanel({
               className={dashButtonSecondary}
               onClick={() => toggle({ kind: "move" })}
             >
-              Move from a pot
+              Move pot → Savings
             </button>
           ) : null}
           {v.faucet && v.walletMinor === "0" ? (
             <button
               type="button"
-              className={dashButtonSecondary}
+              className={dashButtonPrimary}
               disabled={busy}
               onClick={() =>
                 run(
@@ -503,7 +514,7 @@ export function GrowPanel({
                 className={dashButtonSecondary}
                 onClick={() => toggle({ kind: "withdraw", pot: null })}
               >
-                {isBond ? "Sell some" : "Take some back"}
+                {isBond ? "Sell some" : "Withdraw some"}
               </button>
               <button
                 type="button"
@@ -512,8 +523,8 @@ export function GrowPanel({
                 onClick={() => void withdraw(null, null)}
               >
                 {isBond
-                  ? "Sell all not set aside"
-                  : "Take back all not set aside"}
+                  ? "Sell all general savings"
+                  : "Withdraw all general savings"}
               </button>
             </>
           ) : null}

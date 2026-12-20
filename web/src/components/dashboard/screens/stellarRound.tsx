@@ -1,10 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { connectWallet, signXdr } from "@/features/payments/stellar/wallet";
 import type { StellarNetwork } from "@/features/stellar/explorer";
 import { trpc } from "@/trpc/react";
-import { ErrorNote } from "./kit";
+import { ClausLoader, ErrorNote } from "./kit";
+
+type WalletContextValue = {
+  connectedAddress: string | null;
+  setConnectedAddress: (address: string | null) => void;
+};
+
+const WalletContext = createContext<WalletContextValue>({
+  connectedAddress: null,
+  setConnectedAddress: () => {},
+});
+
+export function WalletProvider({ children }: { children: ReactNode }) {
+  const [connectedAddress, setConnectedAddress] = useState<string | null>(null);
+  return (
+    <WalletContext.Provider value={{ connectedAddress, setConnectedAddress }}>
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
+export function useConnectedWallet() {
+  return useContext(WalletContext);
+}
 
 // The one road every Stellar write in the dashboard takes: connect the
 // wallet, check it is the address the rail is bound to, prepare, sign,
@@ -77,6 +100,7 @@ export function useRound(network: StellarNetwork, address: string) {
   };
   const feedback = (
     <>
+      {busy ? <ClausLoader /> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       {done ? (
         <p className="text-sm">

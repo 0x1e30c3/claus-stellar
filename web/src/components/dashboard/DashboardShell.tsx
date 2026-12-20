@@ -5,8 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { connectWallet } from "@/features/payments/stellar/wallet";
 import { isDemoOwner } from "@/lib/demo";
 import { trpc } from "@/trpc/react";
+import { WalletProvider, short, useConnectedWallet } from "./screens/stellarRound";
 import { navFor } from "../../features/account/accountType";
 import { SETTINGS_PATH } from "../../lib/auth-routes";
 import { cn } from "../../lib/utils";
@@ -79,9 +81,14 @@ export function DashboardShell({
   }
 
   return (
-    <DashboardNavLayout pathname={pathname} contentClassName={contentClassName}>
-      {children}
-    </DashboardNavLayout>
+    <WalletProvider>
+      <DashboardNavLayout
+        pathname={pathname}
+        contentClassName={contentClassName}
+      >
+        {children}
+      </DashboardNavLayout>
+    </WalletProvider>
   );
 }
 
@@ -128,6 +135,7 @@ function DashboardNavLayout({
               <span className="dashboard-tile-title">{current}</span>
             </div>
             <div className="flex items-center gap-2">
+              <WalletHeaderButton />
               <NetworkBadge />
               <ModeToggle />
               <AccountMenu />
@@ -151,6 +159,67 @@ function DashboardNavLayout({
       </div>
       {username ? <AdvisorLauncher /> : null}
     </div>
+  );
+}
+
+function WalletHeaderButton() {
+  const status = trpc.stellar.status.useQuery(undefined, { retry: false });
+  const { connectedAddress, setConnectedAddress } = useConnectedWallet();
+  const [connecting, setConnecting] = useState(false);
+
+  if (!status.data?.configured) return null;
+  const network = status.data.network ?? "testnet";
+  const activeAddress = status.data.activated?.address ?? connectedAddress;
+
+  const onConnect = async () => {
+    setConnecting(true);
+    try {
+      const addr = await connectWallet(network);
+      setConnectedAddress(addr);
+    } catch {
+      // User closed wallet chooser or extension rejected; ignore silently in header.
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  if (activeAddress) {
+    return (
+      <button
+        type="button"
+        onClick={status.data.activated ? undefined : onConnect}
+        title={
+          status.data.activated
+            ? `Rail wallet: ${activeAddress}`
+            : `Connected: ${activeAddress} (click to switch)`
+        }
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-2.5 py-1 font-mono text-[11px] font-medium text-(--dash-fg)",
+          status.data.activated ? "cursor-default" : "hover:bg-(--dash-tint)",
+          dashFocus,
+        )}
+      >
+        <span
+          className="size-1.5 rounded-full bg-emerald-500"
+          aria-hidden="true"
+        />
+        {short(activeAddress)}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onConnect}
+      disabled={connecting}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-3 py-1 text-xs font-medium text-(--dash-fg) transition-colors hover:bg-(--dash-tint) disabled:opacity-60",
+        dashFocus,
+      )}
+    >
+      {connecting ? "Connecting…" : "Connect wallet"}
+    </button>
   );
 }
 

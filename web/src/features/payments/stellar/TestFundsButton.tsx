@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ClausLoader } from "@/components/dashboard/screens/kit";
 import { post } from "@/features/payments/post";
 import { type StellarNetwork, txUrl } from "@/features/stellar/explorer";
 import { formatUsdcDown } from "@/features/stellar/units";
@@ -76,21 +77,28 @@ export function TestFundsButton({ network }: { network: StellarNetwork }) {
   const busy = step !== "idle";
   return (
     <div className="grid gap-1.5 text-sm">
-      <div>
-        <button
-          type="button"
-          onClick={run}
-          disabled={busy}
-          aria-busy={busy}
-          className="inline-flex items-center rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-3.5 py-1.5 text-xs font-medium text-(--dash-fg) transition-colors hover:bg-(--dash-bg) disabled:cursor-wait disabled:opacity-60"
-        >
-          {busy ? WORDS[step] : "Get test USDC for your wallet"}
-        </button>
-      </div>
-      <p className="text-xs text-(--dash-ash)">
-        Testnet only: funds XLM if needed, adds the USDC trustline, and swaps
-        into test USDC in one signature.
-      </p>
+      {busy ? (
+        <ClausLoader
+          label={WORDS[step]}
+          hint="Confirm in your Stellar wallet extension."
+        />
+      ) : (
+        <>
+          <div>
+            <button
+              type="button"
+              onClick={run}
+              className="inline-flex items-center rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-3.5 py-1.5 text-xs font-medium text-(--dash-fg) transition-colors hover:bg-(--dash-bg)"
+            >
+              Get test USDC for your wallet
+            </button>
+          </div>
+          <p className="text-xs text-(--dash-ash)">
+            Testnet only: funds XLM if needed, adds the USDC trustline, and
+            swaps into test USDC in one signature.
+          </p>
+        </>
+      )}
       {busy || error ? null : (
         <p className="text-xs opacity-70">
           Testnet only, no real money. Set your wallet to testnet first.

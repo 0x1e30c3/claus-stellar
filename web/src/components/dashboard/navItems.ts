@@ -55,18 +55,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: FileText,
   },
   {
-    href: TRANSACTIONS_PATH,
-    label: "Transactions",
-    short: "Txns",
-    description: "Every ledger posting, sortable and exportable.",
-    icon: Table2,
-  },
-  {
     href: SAVINGS_PATH,
     label: "Savings",
     description:
       "Put money to work in Blend, a DeFindex vault or a Treasury bond.",
     icon: PiggyBank,
+  },
+  {
+    href: TRANSACTIONS_PATH,
+    label: "Transactions",
+    short: "Txns",
+    description: "Every ledger posting, sortable and exportable.",
+    icon: Table2,
   },
   {
     href: MARKETS_PATH,

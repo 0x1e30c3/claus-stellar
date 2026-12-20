@@ -21,6 +21,7 @@ import { dashButtonPrimary, dashButtonSecondary } from "../styles";
 import { GaianCashOut } from "./GaianCashOut";
 import {
   Cell,
+  ClausLoader,
   CopyButton,
   EmptyState,
   ErrorNote,
@@ -29,7 +30,12 @@ import {
   Panel,
 } from "./kit";
 import { useSignPayout } from "./ReleaseDialog";
-import { short, useRound, walletRound } from "./stellarRound";
+import {
+  short,
+  useConnectedWallet,
+  useRound,
+  walletRound,
+} from "./stellarRound";
 
 // The merchant's side of the Stellar rail. Turning it on is signing your own
 // split rules onto claus_router; from then on a USDC payment is divided by
@@ -113,7 +119,7 @@ function Activate({
   const summary = trpc.ledger.summary.useQuery(undefined, { retry: false });
   const prepare = trpc.stellar.prepareActivation.useMutation();
   const complete = trpc.stellar.completeActivation.useMutation();
-  const [connectedAddress, setConnectedAddress] = useState<string | null>(null);
+  const { connectedAddress, setConnectedAddress } = useConnectedWallet();
   const [connecting, setConnecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +185,9 @@ function Activate({
     return (
       <div className="grid gap-3 p-5">
         <div>{button}</div>
+        {busy ? (
+          <ClausLoader label="Signing updated split rules…" />
+        ) : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>
     );
@@ -289,6 +298,7 @@ function Activate({
           <span className="mt-3 block">{button}</span>
         </Step>
       </ol>
+      {busy ? <ClausLoader label="Activating USDC on Stellar…" /> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
     </div>
   );
