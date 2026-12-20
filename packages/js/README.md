@@ -8,9 +8,10 @@ Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 pnpm add @claus/js
 ```
 
-This package is not published to npm yet. The install command above will work
-once it is published; until then, build it from this repository with
-`pnpm build:sdk` and depend on `packages/js`.
+> [!NOTE]
+> This package is not published to npm yet. The install command above will work
+> once it is published. Until then, build it from this repository with
+> `pnpm build:sdk` and depend on `packages/js` (or `packages/js/dist`).
 
 MIT licensed. See [`LICENSE`](./LICENSE).
 

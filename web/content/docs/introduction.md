@@ -2,8 +2,8 @@
 
 Claus is a payments app on Stellar. You get a **@username**, payment links,
 invoices, a shop and a checkout API. Customers pay in **USDC**, and a Soroban
-contract splits every payment into your own pots the moment it arrives: a
-share for tax, a savings pot, a platform fee, and the rest yours.
+contract splits every payment into your own pots the moment it arrives: a share
+for tax, a savings pot, a platform fee, and the rest yours.
 
 Around the money sits a team of agents. They draft, propose and explain. They
 never move money. Every movement is a **proposal**, and a deterministic
@@ -29,7 +29,7 @@ You are told :: The invoice is paid, the books balance, your webhook fires once
 | **Hold and move** | Lock a pot until a date or a goal, deposit from any wallet, send to another @username, withdraw to any Stellar address |
 | **Grow savings** | Lend in Blend, deposit in a DeFindex vault, or hold a tokenized US Treasury bond, each signed in your own wallet |
 | **Ask and delegate** | Six agents that draft splits, payouts, reports, shop pages, follow-ups and answers, all decided by the Guardian |
-| **Build on it** | A REST API, a JavaScript SDK, an Agent Skill for AI agents and `llms.txt` |
+| **Build on it** | REST API, signed webhooks, JavaScript SDK, Agent Skill + CLI, and `llms.txt` for model-readable docs |
 
 ## How these docs are organised
 
@@ -42,9 +42,9 @@ JavaScript SDK | `@claus/js`: the whole API, dependency-free | /docs/sdk
 For AI agents | The Agent Skill, `llms.txt`, and what an agent may do | /docs/agent-tools
 ```
 
-**Getting started** is what Claus is and the few ideas everything else rests
-on. **Using Claus** is each part of the app. **Developers** is the widget, the
-REST API, webhooks, the SDK and the tools for AI agents. **Self-hosting** is
+**Getting started** explains what Claus is and the ideas everything else rests
+on. **Using Claus** covers each part of the app. **Developers** covers the
+widget, REST API, webhooks, SDK and tools for AI agents. **Self-hosting** covers
 running your own deployment.
 
 ## Three promises the code keeps

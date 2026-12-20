@@ -81,3 +81,10 @@ Refund a payment from its row. You sign `refund` in your wallet, and the
 contract pays the original payer back **out of the pots the payment went
 into**, in proportion. The invoice becomes owed again, and no second receipt
 is sent.
+
+## From your site or server
+
+For a fixed link you can paste into a website, use the [website widget](/docs/widget).
+For one order created by your backend, use the [Checkout API](/docs/checkouts).
+Both end in the same hosted payment flow and the same signed webhook.
+

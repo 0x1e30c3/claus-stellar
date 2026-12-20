@@ -1,12 +1,12 @@
 # Setup
 
-How to run the app locally.
+How to run Claus locally and deploy it.
 
-> **Status:** the previous payment rail (an in-browser wallet) and every
-> screen that depended on it have been removed. What runs today is the shell:
-> login and account unlock, usernames,
-> payment links, invoices, encrypted requests, the merchant API with signed
-> webhooks, and the embed widget — with no payment rail behind them.
+> **Status:** the Stellar rail is live on testnet (`claus_router`, USDC).
+> Login/account unlock, usernames, payment links, invoices, shops, the
+> merchant API, signed webhooks, the embed widget, and the dashboard all work
+> against that rail. Mainnet is a deliberate configuration change, not the
+> default.
 
 ## 1. Requirements
 

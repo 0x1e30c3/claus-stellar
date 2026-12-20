@@ -74,7 +74,7 @@ export const DOCS: DocGroup[] = [
       {
         slug: "balance",
         title: "Balance and pots",
-        summary: "Receive, deposit, send to a @username, lock, withdraw.",
+        summary: "Receive, deposit, send, lock, withdraw and cash out.",
         sources: own("balance"),
       },
       {
@@ -82,6 +82,12 @@ export const DOCS: DocGroup[] = [
         title: "Savings",
         summary: "Grow money in Blend, a DeFindex vault or a Treasury bond.",
         sources: own("savings"),
+      },
+      {
+        slug: "markets",
+        title: "Markets and swaps",
+        summary: "FX and DEX prices, Gaian cash-out rates, and USDC/XLM swaps.",
+        sources: own("markets"),
       },
       {
         slug: "agents",
