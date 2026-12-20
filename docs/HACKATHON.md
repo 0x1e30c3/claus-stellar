@@ -822,7 +822,7 @@ fail is never shown.
 - `toCheckout()` adds `rails: ["paypal","stellar"]` (what this merchant
   accepts) and `stellar: { network, contract_id }` when active. The `url` is
   unchanged, because the hosted page already offers both rails.
-- **`@claus/js`:** update the types, and add `rails` to `Checkout`. Add a
+- **`claus-sdk`:** update the types, and add `rails` to `Checkout`. Add a
   tiny dependency-free helper `stellarExplorerUrl(hash, network)`. The SDK
   must stay dependency-free: **no stellar-sdk in `packages/js`**.
 - **Docs:** `docs/api.md` gets a "Stellar rail" section with a curl example

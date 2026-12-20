@@ -38,7 +38,7 @@ Quickstart | From sign-in to your first payment, in five steps | /docs/quickstar
 Core concepts | USDC in cents, the contract, pots, the ledger, the Guardian | /docs/concepts
 Getting paid | Profile, links, invoices, shops and refunds | /docs/getting-paid
 API overview | Checkouts, invoices, links and balances over REST | /docs/api
-JavaScript SDK | `@claus/js`: the whole API, dependency-free | /docs/sdk
+JavaScript SDK | `claus-sdk`: the whole API, dependency-free | /docs/sdk
 For AI agents | The Agent Skill, `llms.txt`, and what an agent may do | /docs/agent-tools
 ```
 

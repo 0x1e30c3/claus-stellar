@@ -8,7 +8,7 @@ Amounts are decimal strings going in ("25.00") and integer minor units in string
 
 - [API reference](/llms-full.txt): every endpoint, field, error and the wallet-signed flow, as one Markdown file
 - [Agent Skill](https://github.com/0x1e30c3/claus-stellar/blob/main/skills/claus/SKILL.md): how an AI agent should use a Claus account, with a no-install CLI
-- [@claus/js](https://github.com/0x1e30c3/claus-stellar/blob/main/packages/js/README.md): the dependency-free TypeScript client and webhook verifier
+- [claus-sdk](https://github.com/0x1e30c3/claus-stellar/blob/main/packages/js/README.md): the dependency-free TypeScript client and webhook verifier
 
 ## API
 

@@ -191,7 +191,7 @@ locks, `deposit` from any wallet and `send` to another account: wasm
 | Split arithmetic held to the TypeScript engine by **shared test vectors** (`contracts/test-vectors/*.json`, generated from `features/split/evaluate.ts`) | Double-entry ledger, split engine, refunds arithmetic |
 | Stellar rail server: build, check and relay the payer's signed transaction, read it back, mirror `paid` / `withdrawn` / `refunded` events into the ledger, event watcher with cursor and gap detection | Invoices, payment links, storefronts, checkout API, embed widget |
 | **Pay with USDC** on invoices, payment links and shops; dashboard panel to activate, see each pot (chain vs. books), receive (pay link or address, with QR), send to @username, deposit, withdraw, lock a pot, refund, grow | The Guardian and the six Claude agents |
-| **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `@claus/js` SDK, webhook signatures |
+| **Reflector** FX: price an invoice in EUR / GBP / CHF / CAD / MXN / ARS / BRL / THB, billed in USD at the on-chain rate, rate stored with the invoice | `claus-sdk` SDK, webhook signatures |
 | **Trustless Work** escrow for shop items, checkout API `rails` / `payments[].tx_hash`, SDK `stellarExplorerUrl`, simulated **Gaian** off-ramp | |
 | Releases as **Guardian-approved, wallet-signed withdrawals**, wallet-signed refunds | |
 
@@ -618,7 +618,7 @@ web/src/server/       tRPC modules (router → service → schema → errors),
 web/src/app/          App Router: the dashboard group, the canvas group,
                       public pay/invoice/shop pages, embed pages, REST + cron
 web/src/components/   screens, the canvas, the landing (components/landing/claus)
-packages/js/          @claus/js — dependency-free, fetch + Web Crypto
+packages/js/          claus-sdk — dependency-free, fetch + Web Crypto
 ```
 
 ---
@@ -813,7 +813,7 @@ and a no-install CLI (`node skills/claus/scripts/claus.mjs help`). Copy
 `.claude/skills/claus`).
 
 Webhooks we send are signed Stripe-style: `Claus-Signature: t=…,v1=…`, with retries
-and a delivery log you can read. [`@claus/js`](packages/js) verifies them —
+and a delivery log you can read. [`claus-sdk`](packages/js) verifies them —
 dependency-free, `fetch` and Web Crypto only, amounts never floats, and
 `constructEvent` **throws** rather than returning null, because acting on an
 unverified event is the one mistake worth designing against. `web/test/sdk.test.ts`
@@ -902,7 +902,7 @@ so the site and the repository say the same thing.
 | [Documentation index](docs/README.md) | Overview of the project docs and which notes are archived |
 | [`/docs`](web/content/docs) | The docs site: product guide pages in `web/content/docs`, the rest read from the files below |
 | [Setting it up](docs/setup.md) | What to install, which keys to get, how to deploy |
-| [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `@claus/js` |
+| [Accepting payments](docs/api.md) | The widget, the checkout API, signed webhooks, `claus-sdk` |
 | [`docs/HACKATHON.md`](docs/HACKATHON.md) | The Build Your Bridge plan, the facts checked against each Stellar tool, and the decisions |
 | [Development notes](docs/development.md) | Open design questions (savings pots and their locks first), remaining work, and the checklist to the deadline |
 | [The earlier plan](docs/plan.md) | Archived: the PayPal-era work plan, written as it happened |

@@ -182,7 +182,7 @@ export const DOCS: DocGroup[] = [
       {
         slug: "sdk",
         title: "JavaScript SDK",
-        summary: "@claus/js: the whole API, dependency-free.",
+        summary: "claus-sdk: the whole API, dependency-free.",
         sources: [
           { file: "packages/js/README.md", preamble: true, sections: ["*"] },
           { file: API, sections: ["The library"] },

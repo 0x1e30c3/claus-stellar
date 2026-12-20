@@ -26,7 +26,7 @@ const event = JSON.stringify({
   data: { id: "chk_1", object: "checkout", reference: "order_1042" },
 });
 
-describe("@claus/js · webhooks", () => {
+describe("claus-sdk · webhooks", () => {
   it("verifies exactly what this server signs", async () => {
     const header = signWebhook(SECRET, event, NOW);
     expect(await verifyWebhook(SECRET, event, header, { now: NOW })).toBe(true);
@@ -60,7 +60,7 @@ describe("@claus/js · webhooks", () => {
   });
 });
 
-describe("@claus/js · checkouts", () => {
+describe("claus-sdk · checkouts", () => {
   const checkout = {
     id: "chk_1",
     object: "checkout",
@@ -250,7 +250,7 @@ describe("@claus/js · checkouts", () => {
   });
 });
 
-describe("@claus/js · stellarExplorerUrl", () => {
+describe("claus-sdk · stellarExplorerUrl", () => {
   const hash =
     "c7aeb0bc1873422caf90bcc18a109497f90f90d7bb64c790819a072049378d8e";
 
