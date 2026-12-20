@@ -95,6 +95,8 @@ export function DevelopersScreen() {
         )}
       </Panel>
 
+      <DeveloperQuickStartPanel apiBase={apiBase} />
+
       <WebhookPanel webhook={data?.webhook ?? null} />
 
       <Panel
@@ -306,6 +308,85 @@ function WebhookPanel({
           </>
         ) : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
+      </div>
+    </Panel>
+  );
+}
+
+function DeveloperQuickStartPanel({ apiBase }: { apiBase: string }) {
+  const env = `export CLAUS_BASE_URL="${apiBase.replace(/\/api\/v1\/?$/, "")}"
+export CLAUS_API_KEY="claus_sk_..."`;
+  const cli = `node skills/claus/scripts/claus.mjs help
+node skills/claus/scripts/claus.mjs balances
+node skills/claus/scripts/claus.mjs checkout --amount 25.00 --reference order_1042 --idempotency-key order_1042`;
+  const mcp = `{
+  "mcpServers": {
+    "claus": {
+      "command": "node",
+      "args": ["/absolute/path/to/packages/mcp/server.mjs"],
+      "env": {
+        "CLAUS_BASE_URL": "${apiBase.replace(/\/api\/v1\/?$/, "")}",
+        "CLAUS_API_KEY": "claus_sk_..."
+      }
+    }
+  }
+}`;
+
+  return (
+    <Panel
+      title="CLI & agent setup"
+      hint="Use a secret key in env vars only. Never put it in browser code or logs."
+    >
+      <div className="grid gap-4 p-5">
+        <div className="grid gap-2">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+            Environment
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-(--dash-line) bg-(--dash-bg) p-3 font-(family-name:--font-landing-mono) text-xs leading-6">
+            <code>{env}</code>
+          </pre>
+        </div>
+
+        <div className="grid gap-2">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+            CLI (no dependencies)
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-(--dash-line) bg-(--dash-bg) p-3 font-(family-name:--font-landing-mono) text-xs leading-6">
+            <code>{cli}</code>
+          </pre>
+          <p className="text-sm text-(--dash-ash)">
+            CLI lives at <code>skills/claus/scripts/claus.mjs</code> (or{" "}
+            <code>packages/cli</code>). For POST retries, pass{" "}
+            <code>--idempotency-key</code>.
+          </p>
+        </div>
+
+        <div className="grid gap-2">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase">
+            MCP server (read-only)
+          </p>
+          <pre className="overflow-x-auto rounded-lg border border-(--dash-line) bg-(--dash-bg) p-3 font-(family-name:--font-landing-mono) text-xs leading-6">
+            <code>{mcp}</code>
+          </pre>
+          <p className="text-sm text-(--dash-ash)">
+            Read-only MCP server: <code>packages/mcp/server.mjs</code>. Use a{" "}
+            <code>read</code> scope key. It does not sign or submit money moves.
+          </p>
+        </div>
+
+        <div className="border-t border-(--dash-line) pt-4 text-sm text-(--dash-ash)">
+          <p>
+            <span className="font-medium text-(--dash-ink)">API version:</span>{" "}
+            kirim <code>Claus-Version: 2026-12-18</code>.
+          </p>
+          <p className="mt-2">
+            <span className="font-medium text-(--dash-ink)">Idempotency:</span>{" "}
+            untuk request <code>POST</code> yang bisa di-retry, kirim{" "}
+            <code>Idempotency-Key</code> unik per operasi. Retry dengan key +
+            payload sama akan di-replay; payload beda dengan key sama akan
+            ditolak (<code>idempotency_key_reused</code>).
+          </p>
+        </div>
       </div>
     </Panel>
   );
