@@ -14,10 +14,12 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/v1/invoices/:id/void: close an unpaid invoice. */
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
-  return api(request, async ({ owner, origin }) => {
-    const found = await getCheckout(owner, idOf(id));
-    if (found?.source !== "dashboard")
-      throw new ApiNotFound("No such invoice.");
-    return invoiceApi(await voidInvoice(owner, found.id), origin);
+  return api(request, async ({ owner, origin, idempotent }) => {
+    return idempotent({ id }, async (tx) => {
+      const found = await getCheckout(owner, idOf(id), tx);
+      if (found?.source !== "dashboard")
+        throw new ApiNotFound("No such invoice.");
+      return invoiceApi(await voidInvoice(owner, found.id, tx), origin);
+    });
   });
 }

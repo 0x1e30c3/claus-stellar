@@ -19,8 +19,13 @@ MIT licensed. See [`LICENSE`](./LICENSE).
 
 The SDK sends `Claus-Version: 2026-12-18` on API requests. It accepts an
 optional `{ idempotencyKey }` on write methods and forwards it as
-`Idempotency-Key`. **The server does not yet enforce idempotency**, so this
-header alone does not prevent duplicate operations on retry.
+`Idempotency-Key`.
+
+On supported `POST /api/v1/*` write routes, Claus stores the first successful
+response for that key (scoped to the API key) and replays it for retries with
+the same method, path, and payload. Reusing the same key with a different
+payload returns a `422 idempotency_key_reused` error. Use a new key for each
+logically distinct operation.
 
 ## Take a payment
 

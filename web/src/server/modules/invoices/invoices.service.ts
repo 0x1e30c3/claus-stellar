@@ -391,8 +391,8 @@ export async function listInvoices(owner: string): Promise<InvoiceView[]> {
   return rows.map(toView);
 }
 
-export async function voidInvoice(owner: string, id: string) {
-  const [row] = await getDb()
+export async function voidInvoice(owner: string, id: string, db: Db = getDb()) {
+  const [row] = await db
     .update(invoices)
     .set({ status: "void", updatedAt: new Date() })
     .where(

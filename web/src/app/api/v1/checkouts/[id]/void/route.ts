@@ -9,9 +9,11 @@ type Params = { params: Promise<{ id: string }> };
 /** POST /api/v1/checkouts/:id/void: close an unpaid checkout. */
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
-  return api(request, async ({ owner, origin }) => {
-    const found = await getCheckout(owner, idOf(id));
-    if (found?.source !== "api") throw new ApiNotFound("No such checkout.");
-    return toCheckout(await voidInvoice(owner, found.id), origin);
+  return api(request, async ({ owner, origin, idempotent }) => {
+    return idempotent({ id }, async (tx) => {
+      const found = await getCheckout(owner, idOf(id), tx);
+      if (found?.source !== "api") throw new ApiNotFound("No such checkout.");
+      return toCheckout(await voidInvoice(owner, found.id, tx), origin);
+    });
   });
 }

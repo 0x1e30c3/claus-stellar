@@ -119,7 +119,7 @@ export const DOCS: DocGroup[] = [
         sources: [
           { file: API, preamble: true },
           lead("api"),
-          { file: API, sections: ['How "paid" is known'] },
+          { file: API, sections: ['How "paid" is known', "API versioning and idempotency"] },
         ],
       },
       {

@@ -118,13 +118,7 @@ export async function api(
   let response: Response;
   try {
     const idempotencyPath = new URL(request.url).pathname;
-    const supportsIdempotency =
-      request.method === "POST" &&
-      [
-        "/api/v1/invoices",
-        "/api/v1/payment_links",
-        "/api/v1/checkouts",
-      ].includes(idempotencyPath);
+    const supportsIdempotency = request.method === "POST";
     const rawKey = supportsIdempotency ? idempotencyKey(request) : null;
     if (rawKey instanceof Response) return rawKey;
     const result = await work({
@@ -141,7 +135,7 @@ export async function api(
             auth,
             rawKey,
             request.method,
-            new URL(request.url).pathname,
+            idempotencyPath,
             payload,
             async (tx) => ({ status, body: await operation(tx) }),
           )

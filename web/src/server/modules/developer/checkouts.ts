@@ -157,8 +157,9 @@ export async function createCheckout(
 export async function getCheckout(
   owner: string,
   id: string,
+  db: Db = getDb(),
 ): Promise<InvoiceView | null> {
-  const [row] = await getDb()
+  const [row] = await db
     .select({ token: invoices.token, owner: invoices.owner })
     .from(invoices)
     .where(eq(invoices.id, id))

@@ -330,6 +330,21 @@ http only to localhost) and a key in the URL, and the SDK refuses to run in
 a browser unless told `dangerouslyAllowBrowser`, because a secret key in a
 web page is a key anyone can read.
 
+## API versioning and idempotency
+
+Send `Claus-Version: 2026-12-18` on requests. The API currently serves that
+version.
+
+For `POST` write requests, you can send an `Idempotency-Key` header (1–255
+visible ASCII characters). When a key is provided, Claus stores the first
+successful response for that API key + key + method + path + request payload,
+and replays it for retries with the same payload. Reusing the same key with a
+different payload returns `422` with code `idempotency_key_reused`.
+
+Use a fresh idempotency key for each logically distinct operation (for
+example, one checkout create attempt). This makes retries safe when a network
+error leaves you unsure whether Claus received the request.
+
 ## Stellar rail
 
 Claus is paid in USDC on Stellar, and only that. A merchant turns it on
