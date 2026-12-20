@@ -29,3 +29,12 @@ export function unitsToCents(units: bigint): bigint {
 export function formatUsdc(units: bigint): string {
   return `${toDecimal(unitsToCents(units))} USDC`;
 }
+
+/**
+ * Formats wallet or DEX USDC units (7 decimals) by flooring sub-cent dust,
+ * for display only (never for contract accounting).
+ */
+export function formatUsdcDown(units: bigint): string {
+  if (units < 0n) throw new Error("A payment is never negative.");
+  return `${toDecimal(units / UNIT)} USDC`;
+}

@@ -164,7 +164,9 @@ export function OverviewScreen({ username }: { username: string }) {
 
       <ApprovalsPanel />
 
-      <SplitRulesPanel rules={data?.rules ?? []} />
+      <div id="split-rules" className="scroll-mt-20">
+        <SplitRulesPanel rules={data?.rules ?? []} />
+      </div>
 
       {setup ? null : <StellarPanel />}
 

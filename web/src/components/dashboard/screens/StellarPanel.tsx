@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatMinor } from "@/features/invoices/money";
 import { TestFundsButton } from "@/features/payments/stellar/TestFundsButton";
+import { connectWallet, signXdr } from "@/features/payments/stellar/wallet";
 import {
   accountUrl,
   contractUrl,
@@ -109,21 +110,48 @@ function Activate({
   again?: boolean;
 }) {
   const utils = trpc.useUtils();
+  const summary = trpc.ledger.summary.useQuery(undefined, { retry: false });
   const prepare = trpc.stellar.prepareActivation.useMutation();
   const complete = trpc.stellar.completeActivation.useMutation();
+  const [connectedAddress, setConnectedAddress] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeRules = (summary.data?.rules ?? []).filter(
+    (r) => r.state === "active",
+  );
+  const hasRules = again || activeRules.length > 0;
+
+  const connect = async () => {
+    setConnecting(true);
+    setError(null);
+    try {
+      const address = await connectWallet(network);
+      setConnectedAddress(address);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const go = async () => {
     setBusy(true);
     setError(null);
     try {
-      await walletRound(
-        network,
-        null,
-        (address) => prepare.mutateAsync({ address }),
-        (signedXdr) => complete.mutateAsync({ signedXdr }),
-      );
+      if (connectedAddress) {
+        const { xdr } = await prepare.mutateAsync({ address: connectedAddress });
+        const signed = await signXdr(network, xdr, connectedAddress);
+        await complete.mutateAsync({ signedXdr: signed });
+      } else {
+        await walletRound(
+          network,
+          null,
+          (address) => prepare.mutateAsync({ address }),
+          (signedXdr) => complete.mutateAsync({ signedXdr }),
+        );
+      }
       await utils.stellar.invalidate();
     } catch (cause) {
       setError((cause as Error).message);
@@ -136,7 +164,7 @@ function Activate({
     <button
       type="button"
       className={again ? dashButtonSecondary : dashButtonPrimary}
-      disabled={busy}
+      disabled={busy || !hasRules}
       onClick={go}
     >
       {busy
@@ -169,43 +197,63 @@ function Activate({
         takes about two minutes, in your own wallet.
       </p>
       <ol className="grid gap-px border border-(--dash-line-solid) bg-(--dash-line-solid)">
-        <Step n={1} title="Get a Stellar wallet">
-          <a
-            href="https://www.freighter.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-4"
-          >
-            Freighter
-          </a>
-          , xBull or Lobstr.
-          {testnet ? " Switch it to Testnet in its settings." : ""}
+        <Step n={1} title="Connect a Stellar wallet">
+          <p>
+            Install{" "}
+            <a
+              href="https://www.freighter.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              Freighter
+            </a>
+            , xBull or Lobstr.
+            {testnet ? " Switch it to Testnet in its settings." : ""}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={connect}
+              disabled={connecting || busy}
+              className={dashButtonSecondary}
+            >
+              {connecting
+                ? "Connecting…"
+                : connectedAddress
+                  ? "Switch wallet"
+                  : "Connect wallet"}
+            </button>
+            {connectedAddress ? (
+              <span className="font-mono text-xs text-(--dash-fg)">
+                Connected: {short(connectedAddress)}
+              </span>
+            ) : null}
+          </div>
         </Step>
         <Step
           n={2}
-          title={testnet ? "Fund it with test XLM" : "Hold a little XLM"}
+          title={testnet ? "Get test XLM & test USDC" : "Hold a little XLM"}
         >
           {testnet ? (
-            <>
-              A new account does not exist on Stellar until it holds XLM. In
-              Freighter on Testnet, press{" "}
-              <strong className="text-(--dash-fg)">Fund with Friendbot</strong>.
-              It is free.
-              <span className="mt-3 block">
-                Or do this step and the next in one go, with some test USDC on
-                top:
-              </span>
-              <span className="mt-2 block">
-                <TestFundsButton network={network} />
-              </span>
-            </>
+            <div className="grid gap-2">
+              <p>
+                A new account needs XLM for fees and a USDC trustline. Use the
+                button below to do both in one go (or use{" "}
+                <strong className="text-(--dash-fg)">Fund with Friendbot</strong>{" "}
+                in Freighter on Testnet):
+              </p>
+              <TestFundsButton network={network} />
+            </div>
           ) : (
             "Every Stellar account keeps a small XLM reserve, and pays its fees in XLM."
           )}
         </Step>
-        <Step n={3} title="Let it hold USDC">
-          Add USDC as an asset (a trustline) in the wallet: code{" "}
-          <code>USDC</code>
+        <Step n={3} title="Verify USDC trustline">
+          {testnet
+            ? "Already done if you clicked Get test USDC above. Otherwise add "
+            : "Add "}
+          USDC as an asset in your wallet: code <code>USDC</code>
           {issuer ? (
             <>
               , issuer <code title={issuer}>{short(issuer)}</code>{" "}
@@ -214,10 +262,29 @@ function Activate({
           ) : null}
           .
         </Step>
-        <Step n={4} title="Sign your split rules">
+        <Step n={4} title="Set split rules & turn on USDC">
           <span className="block">
-            Your wallet opens with the rules from Split rules below. Nothing is
-            paid; it only tells the contract how to divide what arrives.
+            {hasRules ? (
+              <>
+                <strong className="text-(--dash-fg)">
+                  {activeRules.length} split rule
+                  {activeRules.length === 1 ? "" : "s"} active
+                </strong>{" "}
+                — your wallet will sign these rules onto the contract (nothing
+                is paid).
+              </>
+            ) : (
+              <>
+                Add at least one rule (for example Tax or a Pot) in{" "}
+                <a
+                  href="#split-rules"
+                  className="font-medium text-(--dash-fg) underline underline-offset-4"
+                >
+                  How money is divided
+                </a>{" "}
+                below first.
+              </>
+            )}
           </span>
           <span className="mt-3 block">{button}</span>
         </Step>

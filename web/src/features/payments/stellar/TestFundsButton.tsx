@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { post } from "@/features/payments/post";
 import { type StellarNetwork, txUrl } from "@/features/stellar/explorer";
-import { formatUsdc } from "@/features/stellar/units";
+import { formatUsdcDown } from "@/features/stellar/units";
 import { connectWallet, signXdr } from "./wallet";
 
 // Testnet only: puts test USDC in the payer's own wallet so the demo can be
@@ -61,7 +61,7 @@ export function TestFundsButton({ network }: { network: StellarNetwork }) {
   if (done)
     return (
       <p className="text-center text-sm" role="status">
-        {formatUsdc(BigInt(done.units))} of test money is in your wallet.{" "}
+        {formatUsdcDown(BigInt(done.units))} of test money is in your wallet.{" "}
         <a
           href={txUrl(network, done.hash)}
           target="_blank"
@@ -75,18 +75,21 @@ export function TestFundsButton({ network }: { network: StellarNetwork }) {
 
   const busy = step !== "idle";
   return (
-    <div className="grid gap-1 text-center text-sm">
-      <p>
-        Trying the demo?{" "}
+    <div className="grid gap-1.5 text-sm">
+      <div>
         <button
           type="button"
           onClick={run}
           disabled={busy}
           aria-busy={busy}
-          className="font-medium underline underline-offset-2 disabled:cursor-wait disabled:no-underline"
+          className="inline-flex items-center rounded-full border border-(--dash-line-strong) bg-(--dash-surface) px-3.5 py-1.5 text-xs font-medium text-(--dash-fg) transition-colors hover:bg-(--dash-bg) disabled:cursor-wait disabled:opacity-60"
         >
           {busy ? WORDS[step] : "Get test USDC for your wallet"}
         </button>
+      </div>
+      <p className="text-xs text-(--dash-ash)">
+        Testnet only: funds XLM if needed, adds the USDC trustline, and swaps
+        into test USDC in one signature.
       </p>
       {busy || error ? null : (
         <p className="text-xs opacity-70">
