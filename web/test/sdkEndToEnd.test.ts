@@ -26,7 +26,7 @@ import {
   postgresAvailable,
 } from "./helpers/pgTestDb";
 
-// @claus/js against the real API: the SDK's own `fetch` is pointed at the
+// claus-sdk against the real API: the SDK's own `fetch` is pointed at the
 // route handlers themselves, so a checkout is created by the real POST,
 // read back by the real GET, paid through the same `applyInvoicePayment`
 // the Stellar rail ends in, and the webhook it fires is delivered over HTTP
@@ -46,7 +46,7 @@ void _sameShape;
 
 const BASE = "https://claus.test";
 
-describe.skipIf(!available)("@claus/js end to end (Postgres)", () => {
+describe.skipIf(!available)("claus-sdk end to end (Postgres)", () => {
   let temp: IsolatedDb;
   let db: typeof import("../src/server/db/client");
   let claus: Claus;

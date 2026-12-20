@@ -1,16 +1,14 @@
-# @claus/js
+# claus-sdk
 
 The Claus API (checkouts, invoices, payment links, balances, reports and
 wallet-signed Stellar moves) and webhook verification, with no dependencies.
 Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 
 ```sh
-pnpm add @claus/js
+npm install claus-sdk
 ```
 
-This package is not published to npm yet. The install command above will work
-once it is published; until then, build it from this repository with
-`pnpm build:sdk` and depend on `packages/js`.
+Published on npm as [`claus-sdk`](https://www.npmjs.com/package/claus-sdk).
 
 MIT licensed. See [`LICENSE`](./LICENSE).
 
@@ -18,13 +16,19 @@ MIT licensed. See [`LICENSE`](./LICENSE).
 
 The SDK sends `Claus-Version: 2026-12-18` on API requests. It accepts an
 optional `{ idempotencyKey }` on write methods and forwards it as
-`Idempotency-Key`. **The server does not yet enforce idempotency**, so this
-header alone does not prevent duplicate operations on retry.
+`Idempotency-Key`. Server-side replay is currently enforced for creation of
+invoices, payment links, and checkouts. Other write routes—including Stellar
+transaction submission—do not yet have server-side idempotency guarantees.
+Use a stable, unique key per logical operation; reusing a key with a different
+request returns `ClausError` with status 422.
+
+Additional API usage and release notes are documented in the repository at
+[`docs/sdk.md`](../../docs/sdk.md).
 
 ## Take a payment
 
 ```ts
-import { Claus } from "@claus/js";
+import { Claus } from "claus-sdk";
 
 const claus = new Claus({
   apiKey: process.env.CLAUS_SECRET_KEY!, // claus_sk_… — server side only
@@ -46,7 +50,7 @@ units, also a string. No amount is ever a float in this library.
 ## Trust the webhook, not the request
 
 ```ts
-import { constructEvent, SignatureError } from "@claus/js";
+import { constructEvent, SignatureError } from "claus-sdk";
 
 export async function POST(request: Request) {
   const raw = await request.text(); // the raw bytes, not a parsed object

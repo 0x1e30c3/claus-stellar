@@ -9,7 +9,7 @@ and withdrawals for a wallet to sign. Paid in USDC on Stellar.
   simple products.
 - **REST API** (`/api/v1`): checkouts, invoices, payment links, balances,
   reports and wallet-signed Stellar transactions, with signed webhooks.
-- **`@claus/js`**: the same API as a dependency-free library.
+- **`claus-sdk`**: the same API as a dependency-free library.
 - **For agents**: an Agent Skill in [`skills/claus`](../skills/claus/SKILL.md)
   and `/llms.txt` on every deployment.
 
@@ -418,13 +418,13 @@ duplicates.
 
 ## The library
 
-`@claus/js` (in `packages/js`) is the whole API above with the mistakes
+`claus-sdk` (in `packages/js`) is the whole API above with the mistakes
 taken out: no dependencies, amounts never floats, and `constructEvent`
 *throws* rather than returning null, because the one error worth preventing
 is acting on an event nobody verified.
 
 ```ts
-import { Claus, constructEvent } from "@claus/js";
+import { Claus, constructEvent } from "claus-sdk";
 
 const claus = new Claus({ apiKey: process.env.CLAUS_SECRET_KEY!, baseUrl });
 const checkout = await claus.createCheckout({ amount: "25.00", reference: "order_1042" });

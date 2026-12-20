@@ -62,7 +62,7 @@ node skills/claus/scripts/claus.mjs help
 ```
 
 It reads `CLAUS_BASE_URL` and `CLAUS_API_KEY` from the environment and prints
-the API's JSON. In code, use `@claus/js` (`packages/js`), which wraps every
+the API's JSON. In code, use `claus-sdk` (`packages/js`), which wraps every
 endpoint below. Or call the API directly with
 `Authorization: Bearer $CLAUS_API_KEY`.
 
@@ -142,7 +142,7 @@ in the dashboard (**Turn on USDC**), not through the API.
 ### Verify a webhook (when writing their server code)
 
 Use `constructEvent(secret, rawBody, request.headers.get("claus-signature"))`
-from `@claus/js`. It throws on a bad signature or a delivery older than five
+from `claus-sdk`. It throws on a bad signature or a delivery older than five
 minutes. Verify the **raw** body, never a re-serialised object. Deliveries
 are at least once: dedupe on `data.id` or the order `reference`.
 

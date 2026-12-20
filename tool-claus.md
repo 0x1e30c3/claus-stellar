@@ -35,7 +35,7 @@ Guardian yang memutuskan; semua tercatat.**
 | Workspace | `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` | pnpm@10.4.1, workspace `web` + `packages/*`, script delegasi `--filter` |
 | SDK | `packages/js/src/index.ts` | seluruh klien API + verifikasi webhook, satu file, tanpa dependency |
 | SDK build | `packages/js/tsconfig.json`, `packages/js/dist/` | `tsc` → ESM `.js` + `.d.ts`; `dist` sudah ter-commit |
-| SDK package | `packages/js/package.json` | `name @claus/js`, v0.2.0, `exports`, `types`, `files`, `prepublishOnly` |
+| SDK package | `packages/js/package.json` | `name claus-sdk`, v0.2.0, `exports`, `types`, `files`, `prepublishOnly` |
 | SDK docs | `packages/js/README.md` | contoh pakai; **masih bilang belum di npm** |
 | Skill produk | `skills/claus/SKILL.md` | aturan agen, scope, workflow, tabel perintah→endpoint |
 | Skill CLI | `skills/claus/scripts/claus.mjs` | Node 18+, nol dependency, baca env, satu perintah = satu request |
@@ -53,8 +53,8 @@ Guardian yang memutuskan; semua tercatat.**
 ### 1.2 Cara SDK jalan sekarang
 
 ```
-build:  pnpm build:sdk → pnpm --filter @claus/js build → tsc → dist/index.js + index.d.ts
-import: import { Claus } from "@claus/js"   (di repo: ../../packages/js/src/index)
+build:  pnpm build:sdk → pnpm --filter claus-sdk build → tsc → dist/index.js + index.d.ts
+import: import { Claus } from "claus-sdk"   (di repo: ../../packages/js/src/index)
 run:    new Claus({apiKey, baseUrl}) → method → fetch(Bearer) → /api/v1/* → JSON → tipe/ClausError
 ```
 
@@ -125,32 +125,15 @@ Berasal dari `skills/claus/SKILL.md`, `CLAUDE.md`, dan `web/content/docs/agents.
 
 ## 4. Rencana perbaikan detail
 
-### P0-1 — Publish `@claus/js` ke registry
+### P0-1 — Publish `claus-sdk` ke npm — selesai
 
-**Masalah.** README memerintahkan `pnpm add @claus/js`, tapi package belum di npm.
-Developer luar harus `git clone` + `pnpm build:sdk` + depend ke folder.
+Paket `claus-sdk@0.2.0` sudah terbit dengan akses publik. Registry menampilkan tag `latest: 0.2.0`; `prepublishOnly` menjalankan build TypeScript sebelum publish. Instalasi/import dari project bersih masih perlu diverifikasi.
 
-**Perubahan:**
-- `packages/js/package.json` — sudah benar: `type: module`, `exports`, `types`,
-  `files: ["dist","README.md"]`, `engines.node >= 18`, `prepublishOnly: pnpm build`.
-  Tidak perlu diubah kecuali menambah `bin` (lihat P1-2).
-- `packages/js/README.md:11-12` — hapus/ubah kalimat "Not on npm yet".
-- Tambah `packages/js/LICENSE` (field `license: MIT` sudah ada tapi file tidak ikut ter-bit).
-- Tambah script release: bump version → `pnpm build:sdk` → `pnpm --filter @claus/js publish --access public` → tag git → changelog.
+**Referensi:** [`packages/js/README.md`](packages/js/README.md), [`docs/sdk.md`](docs/sdk.md).
 
-**Perintah:**
-```sh
-pnpm build:sdk
-pnpm --filter @claus/js publish --access public   # scoped → butuh --access public
-```
+**Rilis berikutnya:** bump versi, jalankan `pnpm build:sdk`, publish dengan `npm publish --access public`, lalu cek versi di registry.
 
-**Acceptance:**
-- Di folder kosong: `pnpm add @claus/js` → `import { Claus }` → `createCheckout()` jalan.
-- `npm view @claus/js version types exports` menampilkan metadata benar.
-- `prepublishOnly` terbukti jalan (dist terbaru ikut terpublish).
-
-**Risiko:**Publish dengan scope salah (restricted) → package tidak bisa di-install publik.
-Mitigasi: `--access public` + cek `npm view` setelah publish.
+**Batas:** identitas maintainer/npm account tetap terlihat pada metadata registry.
 
 ---
 
@@ -324,7 +307,7 @@ claude mcp add --transport http claus https://pay.example.com/mcp/
     dengan secret lokal, dikirim ke listener.
   - `agent setup` — tulis config MCP + salin skill ke `.claude/skills/claus`,cek versi.
   - `doctor` — cek env, konektivitas, scope kunci.
-- Kalau mau `npx @claus/js ...`: tambah `packages/js/bin/claus.mjs` dan
+- Kalau mau `npx claus-sdk ...`: tambah `packages/js/bin/claus.mjs` dan
   `"bin": { "claus": "./bin/claus.mjs" }`, lalu masukkan `bin` ke `files`.
 
 **Acceptance:** developer bisa menjalankan `listen` + `trigger` tanpa deploy,
@@ -348,7 +331,7 @@ hanya mengunci `ui-taste`/`ios-design`).
 
 - Tulis `docs/openapi.yaml` sebagai sumber kebenaran; jaga sinkronisasi di
   `web/test/apiSurface.test.ts` (sekarang menjaga 4 tempat → jadi 5).
-- Generate klien Python/Go dari spec; tetap pertahankan `@claus/js` yang ditulis tangan
+- Generate klien Python/Go dari spec; tetap pertahankan `claus-sdk` yang ditulis tangan
   karena nol dependency dan Web Crypto.
 - SDK generated mengirim `Claus-Version` dan `Idempotency-Key` otomatis.
 
@@ -447,7 +430,7 @@ Widget pembayaran yang dimaksud dalam diskusi adalah `checkout.url` (halaman hos
 dan `checkout.embed_url` (iframe di toko). Keduanya **sudah ada di SDK**; yang bisa
 ditambahkan adalah `createStorefront` dan helper embed.
 
-### 8.1 Sudah dibungkus SDK (`@claus/js` v0.2.0)
+### 8.1 Sudah dibungkus SDK (`claus-sdk` v0.2.0)
 
 | Domain | Method |
 |---|---|
@@ -554,7 +537,7 @@ POST   /api/v1/stellar/transactions/submit
 ### 9.2 Contoh pemakaian SDK setelah rilis
 
 ```ts
-import { Claus, constructEvent, SignatureError } from "@claus/js";
+import { Claus, constructEvent, SignatureError } from "claus-sdk";
 
 const claus = new Claus({
   apiKey: process.env.CLAUS_SECRET_KEY!,  // server only
