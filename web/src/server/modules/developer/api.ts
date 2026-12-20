@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { toDecimal } from "../../../features/invoices/money";
 import type { InvoiceView } from "../../../features/invoices/types";
+import { type Db, getDb } from "../../db/client";
 import { readable } from "../../trpc";
 import {
   InvoiceClosedError,
@@ -36,6 +37,7 @@ import {
   readBody,
   recordCall,
 } from "./http";
+import { IdempotencyMismatch, idempotencyKey, idempotent } from "./idempotency";
 
 // The merchant REST API's plumbing: one wrapper every /api/v1 route goes
 // through, so authentication, JSON parsing, validation and the mapping of a
@@ -48,6 +50,12 @@ export class ApiNotFound extends Error {}
 
 /** A domain error as the status and code the API documents. */
 function asResponse(e: unknown): Response | null {
+  if (e instanceof IdempotencyMismatch)
+    return apiError(
+      422,
+      "idempotency_key_reused",
+      "Idempotency-Key was already used with a different request.",
+    );
   if (e instanceof z.ZodError)
     return apiError(400, "invalid_request", readable(e));
   if (e instanceof SyntaxError)
@@ -83,12 +91,15 @@ function asResponse(e: unknown): Response | null {
 
 type Context = {
   owner: string;
+  keyId: string;
+  tx?: Db;
   origin: string;
   url: URL;
   /** The parsed JSON body, or undefined for a request with none. */
   body: unknown;
   /** Adds to what the audit log records about this call (never a secret). */
   note: (detail: Record<string, unknown>) => void;
+  idempotent: <T>(payload: unknown, work: (tx: Db) => Promise<T>) => Promise<T>;
 };
 
 /**
@@ -106,13 +117,38 @@ export async function api(
   const detail: Record<string, unknown> = {};
   let response: Response;
   try {
+    const idempotencyPath = new URL(request.url).pathname;
+    const supportsIdempotency =
+      request.method === "POST" &&
+      [
+        "/api/v1/invoices",
+        "/api/v1/payment_links",
+        "/api/v1/checkouts",
+      ].includes(idempotencyPath);
+    const rawKey = supportsIdempotency ? idempotencyKey(request) : null;
+    if (rawKey instanceof Response) return rawKey;
     const result = await work({
       owner: auth.owner,
+      keyId: auth.keyId,
       origin: publicOrigin(request),
       url: new URL(request.url),
       body: await readBody(request),
       note: (d) => Object.assign(detail, d),
+      idempotent: async (payload, operation) => {
+        if (!rawKey) return operation(getDb());
+        return (
+          await idempotent(
+            auth,
+            rawKey,
+            request.method,
+            new URL(request.url).pathname,
+            payload,
+            async (tx) => ({ status, body: await operation(tx) }),
+          )
+        ).body;
+      },
     });
+
     response = apiJson(result, status);
   } catch (e) {
     const known = asResponse(e);

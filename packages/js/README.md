@@ -8,8 +8,18 @@ Works anywhere `fetch` and Web Crypto exist: Node 18+, Bun, Deno, Workers.
 pnpm add @claus/js
 ```
 
-Not on npm yet: until it is, build it from this repository
-(`pnpm build:sdk`, output in `packages/js/dist`) and depend on that folder.
+This package is not published to npm yet. The install command above will work
+once it is published; until then, build it from this repository with
+`pnpm build:sdk` and depend on `packages/js`.
+
+MIT licensed. See [`LICENSE`](./LICENSE).
+
+## API version and retries
+
+The SDK sends `Claus-Version: 2026-12-18` on API requests. It accepts an
+optional `{ idempotencyKey }` on write methods and forwards it as
+`Idempotency-Key`. **The server does not yet enforce idempotency**, so this
+header alone does not prevent duplicate operations on retry.
 
 ## Take a payment
 

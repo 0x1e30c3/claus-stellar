@@ -38,9 +38,10 @@ const toOutput = (row: PaymentLinkRow): LinkOutput => ({
 export async function createLink(
   owner: string,
   input: CreateLinkInput,
+  executor: Pick<ReturnType<typeof getDb>, "insert"> = getDb(),
 ): Promise<LinkOutput> {
   try {
-    const [row] = await getDb()
+    const [row] = await executor
       .insert(paymentLinks)
       .values({
         id: newId(),

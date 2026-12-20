@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  API_VERSION,
   Claus,
   ClausError,
   constructEvent,
@@ -68,6 +69,36 @@ describe("@claus/js · checkouts", () => {
     amount_minor: "2500",
   };
 
+  it("sends version and optional idempotency headers", async () => {
+    const seen: RequestInit[] = [];
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
+      baseUrl: "https://pay.test",
+      fetch: (async (_url: unknown, init: RequestInit) => {
+        seen.push(init);
+        return new Response(JSON.stringify(checkout), { status: 201 });
+      }) as unknown as typeof fetch,
+    });
+    await claus.createCheckout(
+      { amount: "25.00" },
+      { idempotencyKey: "order-1" },
+    );
+    await claus.getCheckout("chk_1");
+    expect(API_VERSION).toBe("2026-12-18");
+    expect((seen[0].headers as Record<string, string>)["Claus-Version"]).toBe(
+      "2026-12-18",
+    );
+    expect((seen[0].headers as Record<string, string>)["Idempotency-Key"]).toBe(
+      "order-1",
+    );
+    expect((seen[1].headers as Record<string, string>)["Claus-Version"]).toBe(
+      API_VERSION,
+    );
+    expect(
+      (seen[1].headers as Record<string, string>)["Idempotency-Key"],
+    ).toBeUndefined();
+  });
+
   it("sends the key and the body, and returns the checkout", async () => {
     const fetchMock = vi.fn(
       async (url: string | URL | Request, init?: RequestInit) => {
@@ -94,6 +125,27 @@ describe("@claus/js · checkouts", () => {
     });
     expect(made.amount_minor).toBe("2500");
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("reports malformed API responses as a ClausError without leaking the body", async () => {
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
+      baseUrl: "https://pay.test",
+      fetch: (async () =>
+        new Response("upstream secret", {
+          status: 502,
+          headers: { "content-type": "text/html" },
+        })) as unknown as typeof fetch,
+    });
+
+    await expect(
+      claus.createCheckout({ amount: "25.00" }),
+    ).rejects.toMatchObject({
+      name: "ClausError",
+      status: 502,
+      code: "invalid_response",
+      message: "Claus answered 502 with an invalid response.",
+    });
   });
 
   it("turns the API's own error into one you can read", async () => {
@@ -129,6 +181,31 @@ describe("@claus/js · checkouts", () => {
     });
     await claus.getCheckout("../../admin");
     expect(seen[0]).toBe("https://pay.test/api/v1/checkouts/..%2F..%2Fadmin");
+  });
+
+  it("reads ledger summary and a paginated ledger-entry page", async () => {
+    const seen: string[] = [];
+    const claus = new Claus({
+      apiKey: "claus_sk_test",
+      baseUrl: "https://pay.test",
+      fetch: (async (url: string | URL | Request) => {
+        seen.push(String(url));
+        return new Response(
+          JSON.stringify({
+            object: "ledger_summary",
+            currency: "USD",
+            accounts: [],
+          }),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch,
+    });
+    await claus.getLedgerSummary();
+    await claus.listLedgerEntries({ limit: 25, offset: 50 });
+    expect(seen).toEqual([
+      "https://pay.test/api/v1/ledger/summary",
+      "https://pay.test/api/v1/ledger/entries?limit=25&offset=50",
+    ]);
   });
 
   it("will not start without a key or a host", () => {

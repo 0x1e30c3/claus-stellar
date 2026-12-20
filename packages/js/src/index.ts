@@ -7,6 +7,10 @@
 // published secret — and it never tells you an event is genuine without
 // checking the signature over the *raw* body.
 
+export const API_VERSION = "2026-12-18";
+
+export type WriteOptions = { idempotencyKey?: string };
+
 export type Checkout = {
   id: string;
   object: "checkout";
@@ -144,6 +148,35 @@ export type UpdatePaymentLink = {
   active?: boolean;
 };
 
+export type LedgerSummary = {
+  object: "ledger_summary";
+  currency: "USD";
+  accounts: {
+    account: string;
+    kind: string;
+    owner: string | null;
+    label: string;
+    balance_minor: string;
+    currency: string;
+  }[];
+};
+
+export type LedgerEntry = {
+  id: string;
+  txn_id: string;
+  kind: string;
+  ref: string | null;
+  memo: string | null;
+  account: string;
+  debit_minor: string;
+  credit_minor: string;
+  currency: string;
+  created_at: string;
+};
+
+export type LedgerEntryList = List<LedgerEntry> & { limit: number; offset: number };
+export type LedgerEntryOptions = { limit?: number; offset?: number };
+
 export type Balances = {
   object: "balances";
   currency: "USD";
@@ -269,7 +302,9 @@ function checkedBaseUrl(raw: string): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(`"${raw}" is not a URL; use e.g. "https://pay.example.com".`);
+    throw new Error(
+      `"${raw}" is not a URL; use e.g. "https://pay.example.com".`,
+    );
   }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && local))
@@ -304,8 +339,11 @@ export class Claus {
   }
 
   /** Opens a checkout. Send the buyer to its `url`. */
-  async createCheckout(input: CreateCheckout): Promise<Checkout> {
-    return this.#call<Checkout>("POST", "/api/v1/checkouts", input);
+  async createCheckout(
+    input: CreateCheckout,
+    options?: WriteOptions,
+  ): Promise<Checkout> {
+    return this.#call<Checkout>("POST", "/api/v1/checkouts", input, options);
   }
 
   /** Reads one back — the authority on whether it is paid. */
@@ -321,14 +359,22 @@ export class Claus {
   }
 
   /** Closes a checkout nobody has paid. A paid one cannot be voided. */
-  async voidCheckout(id: string): Promise<Checkout> {
-    return this.#call("POST", `/api/v1/checkouts/${seg(id)}/void`);
+  async voidCheckout(id: string, options?: WriteOptions): Promise<Checkout> {
+    return this.#call(
+      "POST",
+      `/api/v1/checkouts/${seg(id)}/void`,
+      undefined,
+      options,
+    );
   }
 
   // ── invoices ─────────────────────────────────────────────────────────────
 
-  async createInvoice(input: CreateInvoice): Promise<Invoice> {
-    return this.#call("POST", "/api/v1/invoices", input);
+  async createInvoice(
+    input: CreateInvoice,
+    options?: WriteOptions,
+  ): Promise<Invoice> {
+    return this.#call("POST", "/api/v1/invoices", input, options);
   }
 
   async listInvoices(
@@ -341,14 +387,22 @@ export class Claus {
     return this.#call("GET", `/api/v1/invoices/${seg(id)}`);
   }
 
-  async voidInvoice(id: string): Promise<Invoice> {
-    return this.#call("POST", `/api/v1/invoices/${seg(id)}/void`);
+  async voidInvoice(id: string, options?: WriteOptions): Promise<Invoice> {
+    return this.#call(
+      "POST",
+      `/api/v1/invoices/${seg(id)}/void`,
+      undefined,
+      options,
+    );
   }
 
   // ── payment links ────────────────────────────────────────────────────────
 
-  async createPaymentLink(input: CreatePaymentLink): Promise<PaymentLink> {
-    return this.#call("POST", "/api/v1/payment_links", input);
+  async createPaymentLink(
+    input: CreatePaymentLink,
+    options?: WriteOptions,
+  ): Promise<PaymentLink> {
+    return this.#call("POST", "/api/v1/payment_links", input, options);
   }
 
   async listPaymentLinks(
@@ -365,8 +419,14 @@ export class Claus {
   async updatePaymentLink(
     id: string,
     change: UpdatePaymentLink,
+    options?: WriteOptions,
   ): Promise<PaymentLink> {
-    return this.#call("POST", `/api/v1/payment_links/${seg(id)}`, change);
+    return this.#call(
+      "POST",
+      `/api/v1/payment_links/${seg(id)}`,
+      change,
+      options,
+    );
   }
 
   // ── money ────────────────────────────────────────────────────────────────
@@ -374,6 +434,16 @@ export class Claus {
   /** Each balance as the books hold it and, once USDC is on, as the contract does. */
   async getBalances(): Promise<Balances> {
     return this.#call("GET", "/api/v1/balances");
+  }
+
+  /** The ledger accounts and balances belonging to this API key's owner. */
+  async getLedgerSummary(): Promise<LedgerSummary> {
+    return this.#call("GET", "/api/v1/ledger/summary");
+  }
+
+  /** Every posting of the owner's transactions, newest first. */
+  async listLedgerEntries(options: LedgerEntryOptions = {}): Promise<LedgerEntryList> {
+    return this.#call("GET", `/api/v1/ledger/entries${query(options)}`);
   }
 
   /** The settlement report, by day, ending in the reconciliation. Dates are YYYY-MM-DD. */
@@ -392,32 +462,55 @@ export class Claus {
    */
   async prepareTransaction(
     input: PrepareTransaction,
+    options?: WriteOptions,
   ): Promise<UnsignedTransaction> {
-    return this.#call("POST", "/api/v1/stellar/transactions", input);
+    return this.#call("POST", "/api/v1/stellar/transactions", input, options);
   }
 
   /** Sends a transaction `prepareTransaction` built, once it is signed. */
   async submitTransaction(
     input: SubmitTransaction,
+    options?: WriteOptions,
   ): Promise<ConfirmedTransaction> {
-    return this.#call("POST", "/api/v1/stellar/transactions/submit", input);
+    return this.#call(
+      "POST",
+      "/api/v1/stellar/transactions/submit",
+      input,
+      options,
+    );
   }
 
   async #call<T>(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
+    options?: WriteOptions,
   ): Promise<T> {
     const response = await this.#fetch(`${this.#baseUrl}${path}`, {
       method,
       headers: {
         authorization: `Bearer ${this.#apiKey}`,
+        "Claus-Version": API_VERSION,
+        ...(options?.idempotencyKey
+          ? { "Idempotency-Key": options.idempotencyKey }
+          : {}),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
-    const parsed = text ? (JSON.parse(text) as unknown) : null;
+    let parsed: unknown = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text) as unknown;
+      } catch {
+        throw new ClausError(
+          response.status,
+          "invalid_response",
+          `Claus answered ${response.status} with an invalid response.`,
+        );
+      }
+    }
     if (!response.ok) {
       const error = (parsed as { error?: { code?: string; message?: string } })
         ?.error;

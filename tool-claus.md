@@ -440,6 +440,9 @@ hari ini masih berupa prosedur dashboard/tRPC (`protectedProcedure`). Supaya bis
 developer luar, fitur itu harus dibuatkan REST endpoint publik + scope dulu — bukan
 diexpose langsung dari tRPC.
 
+> **Audit implementasi (19 Desember 2026, branch dev):** route `/api/v1` aktual masih 12 file—balances, checkouts, invoices, payment links, settlement report, dan Stellar transactions. SDK membungkus endpoint tersebut. Kandidat tambahan di bawah belum tersedia sebagai endpoint publik kecuali yang tercantum pada route ini; jangan tambahkan method SDK yang memanggil tRPC/dashboard langsung. `Idempotency-Key` saat ini hanya diteruskan client-side; server belum menerapkan dedupe.
+
+
 Widget pembayaran yang dimaksud dalam diskusi adalah `checkout.url` (halaman hosted)
 dan `checkout.embed_url` (iframe di toko). Keduanya **sudah ada di SDK**; yang bisa
 ditambahkan adalah `createStorefront` dan helper embed.
