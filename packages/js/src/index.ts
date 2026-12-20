@@ -263,13 +263,23 @@ export type WebhookEvent = {
 
 /** An error Claus itself reported, with the code it used. */
 export class ClausError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId?: string;
+  readonly details?: unknown;
+
   constructor(
-    readonly status: number,
-    readonly code: string,
+    status: number,
+    code: string,
     message: string,
+    options: { requestId?: string; details?: unknown } = {},
   ) {
     super(message);
     this.name = "ClausError";
+    this.status = status;
+    this.code = code;
+    this.requestId = options.requestId;
+    this.details = options.details;
   }
 }
 
@@ -512,12 +522,18 @@ export class Claus {
       }
     }
     if (!response.ok) {
-      const error = (parsed as { error?: { code?: string; message?: string } })
-        ?.error;
+      const payload = parsed as {
+        error?: { code?: string; message?: string; [k: string]: unknown };
+      } | null;
+      const error = payload?.error;
       throw new ClausError(
         response.status,
         error?.code ?? "error",
         error?.message ?? `Claus answered ${response.status}`,
+        {
+          requestId: response.headers.get("x-request-id") ?? undefined,
+          details: error,
+        },
       );
     }
     return parsed as T;

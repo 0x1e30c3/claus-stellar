@@ -173,7 +173,8 @@ function parse(argv) {
   return flags;
 }
 
-async function call(method, path, body) {
+async function call(method, path, body, options = {}) {
+  const idempotencyKey = options.idempotencyKey ?? globalThis.__clausIdempotencyKey;
   const base = process.env.CLAUS_BASE_URL;
   const key = process.env.CLAUS_API_KEY;
   if (!base || !key)
@@ -202,6 +203,7 @@ async function call(method, path, body) {
     method,
     headers: {
       authorization: `Bearer ${key}`,
+      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
       ...(clean ? { "content-type": "application/json" } : {}),
     },
     body: clean,
@@ -221,8 +223,9 @@ function help() {
     `  ${name} ${c.help}`.trimEnd(),
   );
   return [
-    "Usage: node claus.mjs <command> [--flag value …]",
+    "Usage: claus <command> [--flag value …]",
     "Needs CLAUS_BASE_URL and CLAUS_API_KEY in the environment.",
+    "POST commands accept --idempotency-key KEY for safe retries.",
     "",
     ...lines,
   ].join("\n");
@@ -240,7 +243,10 @@ async function main() {
     return 2;
   }
   try {
-    const result = await command.run(parse(rest));
+    const flags = parse(rest);
+    if (typeof flags["idempotency-key"] === "string")
+      globalThis.__clausIdempotencyKey = flags["idempotency-key"];
+    const result = await command.run(flags);
     console.log(JSON.stringify(result.body, null, 2));
     return result.ok ? 0 : 1;
   } catch (error) {

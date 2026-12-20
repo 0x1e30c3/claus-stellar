@@ -37,11 +37,14 @@ const claus = new Claus({
   baseUrl: "https://pay.example.com",
 });
 
-const checkout = await claus.createCheckout({
-  amount: "25.00",
-  reference: "order_1042",
-  description: "Coffee x2",
-});
+const checkout = await claus.createCheckout(
+  {
+    amount: "25.00",
+    reference: "order_1042",
+    description: "Coffee x2",
+  },
+  { idempotencyKey: "order_1042" }, // safe retries for this logical operation
+);
 
 redirect(checkout.url);
 ```
@@ -84,6 +87,20 @@ latest.status; // "open" | "partially_paid" | "paid" | "void"
 
 The checkout is the authority on whether something is paid — a webhook you
 missed does not change what it says.
+
+## Errors
+
+```ts
+import { ClausError } from "@claus/js";
+
+try {
+  await claus.getCheckout("missing");
+} catch (err) {
+  if (err instanceof ClausError) {
+    // err.status, err.code, err.message, err.requestId, err.details
+  }
+}
+```
 
 ## Safe by default
 

@@ -23,11 +23,16 @@ export CLAUS_API_KEY="claus_sk_..."   # keep in env, never in files/logs
 
 node skills/claus/scripts/claus.mjs help
 node skills/claus/scripts/claus.mjs balances
-node skills/claus/scripts/claus.mjs checkout --amount 25.00 --reference order_1042
+node skills/claus/scripts/claus.mjs checkout --amount 25.00 --reference order_1042 --idempotency-key order_1042
 ```
 
 The CLI prints the API's JSON. It never signs anything: `prepare` returns
 unsigned XDR for a wallet to sign, and `submit` sends what that wallet signed.
+
+There is also a package scaffold at `packages/cli` (`claus` bin) and a
+read-only MCP server at `packages/mcp` (`claus-mcp`) for agent integrations.
+The MCP server exposes read tools only (balances, checkouts, invoices, links,
+reports); it does not sign or submit money moves.
 
 ## Key scopes
 

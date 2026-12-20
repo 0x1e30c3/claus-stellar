@@ -42,32 +42,34 @@ const update = z
 /** POST /api/v1/payment_links/:id: change the title, description, amount, or switch it off and on. */
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
-  return api(request, async ({ owner, origin, body }) => {
-    const link = await mine(owner, id);
+  return api(request, async ({ owner, origin, body, idempotent }) => {
     const change = update.parse(body ?? {});
-    let out = link;
-    if (
-      change.title !== undefined ||
-      change.description !== undefined ||
-      change.amount !== undefined
-    )
-      out = await updateLink(owner, {
-        id: link.id,
-        title: change.title ?? link.title,
-        description:
-          change.description === undefined
-            ? link.description
-            : change.description || null,
-        amount:
-          change.amount === undefined
-            ? link.amountMinor
-            : amountInput.parse(change.amount),
-      });
-    if (change.active !== undefined)
-      out = await setLinkArchived(owner, {
-        id: link.id,
-        archived: !change.active,
-      });
-    return linkApi(out, origin);
+    return idempotent({ id, ...change }, async () => {
+      const link = await mine(owner, id);
+      let out = link;
+      if (
+        change.title !== undefined ||
+        change.description !== undefined ||
+        change.amount !== undefined
+      )
+        out = await updateLink(owner, {
+          id: link.id,
+          title: change.title ?? link.title,
+          description:
+            change.description === undefined
+              ? link.description
+              : change.description || null,
+          amount:
+            change.amount === undefined
+              ? link.amountMinor
+              : amountInput.parse(change.amount),
+        });
+      if (change.active !== undefined)
+        out = await setLinkArchived(owner, {
+          id: link.id,
+          archived: !change.active,
+        });
+      return linkApi(out, origin);
+    });
   });
 }

@@ -68,54 +68,56 @@ function summary(p: z.infer<typeof prepare>): string {
 export async function POST(request: Request) {
   return api(
     request,
-    async ({ owner, body, note }) => {
+    async ({ owner, body, note, idempotent }) => {
       const p = prepare.parse(body);
-      const amountMinor = toMinor(p.amount);
-      let xdr: string;
-      let signer: string | null = null;
-      if (p.action === "deposit") {
-        ({ xdr } = await prepareDeposit(owner, {
+      return idempotent(p, async () => {
+        const amountMinor = toMinor(p.amount);
+        let xdr: string;
+        let signer: string | null = null;
+        if (p.action === "deposit") {
+          ({ xdr } = await prepareDeposit(owner, {
+            target: p.target,
+            amountMinor,
+            from: p.from,
+          }));
+          signer = p.from;
+        } else if (p.action === "send") {
+          ({ xdr } = await prepareSend(owner, {
+            username: p.to,
+            target: p.target,
+            amountMinor,
+          }));
+        } else {
+          // Only to where this owner has already sent money with their own
+          // hands: a key, or an agent holding one, cannot introduce a new
+          // payee, however convincing the request that reached it.
+          ({ xdr } = await prepareWithdraw(
+            owner,
+            { target: p.target, amountMinor, to: p.to },
+            { knownOnly: true },
+          ));
+        }
+        const c = config();
+        const counterparty = p.action === "deposit" ? p.from : p.to;
+        note({
+          action: p.action,
           target: p.target,
-          amountMinor,
-          from: p.from,
-        }));
-        signer = p.from;
-      } else if (p.action === "send") {
-        ({ xdr } = await prepareSend(owner, {
-          username: p.to,
-          target: p.target,
-          amountMinor,
-        }));
-      } else {
-        // Only to where this owner has already sent money with their own
-        // hands: a key, or an agent holding one, cannot introduce a new
-        // payee, however convincing the request that reached it.
-        ({ xdr } = await prepareWithdraw(
-          owner,
-          { target: p.target, amountMinor, to: p.to },
-          { knownOnly: true },
-        ));
-      }
-      const c = config();
-      const counterparty = p.action === "deposit" ? p.from : p.to;
-      note({
-        action: p.action,
-        target: p.target,
-        amount: p.amount,
-        counterparty: counterparty ?? "own wallet",
+          amount: p.amount,
+          counterparty: counterparty ?? "own wallet",
+        });
+        return {
+          object: "stellar_transaction",
+          action: p.action,
+          status: "unsigned",
+          network: c.network,
+          network_passphrase: c.passphrase,
+          /** Who must sign: the paying wallet for a deposit, the owner's rail address otherwise. */
+          signer,
+          /** What signing this does, in words, to show the person before they sign. */
+          summary: summary(p),
+          xdr,
+        };
       });
-      return {
-        object: "stellar_transaction",
-        action: p.action,
-        status: "unsigned",
-        network: c.network,
-        network_passphrase: c.passphrase,
-        /** Who must sign: the paying wallet for a deposit, the owner's rail address otherwise. */
-        signer,
-        /** What signing this does, in words, to show the person before they sign. */
-        summary: summary(p),
-        xdr,
-      };
     },
     201,
   );

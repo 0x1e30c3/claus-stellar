@@ -28,21 +28,23 @@ const submit = z.discriminatedUnion("action", [
  * owner, before it is sent, and the books follow the contract's own event.
  */
 export async function POST(request: Request) {
-  return api(request, async ({ owner, body, note }) => {
+  return api(request, async ({ owner, body, note, idempotent }) => {
     const s = submit.parse(body);
-    const done =
-      s.action === "deposit"
-        ? await completeDeposit(owner, s.signed_xdr)
-        : s.action === "send"
-          ? await completeSend(owner, s.to, s.signed_xdr)
-          : await completeWithdraw(owner, s.signed_xdr, { knownOnly: true });
-    note({ action: s.action, tx: done.hash });
-    return {
-      object: "stellar_transaction",
-      action: s.action,
-      status: "confirmed",
-      hash: done.hash,
-      url: done.url,
-    };
+    return idempotent(s, async () => {
+      const done =
+        s.action === "deposit"
+          ? await completeDeposit(owner, s.signed_xdr)
+          : s.action === "send"
+            ? await completeSend(owner, s.to, s.signed_xdr)
+            : await completeWithdraw(owner, s.signed_xdr, { knownOnly: true });
+      note({ action: s.action, tx: done.hash });
+      return {
+        object: "stellar_transaction",
+        action: s.action,
+        status: "confirmed",
+        hash: done.hash,
+        url: done.url,
+      };
+    });
   });
 }
