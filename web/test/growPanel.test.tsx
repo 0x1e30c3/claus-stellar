@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { getQueryKey } from "@trpc/react-query";
 import { GrowPanel } from "../src/components/dashboard/screens/GrowPanel";
 import { SavingsPanel } from "../src/components/dashboard/screens/SavingsPanel";
@@ -114,8 +114,16 @@ describe("Grow panel", () => {
     );
     expect(screen.getByText(/36% of the goal/)).toBeInTheDocument();
     // Locked: the button is there, and it will not start a withdrawal.
-    expect(screen.getByRole("button", { name: "Take back" })).toBeDisabled();
-    expect(screen.getByText("Not set aside")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Withdraw to wallet" }),
+    ).toBeDisabled();
+    // The deposit action lives in a dialog; it opens on the general position,
+    // with "No pot" as the default.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Deposit from wallet" }),
+    );
+    expect(screen.getByText("Deposit into savings")).toBeInTheDocument();
+    expect(screen.getByText("No pot")).toBeInTheDocument();
   });
 
   it("draws the history, and offers no pot-to-Grow move where the asset differs", () => {
@@ -124,17 +132,40 @@ describe("Grow panel", () => {
       screen.getByRole("img", { name: /Worth from 2026-12-01 to 2026-12-11/ }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Move from a pot" }),
+      screen.queryByRole("button", { name: "Move pot → Savings" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(/different token from the USDC your pots hold/),
     ).toBeInTheDocument();
   });
 
-  it("offers the two-signature move where the pool lends the pots' own USDC", () => {
+  it("offers the two-signature move in a dialog where the pool lends the pots' own USDC", () => {
     renderPanel({ ...base, sameAsset: true });
+    fireEvent.click(screen.getByRole("button", { name: "Move pot → Savings" }));
     expect(
-      screen.getByRole("button", { name: "Move from a pot" }),
+      screen.getByRole("heading", { name: "Move pot → Savings" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Two signatures: one takes the money out/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign twice and deposit" }),
+    ).toBeInTheDocument();
+  });
+
+  it("confirms taking all general savings in a dialog, not in one click", () => {
+    renderPanel(base);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Withdraw all general savings" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Withdraw to wallet" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("dialog")).getByText("$22.00"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sign and withdraw all" }),
     ).toBeInTheDocument();
   });
 

@@ -2,9 +2,18 @@
 
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { DatePicker, type DatePreset } from "@/components/ui/date-picker";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatMinor } from "@/features/invoices/money";
+import { OptionSelect } from "@/components/ui/select";
+import { formatMinor, toDecimal } from "@/features/invoices/money";
 import { TestFundsButton } from "@/features/payments/stellar/TestFundsButton";
 import { connectWallet, signXdr } from "@/features/payments/stellar/wallet";
 import {
@@ -47,8 +56,81 @@ import {
 
 const label =
   "text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase";
-const selectClass =
-  "h-10 w-full rounded-(--dash-radius) border border-(--dash-line-strong) bg-(--dash-surface) px-3 text-sm";
+
+type ActionKind =
+  | "receive"
+  | "send"
+  | "deposit"
+  | "withdraw"
+  | "vault"
+  | "refund"
+  | "bank";
+
+function localIsoOffset(days: number): string {
+  const now = new Date();
+  const d = new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days),
+  );
+  return d.toISOString().slice(0, 10);
+}
+
+function actionMeta(
+  kind: ActionKind,
+  gaianLive: boolean,
+): { title: string; description: string; size: "md" | "lg" } {
+  switch (kind) {
+    case "receive":
+      return {
+        title: "Receive USDC",
+        description:
+          "Share your pay link to split and record payments, or your wallet address for direct transfers.",
+        size: "md",
+      };
+    case "send":
+      return {
+        title: "Send to a Claus account",
+        description:
+          "Moves USDC inside the contract by @username. A locked pot stays locked.",
+        size: "md",
+      };
+    case "deposit":
+      return {
+        title: "Deposit into a balance",
+        description:
+          "Put USDC straight into a balance from your wallet or any other wallet. Not a sale, so it is not split.",
+        size: "md",
+      };
+    case "withdraw":
+      return {
+        title: "Withdraw to a wallet",
+        description:
+          "You sign the withdrawal in your own wallet. USDC goes to your wallet or another address you enter.",
+        size: "md",
+      };
+    case "vault":
+      return {
+        title: "Lock a pot",
+        description:
+          "The contract keeps a locked pot closed until the date passes or the goal is reached, whichever comes first.",
+        size: "md",
+      };
+    case "refund":
+      return {
+        title: "Refund a payment",
+        description:
+          "Returns USDC to the address that paid, drawn back out of the same pots the payment went into.",
+        size: "md",
+      };
+    case "bank":
+      return {
+        title: gaianLive ? "To a bank or e-wallet" : "To a bank (simulated)",
+        description: gaianLive
+          ? "Pay a local bank or e-wallet QR code with USDC through Gaian."
+          : "Preview a payout quote at Reflector's rate. No money moves and books are not touched.",
+        size: "lg",
+      };
+  }
+}
 
 export function StellarPanel() {
   const status = trpc.stellar.status.useQuery(undefined, { retry: false });
@@ -147,7 +229,9 @@ function Activate({
     setError(null);
     try {
       if (connectedAddress) {
-        const { xdr } = await prepare.mutateAsync({ address: connectedAddress });
+        const { xdr } = await prepare.mutateAsync({
+          address: connectedAddress,
+        });
         const signed = await signXdr(network, xdr, connectedAddress);
         await complete.mutateAsync({ signedXdr: signed });
       } else {
@@ -185,9 +269,7 @@ function Activate({
     return (
       <div className="grid gap-3 p-5">
         <div>{button}</div>
-        {busy ? (
-          <ClausLoader label="Signing updated split rules…" />
-        ) : null}
+        {busy ? <ClausLoader label="Signing updated split rules…" /> : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>
     );
@@ -249,7 +331,9 @@ function Activate({
               <p>
                 A new account needs XLM for fees and a USDC trustline. Use the
                 button below to do both in one go (or use{" "}
-                <strong className="text-(--dash-fg)">Fund with Friendbot</strong>{" "}
+                <strong className="text-(--dash-fg)">
+                  Fund with Friendbot
+                </strong>{" "}
                 in Freighter on Testnet):
               </p>
               <TestFundsButton network={network} />
@@ -492,18 +576,16 @@ function Actions({
   address: string;
   pots: { target: string; label: string; chainMinor: string }[];
 }) {
-  const [open, setOpen] = useState<
-    | "receive"
-    | "send"
-    | "deposit"
-    | "withdraw"
-    | "vault"
-    | "refund"
-    | "bank"
-    | null
-  >(null);
-  const toggle = (which: typeof open) =>
-    setOpen((now) => (now === which ? null : which));
+  const [open, setOpen] = useState<ActionKind | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const openAction = (which: ActionKind) => {
+    setActionBusy(false);
+    setOpen(which);
+  };
+  const closeAction = () => {
+    if (actionBusy) return;
+    setOpen(null);
+  };
   const hasPots = pots.some((p) => p.target.startsWith("pos:"));
   // Live through Gaian when this deployment holds Gaian's keys; otherwise the
   // simulated form stays, and says it is simulated.
@@ -511,34 +593,35 @@ function Actions({
     staleTime: 60_000,
   });
   const gaianLive = Boolean(gaian.data?.available);
+  const meta = open ? actionMeta(open, gaianLive) : null;
   return (
     <div className="grid gap-4 border-t border-(--dash-line) p-5">
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("receive")}
+          onClick={() => openAction("receive")}
         >
           Receive
         </button>
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("send")}
+          onClick={() => openAction("send")}
         >
           Send
         </button>
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("deposit")}
+          onClick={() => openAction("deposit")}
         >
           Deposit
         </button>
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("withdraw")}
+          onClick={() => openAction("withdraw")}
         >
           Withdraw
         </button>
@@ -546,7 +629,7 @@ function Actions({
           <button
             type="button"
             className={dashButtonSecondary}
-            onClick={() => toggle("vault")}
+            onClick={() => openAction("vault")}
           >
             Lock a pot
           </button>
@@ -554,50 +637,91 @@ function Actions({
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("refund")}
+          onClick={() => openAction("refund")}
         >
           Refund a payment
         </button>
         <button
           type="button"
           className={dashButtonSecondary}
-          onClick={() => toggle("bank")}
+          onClick={() => openAction("bank")}
         >
           {gaianLive ? "To a bank or e-wallet" : "To a bank (simulated)"}
         </button>
       </div>
-      {open === "receive" ? <Receive address={address} /> : null}
-      {open === "send" ? (
-        <Send network={network} address={address} pots={pots} />
-      ) : null}
-      {open === "deposit" ? (
-        <Deposit network={network} address={address} pots={pots} />
-      ) : null}
-      {open === "withdraw" ? (
-        <Withdraw network={network} address={address} pots={pots} />
-      ) : null}
-      {open === "vault" ? (
-        <Vault
-          network={network}
-          address={address}
-          pots={pots.filter((p) => p.target.startsWith("pos:"))}
-        />
-      ) : null}
-      {open === "refund" ? (
-        <Refund network={network} address={address} />
-      ) : null}
-      {open === "bank" ? (
-        gaianLive ? (
-          <GaianCashOut
-            network={network}
-            address={address}
-            pots={pots}
-            sandbox={gaian.data?.available ? gaian.data.sandbox : false}
-          />
-        ) : (
-          <ToBank pots={pots} />
-        )
-      ) : null}
+      <Dialog
+        open={open !== null}
+        onOpenChange={(next) => {
+          if (!next && !actionBusy) setOpen(null);
+        }}
+      >
+        <DialogContent size={meta?.size ?? "md"} showCloseButton={!actionBusy}>
+          {meta ? (
+            <DialogHeader>
+              <DialogTitle>{meta.title}</DialogTitle>
+              <DialogDescription>{meta.description}</DialogDescription>
+            </DialogHeader>
+          ) : null}
+          {open === "receive" ? <Receive address={address} /> : null}
+          {open === "send" ? (
+            <Send
+              network={network}
+              address={address}
+              pots={pots}
+              onBusyChange={setActionBusy}
+              onClose={closeAction}
+            />
+          ) : null}
+          {open === "deposit" ? (
+            <Deposit
+              network={network}
+              address={address}
+              pots={pots}
+              onBusyChange={setActionBusy}
+              onClose={closeAction}
+            />
+          ) : null}
+          {open === "withdraw" ? (
+            <Withdraw
+              network={network}
+              address={address}
+              pots={pots}
+              onBusyChange={setActionBusy}
+              onClose={closeAction}
+            />
+          ) : null}
+          {open === "vault" ? (
+            <Vault
+              network={network}
+              address={address}
+              pots={pots.filter((p) => p.target.startsWith("pos:"))}
+              onBusyChange={setActionBusy}
+              onClose={closeAction}
+            />
+          ) : null}
+          {open === "refund" ? (
+            <Refund
+              network={network}
+              address={address}
+              onBusyChange={setActionBusy}
+              onClose={closeAction}
+            />
+          ) : null}
+          {open === "bank" ? (
+            gaianLive ? (
+              <GaianCashOut
+                network={network}
+                address={address}
+                pots={pots}
+                sandbox={gaian.data?.available ? gaian.data.sandbox : false}
+                onBusyChange={setActionBusy}
+              />
+            ) : (
+              <ToBank pots={pots} onClose={closeAction} />
+            )
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -663,10 +787,14 @@ function Send({
   network,
   address,
   pots,
+  onBusyChange,
+  onClose,
 }: {
   network: StellarNetwork;
   address: string;
   pots: { target: string; label: string; chainMinor: string }[];
+  onBusyChange?: (busy: boolean) => void;
+  onClose?: () => void;
 }) {
   const choices = pots.filter((p) => p.target !== "platform_fee");
   const [target, setTarget] = useState(
@@ -679,22 +807,28 @@ function Send({
   const prepare = trpc.stellar.prepareSend.useMutation();
   const complete = trpc.stellar.completeSend.useMutation();
   const { busy, run, feedback } = useRound(network, address);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   const username = to.trim().replace(/^@/, "");
+  const chosenPot = choices.find((p) => p.target === target);
+  const maxMinor = chosenPot ? BigInt(chosenPot.chainMinor) : 0n;
   return (
     <form
-      className="grid gap-3 sm:grid-cols-3"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
           () => prepare.mutateAsync({ username, target, amount }),
           (signedXdr) => complete.mutateAsync({ signedXdr, username }),
-        ).then(() => setAmount(""));
+        ).then((ok) => {
+          if (ok) setAmount("");
+        });
       }}
     >
-      <p className="text-sm text-(--dash-ash) sm:col-span-3">
-        Send part of a balance to another Claus account. It moves inside the
-        contract, so it arrives in their balance the moment you sign, with no
-        withdrawal and no trustline on their side. A locked pot stays locked.
+      <p className="text-sm text-(--dash-ash)">
+        It arrives in their balance the moment you sign, with no withdrawal and
+        no trustline on their side. A locked pot stays locked.
       </p>
       <label className="grid gap-1.5 text-sm">
         <span className={label}>To</span>
@@ -704,34 +838,66 @@ function Send({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          disabled={busy}
           onChange={(e) => setTo(e.target.value)}
         />
       </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>From</span>
-        <select
-          className={selectClass}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          {choices.map((p) => (
-            <option key={p.target} value={p.target}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Amount (USDC)</span>
-        <Input
-          value={amount}
-          inputMode="decimal"
-          placeholder="10.00"
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </label>
-      <div className="grid gap-2 sm:col-span-3">
-        <div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-send-from-label" className={label}>
+            From
+          </span>
+          <OptionSelect
+            aria-labelledby="stellar-send-from-label"
+            value={target}
+            onValueChange={setTarget}
+            disabled={busy}
+            options={choices.map((p) => ({
+              value: p.target,
+              label: p.label,
+              hint: `${formatMinor(BigInt(p.chainMinor), "USD")} available`,
+            }))}
+          />
+        </div>
+        <div className="grid gap-1.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="stellar-send-amount" className={label}>
+              Amount (USDC)
+            </label>
+            {maxMinor > 0n ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setAmount(toDecimal(maxMinor))}
+                className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline disabled:opacity-40"
+              >
+                Max {formatMinor(maxMinor, "USD")}
+              </button>
+            ) : null}
+          </div>
+          <Input
+            id="stellar-send-amount"
+            value={amount}
+            inputMode="decimal"
+            placeholder="10.00"
+            className="tabular-nums"
+            disabled={busy}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}
@@ -754,10 +920,14 @@ function Deposit({
   network,
   address,
   pots,
+  onBusyChange,
+  onClose,
 }: {
   network: StellarNetwork;
   address: string;
-  pots: { target: string; label: string }[];
+  pots: { target: string; label: string; chainMinor?: string }[];
+  onBusyChange?: (busy: boolean) => void;
+  onClose?: () => void;
 }) {
   const choices = pots.filter((p) => p.target !== "platform_fee");
   const [target, setTarget] = useState(
@@ -768,50 +938,71 @@ function Deposit({
   const prepare = trpc.stellar.prepareDeposit.useMutation();
   const complete = trpc.stellar.completeDeposit.useMutation();
   const { busy, run, feedback } = useRound(network, address);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   return (
     <form
-      className="grid gap-3 sm:grid-cols-3"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
           (from) => prepare.mutateAsync({ target, amount, from }),
           (signedXdr) => complete.mutateAsync({ signedXdr }),
           { anyWallet: true },
-        ).then(() => setAmount(""));
+        ).then((ok) => {
+          if (ok) setAmount("");
+        });
       }}
     >
-      <p className="text-sm text-(--dash-ash) sm:col-span-3">
-        Put USDC straight into one of your balances. It is not a sale, so it is
-        not split: all of it goes where you choose, and the books record it as a
-        deposit. Sign with your own wallet, {short(address)}, or connect any
-        other wallet, a second one of yours or a friend topping up your savings.
-        Only the wallet that signs pays.
+      <p className="text-sm text-(--dash-ash)">
+        Sign with your own wallet, {short(address)}, or connect any other
+        wallet, a second one of yours or a friend topping up your savings. Only
+        the wallet that signs pays.
       </p>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Into</span>
-        <select
-          className={selectClass}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          {choices.map((p) => (
-            <option key={p.target} value={p.target}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Amount (USDC)</span>
-        <Input
-          value={amount}
-          inputMode="decimal"
-          placeholder="50.00"
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </label>
-      <div className="grid gap-2 sm:col-span-3">
-        <div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-deposit-into-label" className={label}>
+            Into
+          </span>
+          <OptionSelect
+            aria-labelledby="stellar-deposit-into-label"
+            value={target}
+            onValueChange={setTarget}
+            disabled={busy}
+            options={choices.map((p) => ({
+              value: p.target,
+              label: p.label,
+              hint: p.chainMinor
+                ? `${formatMinor(BigInt(p.chainMinor), "USD")} currently`
+                : undefined,
+            }))}
+          />
+        </div>
+        <label className="grid gap-1.5 text-sm">
+          <span className={label}>Amount (USDC)</span>
+          <Input
+            value={amount}
+            inputMode="decimal"
+            placeholder="50.00"
+            className="tabular-nums"
+            disabled={busy}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}
@@ -830,10 +1021,14 @@ function Withdraw({
   network,
   address,
   pots,
+  onBusyChange,
+  onClose,
 }: {
   network: StellarNetwork;
   address: string;
   pots: { target: string; label: string; chainMinor: string }[];
+  onBusyChange?: (busy: boolean) => void;
+  onClose?: () => void;
 }) {
   const choices = pots.filter((p) => p.target !== "platform_fee");
   const [target, setTarget] = useState(
@@ -844,9 +1039,14 @@ function Withdraw({
   const prepare = trpc.stellar.prepareWithdraw.useMutation();
   const complete = trpc.stellar.completeWithdraw.useMutation();
   const { busy, run, feedback } = useRound(network, address);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+  const chosenPot = choices.find((p) => p.target === target);
+  const maxMinor = chosenPot ? BigInt(chosenPot.chainMinor) : 0n;
   return (
     <form
-      className="grid gap-3 sm:grid-cols-3"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
@@ -856,39 +1056,71 @@ function Withdraw({
         );
       }}
     >
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>From</span>
-        <select
-          className={selectClass}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          {choices.map((p) => (
-            <option key={p.target} value={p.target}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Amount (USDC)</span>
-        <Input
-          value={amount}
-          inputMode="decimal"
-          placeholder="25.00"
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-withdraw-from-label" className={label}>
+            From
+          </span>
+          <OptionSelect
+            aria-labelledby="stellar-withdraw-from-label"
+            value={target}
+            onValueChange={setTarget}
+            disabled={busy}
+            options={choices.map((p) => ({
+              value: p.target,
+              label: p.label,
+              hint: `${formatMinor(BigInt(p.chainMinor), "USD")} available`,
+            }))}
+          />
+        </div>
+        <div className="grid gap-1.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="stellar-withdraw-amount" className={label}>
+              Amount (USDC)
+            </label>
+            {maxMinor > 0n ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setAmount(toDecimal(maxMinor))}
+                className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline disabled:opacity-40"
+              >
+                Max {formatMinor(maxMinor, "USD")}
+              </button>
+            ) : null}
+          </div>
+          <Input
+            id="stellar-withdraw-amount"
+            value={amount}
+            inputMode="decimal"
+            placeholder="25.00"
+            className="tabular-nums"
+            disabled={busy}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </div>
+      </div>
       <label className="grid gap-1.5 text-sm">
         <span className={label}>To (optional)</span>
         <Input
           value={to}
           placeholder={`Your wallet, ${short(address)}`}
+          disabled={busy}
           onChange={(e) => setTo(e.target.value)}
         />
       </label>
-      <div className="sm:col-span-3 grid gap-2">
-        <div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}
@@ -907,10 +1139,14 @@ function Vault({
   network,
   address,
   pots,
+  onBusyChange,
+  onClose,
 }: {
   network: StellarNetwork;
   address: string;
-  pots: { target: string; label: string }[];
+  pots: { target: string; label: string; chainMinor?: string }[];
+  onBusyChange?: (busy: boolean) => void;
+  onClose?: () => void;
 }) {
   const [pot, setPot] = useState(pots[0]?.target ?? "");
   const [until, setUntil] = useState("");
@@ -918,9 +1154,18 @@ function Vault({
   const prepare = trpc.stellar.prepareVault.useMutation();
   const complete = trpc.stellar.completeVault.useMutation();
   const { busy, run, feedback } = useRound(network, address);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+  const today = localIsoOffset(0);
+  const lockPresets: DatePreset[] = [
+    { label: "30 days", value: localIsoOffset(30) },
+    { label: "90 days", value: localIsoOffset(90) },
+    { label: "1 year", value: localIsoOffset(365) },
+  ];
   return (
     <form
-      className="grid gap-3 sm:grid-cols-3"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
@@ -934,45 +1179,68 @@ function Vault({
         );
       }}
     >
-      <p className="text-sm text-(--dash-ash) sm:col-span-3">
-        The contract refuses to release a locked pot until the date passes or
-        the pot reaches its goal, whichever comes first. While it is locked you
-        can only make it stricter: a later date, a higher goal. Nobody can open
-        it early, you included.
+      <p className="text-sm text-(--dash-ash)">
+        While it is locked you can only make it stricter: a later date, a higher
+        goal. Nobody can open it early, you included.
       </p>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Pot</span>
-        <select
-          className={selectClass}
+      <div className="grid gap-1.5 text-sm">
+        <span id="stellar-vault-pot-label" className={label}>
+          Pot
+        </span>
+        <OptionSelect
+          aria-labelledby="stellar-vault-pot-label"
           value={pot}
-          onChange={(e) => setPot(e.target.value)}
-        >
-          {pots.map((p) => (
-            <option key={p.target} value={p.target}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Locked until</span>
-        <Input
-          type="date"
-          value={until}
-          onChange={(e) => setUntil(e.target.value)}
+          onValueChange={setPot}
+          disabled={busy}
+          options={pots.map((p) => ({
+            value: p.target,
+            label: p.label,
+            hint: p.chainMinor
+              ? `${formatMinor(BigInt(p.chainMinor), "USD")} currently`
+              : undefined,
+          }))}
         />
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Or until it holds (USDC)</span>
-        <Input
-          value={goal}
-          inputMode="decimal"
-          placeholder="500.00"
-          onChange={(e) => setGoal(e.target.value)}
-        />
-      </label>
-      <div className="sm:col-span-3 grid gap-2">
-        <div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-vault-until-label" className={label}>
+            Locked until
+          </span>
+          <DatePicker
+            aria-labelledby="stellar-vault-until-label"
+            value={until}
+            min={today}
+            clearable
+            presets={lockPresets}
+            disabled={busy}
+            placeholder="Pick a date"
+            onChange={setUntil}
+          />
+        </div>
+        <label className="grid gap-1.5 text-sm">
+          <span className={label}>Or until it holds (USDC)</span>
+          <Input
+            value={goal}
+            inputMode="decimal"
+            placeholder="500.00"
+            className="tabular-nums"
+            disabled={busy}
+            onChange={(e) => setGoal(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}
@@ -990,9 +1258,13 @@ function Vault({
 function Refund({
   network,
   address,
+  onBusyChange,
+  onClose,
 }: {
   network: StellarNetwork;
   address: string;
+  onBusyChange?: (busy: boolean) => void;
+  onClose?: () => void;
 }) {
   const list = trpc.stellar.refundable.useQuery();
   const [paymentId, setPaymentId] = useState("");
@@ -1000,17 +1272,34 @@ function Refund({
   const prepare = trpc.stellar.prepareRefund.useMutation();
   const complete = trpc.stellar.completeRefund.useMutation();
   const { busy, run, feedback } = useRound(network, address);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   const rows = list.data ?? [];
   const chosen = paymentId || rows[0]?.paymentId || "";
+  const chosenRow = rows.find((r) => r.paymentId === chosen);
   if (list.data && rows.length === 0)
     return (
-      <p className="text-sm text-(--dash-ash)">
-        No USDC payment to refund yet.
-      </p>
+      <div className="grid gap-4">
+        <p className="text-sm text-(--dash-ash)">
+          No USDC payment to refund yet.
+        </p>
+        {onClose ? (
+          <div>
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              onClick={onClose}
+            >
+              Close
+            </button>
+          </div>
+        ) : null}
+      </div>
     );
   return (
     <form
-      className="grid gap-3 sm:grid-cols-2"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
@@ -1019,36 +1308,67 @@ function Refund({
         );
       }}
     >
-      <p className="text-sm text-(--dash-ash) sm:col-span-2">
-        The contract pays it back to the address that paid, out of the same pots
-        the payment went into — so tax set aside on a sale that was undone comes
-        back too.
+      <p className="text-sm text-(--dash-ash)">
+        Tax set aside on a sale that was undone comes back out of the same pots
+        too.
       </p>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Payment</span>
-        <select
-          className={selectClass}
+      <div className="grid gap-1.5 text-sm">
+        <span id="stellar-refund-payment-label" className={label}>
+          Payment
+        </span>
+        <OptionSelect
+          aria-labelledby="stellar-refund-payment-label"
           value={chosen}
-          onChange={(e) => setPaymentId(e.target.value)}
-        >
-          {rows.map((r) => (
-            <option key={r.paymentId} value={r.paymentId}>
-              {r.paymentId} · {formatMinor(BigInt(r.capturedMinor), "USD")}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Amount (USDC)</span>
+          onValueChange={setPaymentId}
+          disabled={busy || rows.length === 0}
+          placeholder="Loading payments…"
+          options={rows.map((r) => ({
+            value: r.paymentId,
+            label: r.paymentId,
+            hint: `${formatMinor(BigInt(r.capturedMinor), "USD")} captured`,
+          }))}
+        />
+      </div>
+      <div className="grid gap-1.5 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="stellar-refund-amount" className={label}>
+            Amount (USDC)
+          </label>
+          {chosenRow ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                setAmount(toDecimal(BigInt(chosenRow.capturedMinor)))
+              }
+              className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline disabled:opacity-40"
+            >
+              Max {formatMinor(BigInt(chosenRow.capturedMinor), "USD")}
+            </button>
+          ) : null}
+        </div>
         <Input
+          id="stellar-refund-amount"
           value={amount}
           inputMode="decimal"
           placeholder="10.00"
+          className="tabular-nums"
+          disabled={busy}
           onChange={(e) => setAmount(e.target.value)}
         />
-      </label>
-      <div className="sm:col-span-2 grid gap-2">
-        <div>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              disabled={busy}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}
@@ -1057,13 +1377,10 @@ function Refund({
             {busy ? "Waiting for your wallet…" : "Sign and refund"}
           </button>
         </div>
-        {rows.find((r) => r.paymentId === chosen)?.hash ? (
+        {chosenRow?.hash ? (
           <a
             className="text-sm underline underline-offset-2"
-            href={txUrl(
-              network,
-              rows.find((r) => r.paymentId === chosen)?.hash ?? "",
-            )}
+            href={txUrl(network, chosenRow.hash)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -1167,8 +1484,10 @@ function Escrows({
  */
 function ToBank({
   pots,
+  onClose,
 }: {
   pots: { target: string; label: string; chainMinor: string }[];
+  onClose?: () => void;
 }) {
   const choices = pots.filter((p) => p.target !== "platform_fee");
   const [target, setTarget] = useState(
@@ -1183,78 +1502,100 @@ function ToBank({
     onSuccess: () => void utils.stellar.offRamps.invalidate(),
   });
   const history = trpc.stellar.offRamps.useQuery();
+  const chosenPot = choices.find((p) => p.target === target);
+  const maxMinor = chosenPot ? BigInt(chosenPot.chainMinor) : 0n;
   return (
     <form
-      className="grid gap-3 sm:grid-cols-4"
+      className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         send.mutate({ target, amount, currency, bank });
       }}
     >
-      <p className="text-sm sm:col-span-4">
+      <p className="text-sm">
         <strong>Simulated.</strong> Claus is not connected to Gaian&rsquo;s live
         API yet, so this shows the quote at Reflector&rsquo;s rate and records
         the request. No money moves and the books are not touched.
       </p>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>From</span>
-        <select
-          className={selectClass}
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        >
-          {choices.map((p) => (
-            <option key={p.target} value={p.target}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Amount (USDC)</span>
-        <Input
-          value={amount}
-          inputMode="decimal"
-          placeholder="100.00"
-          onChange={(e) => setAmount(e.target.value)}
-          onBlur={() =>
-            amount.trim() && quote.mutate({ amount: amount.trim(), currency })
-          }
-        />
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Paid out in</span>
-        <select
-          className={selectClass}
-          value={currency}
-          onChange={(e) => {
-            const next = e.target.value as typeof currency;
-            setCurrency(next);
-            if (amount.trim())
-              quote.mutate({ amount: amount.trim(), currency: next });
-          }}
-        >
-          <option value="USD">USD</option>
-          {FX_CURRENCIES.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className={label}>Bank account</span>
-        <Input
-          value={bank}
-          placeholder="BBVA ···· 4821"
-          onChange={(e) => setBank(e.target.value)}
-        />
-      </label>
-      <div className="grid gap-2 sm:col-span-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-bank-from-label" className={label}>
+            From
+          </span>
+          <OptionSelect
+            aria-labelledby="stellar-bank-from-label"
+            value={target}
+            onValueChange={setTarget}
+            options={choices.map((p) => ({
+              value: p.target,
+              label: p.label,
+              hint: `${formatMinor(BigInt(p.chainMinor), "USD")} available`,
+            }))}
+          />
+        </div>
+        <div className="grid gap-1.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="stellar-bank-amount" className={label}>
+              Amount (USDC)
+            </label>
+            {maxMinor > 0n ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const maxStr = toDecimal(maxMinor);
+                  setAmount(maxStr);
+                  quote.mutate({ amount: maxStr, currency });
+                }}
+                className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline"
+              >
+                Max {formatMinor(maxMinor, "USD")}
+              </button>
+            ) : null}
+          </div>
+          <Input
+            id="stellar-bank-amount"
+            value={amount}
+            inputMode="decimal"
+            placeholder="100.00"
+            className="tabular-nums"
+            onChange={(e) => setAmount(e.target.value)}
+            onBlur={() =>
+              amount.trim() && quote.mutate({ amount: amount.trim(), currency })
+            }
+          />
+        </div>
+        <div className="grid gap-1.5 text-sm">
+          <span id="stellar-bank-currency-label" className={label}>
+            Paid out in
+          </span>
+          <OptionSelect
+            aria-labelledby="stellar-bank-currency-label"
+            value={currency}
+            onValueChange={(next) => {
+              setCurrency(next);
+              if (amount.trim())
+                quote.mutate({ amount: amount.trim(), currency: next });
+            }}
+            options={[
+              { value: "USD", label: "USD" },
+              ...FX_CURRENCIES.map((code) => ({ value: code, label: code })),
+            ]}
+          />
+        </div>
+        <label className="grid gap-1.5 text-sm">
+          <span className={label}>Bank account</span>
+          <Input
+            value={bank}
+            placeholder="BBVA ···· 4821"
+            onChange={(e) => setBank(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="grid gap-2">
         {quote.data ? (
           <p className="text-sm text-(--dash-ash)">
             The bank would receive{" "}
-            <span className="font-medium text-(--dash-fg)">
+            <span className="font-medium text-(--dash-fg) tabular-nums">
               {formatMinor(
                 BigInt(quote.data.receiveMinor),
                 quote.data.currency,
@@ -1266,7 +1607,16 @@ function ToBank({
             .
           </p>
         ) : null}
-        <div>
+        <div className="flex flex-wrap gap-2">
+          {onClose ? (
+            <button
+              type="button"
+              className={dashButtonSecondary}
+              onClick={onClose}
+            >
+              Close
+            </button>
+          ) : null}
           <button
             type="submit"
             className={dashButtonPrimary}

@@ -308,6 +308,18 @@
   --section-space: clamp(5rem, 9vw, 7rem);
   --section-space-compact: clamp(3.5rem, 7vw, 6rem);
   --motion-product: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* One small set of shape tokens for the shared micro controls (fields,
+     selects, pickers, menus). They resolve through the usual semantic tokens
+     outside the dashboard and are remapped below to its binary shape: sharp
+     panels, small-radius cells, hairlines, no decorative shadow. */
+  --ui-radius-field: var(--radius-lg);
+  --ui-radius-item: var(--radius-md);
+  --ui-radius-popover: var(--radius-xl);
+  --ui-field-bg: var(--background);
+  --ui-border-popover: var(--border);
+  --ui-shadow-field: var(--shadow-sm);
+  --ui-shadow-popover: var(--shadow-lg);
 }
 
 :where(.theme-product, body:has(.theme-product)) {
@@ -960,6 +972,16 @@ body:has(.dashboard-app) {
   /* Panels stay square; controls and their hover fills keep a small radius
      so they match the rounded fields beside them. */
   --dash-radius-sm: 6px;
+  /* The shared primitives follow the same binary shape here: a field is a
+     small-radius hairline cell on the raised surface, a menu is a square
+     panel, and neither casts a shadow. */
+  --ui-radius-field: var(--dash-radius-sm);
+  --ui-radius-item: var(--dash-radius-sm);
+  --ui-radius-popover: var(--dash-radius);
+  --ui-field-bg: var(--dash-surface);
+  --ui-border-popover: var(--dash-line-solid);
+  --ui-shadow-field: none;
+  --ui-shadow-popover: none;
   color-scheme: light;
 }
 

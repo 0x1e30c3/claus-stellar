@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/select";
+import { formatMinor, toDecimal } from "@/features/invoices/money";
 import {
   assetUrl,
   contractUrl,
@@ -24,8 +33,6 @@ type Pot = View["pots"][number];
 
 const label =
   "text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase";
-const select =
-  "h-10 rounded-(--dash-radius-sm) border border-(--dash-line-strong) bg-transparent px-3 text-sm";
 
 const percent = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 /** A rate below one basis point is real, just small: say so rather than 0.00%. */
@@ -186,8 +193,37 @@ function Progress({ bps }: { bps: number }) {
 type Form =
   | { kind: "supply"; pot: string | null }
   | { kind: "withdraw"; pot: string | null }
+  | { kind: "withdrawAll" }
   | { kind: "move" }
+  | { kind: "finishMove" }
   | null;
+
+/** What each action is called in its dialog, in the same words as its button. */
+const actionWords = (kind: NonNullable<Form>["kind"], isBond: boolean) => {
+  if (kind === "supply")
+    return {
+      title: isBond ? "Buy savings" : "Deposit into savings",
+      hint: isBond
+        ? "You sign the purchase in your own wallet. The bond is held in your name."
+        : "You sign the deposit in your own wallet. The position stays in your name.",
+    };
+  if (kind === "withdraw" || kind === "withdrawAll")
+    return {
+      title: isBond ? "Sell savings" : "Withdraw to wallet",
+      hint: isBond
+        ? "You sign the sale in your own wallet. USDC comes back to this wallet."
+        : "You sign the withdrawal in your own wallet. USDC comes back to this wallet.",
+    };
+  if (kind === "finishMove")
+    return {
+      title: isBond ? "Finish buying savings" : "Finish moving to savings",
+      hint: "One signature left: puts the USDC waiting in your wallet into this venue.",
+    };
+  return {
+    title: "Move pot → Savings",
+    hint: "Two signatures: one takes the money out to your wallet, the other puts it into this venue.",
+  };
+};
 
 export function GrowPanel({
   network,
@@ -290,11 +326,15 @@ export function GrowPanel({
     );
     if (!out) return;
     setMoved({ amount: value, pot });
+    // The money is in the wallet now: show that recovery step even if the
+    // second signature fails, rather than leaving a stale form over it.
+    setForm(null);
+    setAmount("");
     if (await supply(value, pot)) {
       setMoved(null);
-      setForm(null);
-      setAmount("");
+      return true;
     }
+    return false;
   };
 
   return (
@@ -319,9 +359,8 @@ export function GrowPanel({
           sign each move in your own wallet, and the position is in your name.
         </p>
         <p className="max-w-2xl text-xs text-(--dash-ash)">
-          How it works:{" "}
-          <strong className="text-(--dash-fg)">Deposit</strong> moves USDC from
-          your Stellar wallet into {v.venue.name}.{" "}
+          How it works: <strong className="text-(--dash-fg)">Deposit</strong>{" "}
+          moves USDC from your Stellar wallet into {v.venue.name}.{" "}
           <strong className="text-(--dash-fg)">
             {isBond ? "Sell" : "Withdraw to wallet"}
           </strong>{" "}
@@ -519,8 +558,7 @@ export function GrowPanel({
               <button
                 type="button"
                 className={dashButtonSecondary}
-                disabled={busy}
-                onClick={() => void withdraw(null, null)}
+                onClick={() => toggle({ kind: "withdrawAll" })}
               >
                 {isBond
                   ? "Sell all general savings"
@@ -530,59 +568,347 @@ export function GrowPanel({
           ) : null}
         </div>
 
-        {form?.kind === "move" ? (
-          <form
-            className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,10rem)_auto] sm:items-end"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void move(amount, source);
-            }}
-          >
-            <label className="grid gap-1.5 text-sm">
-              <span className={label}>From</span>
-              <select
-                className={select}
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
+        <Dialog
+          open={form !== null}
+          onOpenChange={(open) => {
+            if (!open && !busy) setForm(null);
+          }}
+        >
+          <DialogContent size="md" showCloseButton={!busy}>
+            {form ? (
+              <DialogHeader>
+                <DialogTitle>
+                  {actionWords(form.kind, isBond).title}
+                </DialogTitle>
+                <DialogDescription>
+                  {actionWords(form.kind, isBond).hint}
+                </DialogDescription>
+              </DialogHeader>
+            ) : null}
+            {form?.kind === "move" ? (
+              <form
+                className="grid gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void move(amount, source).then((ok) => {
+                    if (ok) {
+                      setAmount("");
+                      setForm(null);
+                    }
+                  });
+                }}
               >
-                <option value="merchant_payable">Yours</option>
-                {v.pots.map((p) => (
-                  <option key={p.pot} value={p.pot}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-sm">
-              <span className={label}>Amount (USDC)</span>
-              <Input
-                value={amount}
-                inputMode="decimal"
-                placeholder="100.00"
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
-            <div>
-              <button
-                type="submit"
-                className={dashButtonPrimary}
-                disabled={busy || !amount.trim()}
+                <div className="grid gap-1.5 text-sm">
+                  <span id="grow-move-from-label" className={label}>
+                    From
+                  </span>
+                  <OptionSelect
+                    aria-labelledby="grow-move-from-label"
+                    value={source}
+                    onValueChange={setSource}
+                    disabled={busy}
+                    options={[
+                      {
+                        value: "merchant_payable",
+                        label: "Yours",
+                        hint: "Available merchant balance",
+                      },
+                      ...v.pots.map((p) => ({
+                        value: p.pot,
+                        label: p.label,
+                        hint: `${formatMinor(BigInt(p.chainMinor), "USD")} in pot${p.commitment && !p.commitment.open ? " · locked" : ""}`,
+                      })),
+                    ]}
+                  />
+                </div>
+                {(() => {
+                  const chosenPot = v.pots.find((p) => p.pot === source);
+                  const maxMinor = chosenPot
+                    ? BigInt(chosenPot.chainMinor)
+                    : null;
+                  return (
+                    <div className="grid gap-1.5 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="grow-move-amount" className={label}>
+                          Amount (USDC)
+                        </label>
+                        {maxMinor !== null && maxMinor > 0n ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setAmount(toDecimal(maxMinor))}
+                            className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline disabled:opacity-40"
+                          >
+                            Max {formatMinor(maxMinor, "USD")}
+                          </button>
+                        ) : null}
+                      </div>
+                      <Input
+                        id="grow-move-amount"
+                        value={amount}
+                        inputMode="decimal"
+                        placeholder="100.00"
+                        className="tabular-nums"
+                        disabled={busy}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                    </div>
+                  );
+                })()}
+                <p className="text-xs text-(--dash-ash)">
+                  Two signatures: the first takes it out to your wallet, the
+                  second puts it in {v.venue.name}
+                  {source.startsWith("pos:")
+                    ? ", set aside for this pot, so it counts toward its goal and keeps its lock in Claus"
+                    : ""}
+                  . A locked pot cannot give money out until its lock opens.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={dashButtonSecondary}
+                    disabled={busy}
+                    onClick={() => setForm(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={dashButtonPrimary}
+                    disabled={busy || !amount.trim()}
+                  >
+                    {busy
+                      ? "Waiting for your wallet…"
+                      : `Sign twice and ${words.put.toLowerCase()}`}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {form?.kind === "withdrawAll" ? (
+              <div className="grid gap-4">
+                <p className="text-sm">
+                  Take back all <Money minor={v.loose.valueMinor} /> of your
+                  general savings in {v.venue.name}, if the pool can pay it out
+                  today. It goes straight to your Stellar wallet.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={dashButtonSecondary}
+                    disabled={busy}
+                    onClick={() => setForm(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className={dashButtonPrimary}
+                    disabled={busy}
+                    onClick={() =>
+                      void withdraw(null, null).then((ok) => {
+                        if (ok) setForm(null);
+                      })
+                    }
+                  >
+                    {busy ? "Waiting for your wallet…" : `${words.backing} all`}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {form?.kind === "finishMove" ? (
+              <div className="grid gap-4">
+                <p className="text-sm">
+                  {moved ? (
+                    <>
+                      The first signature already put {moved.amount} USDC in
+                      your wallet. This second one puts it into {v.venue.name}
+                      {moved.pot
+                        ? ", set aside for that pot, so it counts toward its goal and keeps its lock"
+                        : ""}
+                      .
+                    </>
+                  ) : (
+                    "Nothing is waiting to be finished."
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={dashButtonSecondary}
+                    disabled={busy}
+                    onClick={() => setForm(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className={dashButtonPrimary}
+                    disabled={busy || !moved}
+                    onClick={() => {
+                      if (!moved) return;
+                      void supply(moved.amount, moved.pot).then((ok) => {
+                        if (ok) {
+                          setMoved(null);
+                          setForm(null);
+                        }
+                      });
+                    }}
+                  >
+                    {busy ? "Waiting for your wallet…" : words.putting}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {form?.kind === "supply" || form?.kind === "withdraw" ? (
+              <form
+                className="grid gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const done =
+                    form.kind === "supply"
+                      ? supply(amount, form.pot)
+                      : withdraw(amount, form.pot);
+                  void done.then((ok) => {
+                    if (ok) {
+                      setAmount("");
+                      setForm(null);
+                    }
+                  });
+                }}
               >
-                {busy
-                  ? "Waiting for your wallet…"
-                  : `Sign twice and ${words.put.toLowerCase()}`}
-              </button>
-            </div>
-            <p className="text-xs text-(--dash-ash) sm:col-span-3">
-              Two signatures: the first takes it out to your wallet, the second
-              puts it in {v.venue.name}
-              {source.startsWith("pos:")
-                ? ", set aside for this pot, so it counts toward its goal and keeps its lock in Claus"
-                : ""}
-              . A locked pot cannot give money out until its lock opens.
-            </p>
-          </form>
-        ) : null}
+                <div className="grid gap-1.5 text-sm">
+                  <span id="grow-pot-label" className={label}>
+                    {form.kind === "supply" ? "Set aside for" : "Take from"}
+                  </span>
+                  <OptionSelect
+                    aria-labelledby="grow-pot-label"
+                    value={form.pot ?? ""}
+                    disabled={busy}
+                    onValueChange={(next) =>
+                      setForm({ kind: form.kind, pot: next || null })
+                    }
+                    options={[
+                      {
+                        value: "",
+                        label:
+                          form.kind === "supply" ? "No pot" : "Not set aside",
+                        hint:
+                          form.kind === "supply"
+                            ? "General savings"
+                            : `${formatMinor(BigInt(v.loose.valueMinor), "USD")} available`,
+                      },
+                      ...v.pots
+                        .filter(
+                          (p) =>
+                            form.kind === "supply" || BigInt(p.valueMinor) > 0n,
+                        )
+                        .map((p) => ({
+                          value: p.pot,
+                          label: p.label,
+                          hint: `${formatMinor(BigInt(p.valueMinor), "USD")} growing${p.commitment && !p.commitment.open ? " · locked" : ""}`,
+                        })),
+                    ]}
+                  />
+                </div>
+                {(() => {
+                  const chosenPot = form.pot
+                    ? v.pots.find((p) => p.pot === form.pot)
+                    : null;
+                  const maxMinor =
+                    form.kind === "supply"
+                      ? BigInt(v.walletMinor)
+                      : chosenPot
+                        ? BigInt(chosenPot.valueMinor)
+                        : BigInt(v.loose.valueMinor);
+                  return (
+                    <div className="grid gap-1.5 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="grow-amount" className={label}>
+                          Amount (USDC)
+                        </label>
+                        {maxMinor > 0n ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setAmount(toDecimal(maxMinor))}
+                            className="text-xs font-medium text-(--dash-ash) underline-offset-2 tabular-nums transition-colors hover:text-(--dash-fg) hover:underline disabled:opacity-40"
+                          >
+                            Max {formatMinor(maxMinor, "USD")}
+                          </button>
+                        ) : null}
+                      </div>
+                      <Input
+                        id="grow-amount"
+                        value={amount}
+                        inputMode="decimal"
+                        placeholder="100.00"
+                        className="tabular-nums"
+                        disabled={busy}
+                        onChange={(e) => setAmount(e.target.value)}
+                      />
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={dashButtonSecondary}
+                    disabled={busy}
+                    onClick={() => setForm(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={dashButtonPrimary}
+                    disabled={
+                      busy ||
+                      !amount.trim() ||
+                      (form.kind === "supply" &&
+                        v.venue.restriction !== null &&
+                        !eligible)
+                    }
+                  >
+                    {busy
+                      ? "Waiting for your wallet…"
+                      : form.kind === "supply"
+                        ? words.putting
+                        : words.backing}
+                  </button>
+                  {form.kind === "withdraw" && form.pot ? (
+                    <button
+                      type="button"
+                      className={dashButtonSecondary}
+                      disabled={busy}
+                      onClick={() =>
+                        void withdraw(null, form.pot).then((ok) => {
+                          if (ok) setForm(null);
+                        })
+                      }
+                    >
+                      All of it
+                    </button>
+                  ) : null}
+                </div>
+                {form.kind === "supply" && v.venue.restriction ? (
+                  <label className="flex items-start gap-2 text-sm sm:col-span-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={eligible}
+                      onChange={(e) => setEligible(e.target.checked)}
+                    />
+                    <span>{v.venue.restriction}</span>
+                  </label>
+                ) : null}
+              </form>
+            ) : null}
+            {form ? feedback : null}
+          </DialogContent>
+        </Dialog>
 
         {moved ? (
           <div className="grid gap-2 border border-(--dash-line-strong) p-4 text-sm">
@@ -594,12 +920,7 @@ export function GrowPanel({
               <button
                 type="button"
                 className={dashButtonPrimary}
-                disabled={busy}
-                onClick={() =>
-                  void supply(moved.amount, moved.pot).then((done) => {
-                    if (done) setMoved(null);
-                  })
-                }
+                onClick={() => toggle({ kind: "finishMove" })}
               >
                 {words.putting} it now
               </button>
@@ -607,104 +928,7 @@ export function GrowPanel({
           </div>
         ) : null}
 
-        {form?.kind === "supply" || form?.kind === "withdraw" ? (
-          <form
-            className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,10rem)_auto] sm:items-end"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const done =
-                form.kind === "supply"
-                  ? supply(amount, form.pot)
-                  : withdraw(amount, form.pot);
-              void done.then((ok) => {
-                if (ok) {
-                  setAmount("");
-                  setForm(null);
-                }
-              });
-            }}
-          >
-            <label className="grid gap-1.5 text-sm">
-              <span className={label}>
-                {form.kind === "supply" ? "Set aside for" : "Take from"}
-              </span>
-              <select
-                className={select}
-                value={form.pot ?? ""}
-                onChange={(e) =>
-                  setForm({ kind: form.kind, pot: e.target.value || null })
-                }
-              >
-                <option value="">
-                  {form.kind === "supply" ? "No pot" : "Not set aside"}
-                </option>
-                {v.pots
-                  .filter(
-                    (p) => form.kind === "supply" || BigInt(p.valueMinor) > 0n,
-                  )
-                  .map((p) => (
-                    <option key={p.pot} value={p.pot}>
-                      {p.label}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-sm">
-              <span className={label}>Amount (USDC)</span>
-              <Input
-                value={amount}
-                inputMode="decimal"
-                placeholder="100.00"
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                className={dashButtonPrimary}
-                disabled={
-                  busy ||
-                  !amount.trim() ||
-                  (form.kind === "supply" &&
-                    v.venue.restriction !== null &&
-                    !eligible)
-                }
-              >
-                {busy
-                  ? "Waiting for your wallet…"
-                  : form.kind === "supply"
-                    ? words.putting
-                    : words.backing}
-              </button>
-              {form.kind === "withdraw" && form.pot ? (
-                <button
-                  type="button"
-                  className={dashButtonSecondary}
-                  disabled={busy}
-                  onClick={() =>
-                    void withdraw(null, form.pot).then((ok) => {
-                      if (ok) setForm(null);
-                    })
-                  }
-                >
-                  All of it
-                </button>
-              ) : null}
-            </div>
-            {form.kind === "supply" && v.venue.restriction ? (
-              <label className="flex items-start gap-2 text-sm sm:col-span-3">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={eligible}
-                  onChange={(e) => setEligible(e.target.checked)}
-                />
-                <span>{v.venue.restriction}</span>
-              </label>
-            ) : null}
-          </form>
-        ) : null}
-        {feedback}
+        {form ? null : feedback}
 
         <p className="text-xs text-(--dash-ash)">
           Money here is outside your pots and outside Claus&rsquo;s books. A

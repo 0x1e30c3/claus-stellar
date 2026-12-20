@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/select";
 import { SANDBOX_VIETQR, shortfallCents } from "@/features/gaian/sandbox";
+import { formatMinor } from "@/features/invoices/money";
 import type { StellarNetwork } from "@/features/stellar/explorer";
 import { SETTINGS_PATH } from "@/lib/auth-routes";
 import type {
@@ -27,8 +29,6 @@ import { useRound } from "./stellarRound";
 
 const label =
   "text-[11px] font-semibold tracking-[0.14em] text-(--dash-ash) uppercase";
-const selectClass =
-  "h-10 w-full rounded-(--dash-radius) border border-(--dash-line-strong) bg-(--dash-surface) px-3 text-sm";
 
 function useCountdown(until: string | null): number | null {
   const [now, setNow] = useState(() => Date.now());
@@ -53,11 +53,13 @@ export function GaianCashOut({
   address,
   pots,
   sandbox,
+  onBusyChange,
 }: {
   network: StellarNetwork;
   address: string;
   pots: { target: string; label: string; chainMinor: string }[];
   sandbox: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const utils = trpc.useUtils();
   const [qr, setQr] = useState("");
@@ -82,6 +84,10 @@ export function GaianCashOut({
   const completeMove = trpc.stellar.completeWithdraw.useMutation();
   const pay = useRound(network, address);
   const move = useRound(network, address);
+  const isBusy = pay.busy || move.busy;
+  useEffect(() => {
+    onBusyChange?.(isBusy);
+  }, [isBusy, onBusyChange]);
   const left = useCountdown(quote?.expiresAt ?? null);
   const expired = left === 0;
 
@@ -210,19 +216,25 @@ export function GaianCashOut({
                     }}
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm">
-                  <span className={label}>Pay with</span>
-                  <select
-                    className={selectClass}
+                <div className="grid gap-1.5 text-sm">
+                  <span id="gaian-pay-with-label" className={label}>
+                    Pay with
+                  </span>
+                  <OptionSelect
+                    aria-labelledby="gaian-pay-with-label"
                     value={payWith}
-                    onChange={(e) =>
-                      setPayWith(e.target.value as "USDC" | "XLM")
-                    }
-                  >
-                    <option value="USDC">USDC</option>
-                    <option value="XLM">XLM</option>
-                  </select>
-                </label>
+                    onValueChange={setPayWith}
+                    className="sm:w-36"
+                    options={[
+                      { value: "USDC", label: "USDC", hint: "Direct transfer" },
+                      {
+                        value: "XLM",
+                        label: "XLM",
+                        hint: "Converted at quote",
+                      },
+                    ]}
+                  />
+                </div>
                 <button
                   type="submit"
                   className={dashButtonSecondary}
@@ -287,18 +299,18 @@ export function GaianCashOut({
                         signature, then a fresh price.
                       </p>
                       <div className="flex flex-wrap items-end gap-2">
-                        <select
-                          className={`${selectClass} max-w-56`}
+                        <OptionSelect
+                          className="sm:w-56"
                           value={from}
-                          onChange={(e) => setFrom(e.target.value)}
+                          onValueChange={setFrom}
+                          disabled={move.busy}
                           aria-label="Move it from"
-                        >
-                          {choices.map((p) => (
-                            <option key={p.target} value={p.target}>
-                              {p.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={choices.map((p) => ({
+                            value: p.target,
+                            label: p.label,
+                            hint: `${formatMinor(BigInt(p.chainMinor), "USD")} available`,
+                          }))}
+                        />
                         <button
                           type="button"
                           className={dashButtonSecondary}

@@ -1,10 +1,15 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { linenFieldClass } from "./glass";
+import { uiFieldClass, uiPopoverClass } from "./glass";
 
 // Dates are "YYYY-MM-DD" strings, like a native date input's value, and all
 // arithmetic runs in UTC so a time zone never shifts a day.
@@ -95,6 +100,11 @@ export function formatDisplayDate(iso: string): string {
   return d ? DISPLAY.format(d) : "";
 }
 
+export type DatePreset = {
+  label: string;
+  value: string;
+};
+
 /**
  * A calendar popover in place of <input type="date">. Arrow keys move by day
  * and week, Page Up/Down by month, Home/End to the week's ends.
@@ -107,6 +117,7 @@ export function DatePicker({
   id,
   placeholder = "Pick a date",
   clearable = false,
+  presets,
   disabled,
   className,
   "aria-label": ariaLabel,
@@ -120,6 +131,8 @@ export function DatePicker({
   placeholder?: string;
   /** Offer "Clear" (empty string), for optional filters. */
   clearable?: boolean;
+  /** Optional quick-pick chips shown above the calendar footer. */
+  presets?: readonly DatePreset[];
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
@@ -191,7 +204,7 @@ export function DatePicker({
         : monthStart(year + 1, 0) > max),
   );
   const navButton =
-    "flex size-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30";
+    "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-accent hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30 motion-reduce:transform-none";
 
   return (
     <Popover.Root
@@ -211,27 +224,31 @@ export function DatePicker({
         aria-labelledby={ariaLabelledBy}
         aria-haspopup="dialog"
         className={cn(
-          linenFieldClass,
-          "group flex h-10 w-full min-w-0 items-center gap-2.5 border px-3 text-left text-base transition-colors outline-none hover:border-foreground/30 focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60 data-popup-open:border-foreground/40 md:text-sm",
+          uiFieldClass,
+          "group flex items-center gap-2.5 text-left transition-[background-color,border-color,box-shadow,color,transform] active:scale-[0.99] data-popup-open:border-ring motion-reduce:transform-none",
           className,
         )}
       >
         <CalendarDays
-          className="size-4 shrink-0 text-foreground/55"
+          className="size-4 shrink-0 text-muted-foreground"
           aria-hidden="true"
         />
         <span
           className={cn(
             "min-w-0 flex-1 truncate tabular-nums",
-            !selected && "text-foreground/70",
+            !selected && "text-muted-foreground",
           )}
         >
           {selected ? formatDisplayDate(selected) : placeholder}
         </span>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-popup-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
-          className="isolate z-50 outline-none"
+          className="isolate z-[60] outline-none"
           side="bottom"
           align="start"
           sideOffset={6}
@@ -246,7 +263,10 @@ export function DatePicker({
             initialFocus={() =>
               grid.current?.querySelector<HTMLElement>('[tabindex="0"]') ?? true
             }
-            className="w-[19.5rem] origin-(--transform-origin) rounded-xl bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-border outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none"
+            className={cn(
+              uiPopoverClass,
+              "w-[19.5rem] max-w-[calc(100vw-2rem)] origin-(--transform-origin) p-3 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:duration-150 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:duration-100 motion-reduce:animate-none",
+            )}
           >
             <div className="flex items-center justify-between gap-2 pb-2">
               <button
@@ -264,7 +284,7 @@ export function DatePicker({
               </button>
               <button
                 type="button"
-                className="h-9 rounded-full px-3 text-sm font-semibold transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={
                   view === "days"
                     ? `${MONTH.format(shown)}, choose a month`
@@ -275,6 +295,13 @@ export function DatePicker({
                 }
               >
                 {view === "days" ? MONTH.format(shown) : year}
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                    view === "months" && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
               </button>
               <button
                 type="button"
@@ -296,13 +323,13 @@ export function DatePicker({
                 className="w-full table-fixed border-collapse"
               >
                 <thead>
-                  <tr>
+                  <tr className="border-b border-(--ui-border-popover)">
                     {WEEKDAYS.map(([short, long]) => (
                       <th
                         key={short}
                         scope="col"
                         abbr={long}
-                        className="h-8 text-center text-[11px] font-semibold tracking-[0.06em] text-foreground/70 uppercase"
+                        className="h-8 text-center text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase"
                       >
                         {short}
                       </th>
@@ -331,22 +358,20 @@ export function DatePicker({
                               onClick={() => choose(iso)}
                               onKeyDown={onDayKey}
                               className={cn(
-                                "mx-auto grid size-10 place-items-center rounded-full text-sm tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "mx-auto grid size-10 place-items-center rounded-(--ui-radius-item) text-sm tabular-nums transition-[background-color,color,transform] outline-none active:scale-95 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transform-none",
                                 inMonth
                                   ? "text-foreground"
                                   : // Still plainly secondary beside full ink,
                                     // but readable: /35 measured under 2.5:1.
                                     "text-foreground/70",
-                                !isSelected &&
-                                  !blocked &&
-                                  "hover:bg-foreground/8",
+                                !isSelected && !blocked && "hover:bg-accent",
                                 isToday &&
                                   !isSelected &&
-                                  "font-semibold ring-1 ring-foreground/25",
+                                  "font-semibold ring-1 ring-primary/45",
                                 isSelected &&
-                                  "bg-foreground font-semibold text-background",
+                                  "bg-primary font-semibold text-primary-foreground",
                                 blocked &&
-                                  "cursor-not-allowed text-foreground/20 line-through",
+                                  "cursor-not-allowed text-foreground/25 line-through active:scale-100",
                               )}
                             >
                               {d.getUTCDate()}
@@ -376,10 +401,10 @@ export function DatePicker({
                         setView("days");
                       }}
                       className={cn(
-                        "h-11 rounded-full text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30",
+                        "h-11 rounded-(--ui-radius-item) text-sm transition-[background-color,color,transform] outline-none active:scale-95 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30 motion-reduce:transform-none",
                         current
-                          ? "bg-foreground font-semibold text-background"
-                          : "hover:bg-foreground/8",
+                          ? "bg-primary font-semibold text-primary-foreground"
+                          : "hover:bg-accent",
                       )}
                     >
                       {SHORT_MONTH.format(toUtc(start) as Date)}
@@ -389,10 +414,39 @@ export function DatePicker({
               </div>
             )}
 
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
+            {presets && presets.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5 border-t border-(--ui-border-popover) pt-2">
+                {presets.map((p) => {
+                  const active = p.value === selected;
+                  const blocked = outOfRange(p.value);
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      disabled={blocked}
+                      aria-pressed={active}
+                      onClick={() => choose(p.value)}
+                      className={cn(
+                        "h-7 rounded-full border px-2.5 text-xs font-medium transition-[background-color,border-color,color,transform] active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30 motion-reduce:transform-none",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-(--ui-border-popover) text-foreground/80 hover:bg-accent hover:text-foreground",
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-(--ui-border-popover) pt-2">
               <button
                 type="button"
-                className="h-9 rounded-full px-3 text-xs font-semibold tracking-[0.08em] uppercase transition-colors hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-30"
+                className={cn(
+                  "h-9 rounded-(--ui-radius-item) px-3 text-xs font-semibold tracking-[0.08em] uppercase transition-[background-color,color,transform] hover:bg-accent active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-30 motion-reduce:transform-none",
+                  selected === today && "text-primary",
+                )}
                 disabled={outOfRange(today)}
                 onClick={() => choose(today)}
               >
@@ -401,7 +455,7 @@ export function DatePicker({
               {clearable && selected ? (
                 <button
                   type="button"
-                  className="h-9 rounded-full px-3 text-xs font-semibold tracking-[0.08em] text-foreground/70 uppercase transition-colors hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="h-9 rounded-(--ui-radius-item) px-3 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase transition-[background-color,color,transform] hover:bg-accent hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transform-none"
                   onClick={() => {
                     onChange("");
                     setOpen(false);
