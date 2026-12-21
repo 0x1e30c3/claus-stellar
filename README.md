@@ -31,7 +31,7 @@
 | Contract (testnet) | [`CC4NA3IY…LSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2) on stellar.expert |
 | Plan and checked facts | [`docs/HACKATHON.md`](docs/HACKATHON.md) |
 | Development notes | [`docs/development.md`](docs/development.md) |
-| DEMO Video | [`Video Demo`]([docs/development.md](https://youtu.be/H3ttM43kVwE)) |
+| DEMO Video | [`Video Demo`](https://youtu.be/H3ttM43kVwE) |
 
 
 **Everything here runs on the Stellar testnet.** Every contract call and every screen is live,
