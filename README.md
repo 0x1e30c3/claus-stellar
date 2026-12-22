@@ -25,6 +25,12 @@
   <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-BUILD%20YOUR%20BRIDGE-8B5CF6?style=flat-square&labelColor=555555" alt="Build Your Bridge" /></a>
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/H3ttM43kVwE" title="Tonton demo Claus di YouTube">
+    <img src="https://img.youtube.com/vi/H3ttM43kVwE/maxresdefault.jpg" alt="Demo video Claus di YouTube" width="720" />
+  </a>
+</p>
+
 | | |
 | --- | --- |
 | **Try it** | **[payus-plum.vercel.app](https://payus-plum.vercel.app)** |
