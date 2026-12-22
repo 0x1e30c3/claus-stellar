@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://payus-plum.vercel.app"><img src="https://img.shields.io/badge/LIVE%20DEMO-VERCEL-000000?style=flat-square&labelColor=555555&logo=vercel&logoColor=white" alt="Live demo" /></a>
+  <a href="https://youtu.be/H3ttM43kVwE"><img src="https://img.shields.io/badge/DEMO%20VIDEO-YOUTUBE-FF0000?style=flat-square&labelColor=555555&logo=youtube&logoColor=white" alt="Demo video" /></a>
   <a href="https://github.com/0x1e30c3/claus-stellar"><img src="https://img.shields.io/badge/SOURCE-GITHUB-000000?style=flat-square&labelColor=555555&logo=github&logoColor=white" alt="Source on GitHub" /></a>
   <a href="#the-money-path"><img src="https://img.shields.io/badge/PAYMENTS-USDC%20ON%20STELLAR-0F0F0F?style=flat-square&labelColor=555555&logo=stellar&logoColor=white" alt="USDC on Stellar" /></a>
   <a href="#the-council-of-twelve"><img src="https://img.shields.io/badge/AGENTS-CLAUDE-D97757?style=flat-square&labelColor=555555&logo=anthropic&logoColor=white" alt="Claude" /></a>
@@ -24,9 +25,16 @@
   <a href="#hackathon-submission"><img src="https://img.shields.io/badge/BUILT%20FOR-BUILD%20YOUR%20BRIDGE-8B5CF6?style=flat-square&labelColor=555555" alt="Build Your Bridge" /></a>
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/H3ttM43kVwE" title="Tonton demo Claus di YouTube">
+    <img src="https://img.youtube.com/vi/H3ttM43kVwE/maxresdefault.jpg" alt="Demo video Claus di YouTube" width="720" />
+  </a>
+</p>
+
 | | |
 | --- | --- |
 | **Try it** | **[payus-plum.vercel.app](https://payus-plum.vercel.app)** |
+| **Demo video** | [youtu.be/H3ttM43kVwE](https://youtu.be/H3ttM43kVwE) |
 | Code | [github.com/0x1e30c3/claus-stellar](https://github.com/0x1e30c3/claus-stellar) |
 | Contract (testnet) | [`CC4NA3IY…LSR2`](https://stellar.expert/explorer/testnet/contract/CC4NA3IYXMQIEFCZI3UBEHQORMA5LGRIQ2BULMQVHQGPC7NVW5LXLSR2) on stellar.expert |
 | Plan and checked facts | [`docs/HACKATHON.md`](docs/HACKATHON.md) |
@@ -872,6 +880,7 @@ contract, what was built during the event, and the tools used.
 | **Payments** | USDC on Stellar testnet through the `claus_router` Soroban contract |
 | **Models** | Claude, over the first-party API or Amazon Bedrock |
 | **Live demo** | [payus-plum.vercel.app](https://payus-plum.vercel.app) |
+| **Demo video** | [youtu.be/H3ttM43kVwE](https://youtu.be/H3ttM43kVwE) |
 | **Source** | [github.com/0x1e30c3/claus-stellar](https://github.com/0x1e30c3/claus-stellar) |
 | **Licence** | MIT |
 
