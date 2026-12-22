@@ -979,7 +979,7 @@ from env and never writes them to a file.
   faucet.circle.com, `pnpm dev`
 - [ ] The architecture diagram (§4) and the design rules (§4.1)
 - [x] The 1 USDC = 1 USD assumption (D6) and the whole-cent rule (D7)
-- [ ] Demo URL + video link
+- [x] Demo URL + video link ([youtu.be/H3ttM43kVwE](https://youtu.be/H3ttM43kVwE))
 
 ---
 
